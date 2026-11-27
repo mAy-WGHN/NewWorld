@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Routing;
 using Portal.Api.CashRegisters;
 using Portal.Api.Navigation;
+using Portal.Api.Checklists;
 using Portal.Api.Quiz;
 using Portal.Api.StoreFolders;
 using Portal.Api.Faqs;
@@ -97,6 +98,7 @@ app.MapQuizAppealEndpoints();
 app.MapQuizVisibilityEndpoints();
 app.MapNavigationEndpoints();
 app.MapStoreFolderEndpoints();
+app.MapChecklistEndpoints();
 app.MapStatisticsEndpoints();
 app.MapAuditEndpoints<PortalDbContext>("portal", PortalPrivileges.AuditRead, PortalPrivileges.AuditReadValues);
 

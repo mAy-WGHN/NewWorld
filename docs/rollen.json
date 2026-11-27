@@ -61,7 +61,9 @@
         "quiz:read-status",
         "quiz:share-failures",
         "storefolder:read",
-        "storefolder:manage"
+        "storefolder:manage",
+        "checklist:manage-templates",
+        "checklist:read-all"
       ]
     },
     {
@@ -125,7 +127,9 @@
         "cashregister:manage-reminders",
         "quiz:read-status",
         "storefolder:read",
-        "storefolder:manage"
+        "storefolder:manage",
+        "checklist:manage-templates",
+        "checklist:read-all"
       ]
     },
     {

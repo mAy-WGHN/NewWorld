@@ -218,6 +218,226 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("cash_register_reminder_settings", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupMemberRecord", b =>
+                {
+                    b.Property<Guid>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.HasKey("GroupId", "EmployeeId")
+                        .HasName("pk_checklist_group_members");
+
+                    b.ToTable("checklist_group_members", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_groups");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_checklist_groups_name");
+
+                    b.ToTable("checklist_groups", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistItemRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("ChecklistId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checklist_id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<DateTimeOffset?>("DoneAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("done_at");
+
+                    b.Property<Guid?>("DoneBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("done_by");
+
+                    b.Property<DateTimeOffset?>("DueNotifiedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("due_notified_at");
+
+                    b.Property<int>("DueOffsetDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_offset_days");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("note");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Responsible")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("responsible");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_items");
+
+                    b.HasIndex("ChecklistId")
+                        .HasDatabaseName("ix_checklist_items_checklist_id");
+
+                    b.HasIndex("State", "DueOn")
+                        .HasDatabaseName("ix_checklist_items_state_due_on");
+
+                    b.ToTable("checklist_items", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateOnly>("ReferenceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("reference_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklists");
+
+                    b.HasIndex("EmployeeId", "Kind")
+                        .IsUnique()
+                        .HasDatabaseName("ix_checklists_employee_id_kind");
+
+                    b.ToTable("checklists", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistSettingsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<DateOnly?>("AutoFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("auto_from");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_settings");
+
+                    b.ToTable("checklist_settings", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistTemplateItemRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<int>("DueOffsetDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_offset_days");
+
+                    b.Property<Guid?>("GroupId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("group_id");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Responsible")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("responsible");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_checklist_template_items");
+
+                    b.HasIndex("Kind", "Position")
+                        .HasDatabaseName("ix_checklist_template_items_kind_position");
+
+                    b.ToTable("checklist_template_items", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Faqs.FaqAttachmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1691,6 +1911,26 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("outbox_messages", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupMemberRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Checklists.ChecklistGroupRecord", null)
+                        .WithMany("Members")
+                        .HasForeignKey("GroupId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_group_members_checklist_groups_group_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistItemRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Checklists.ChecklistRecord", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ChecklistId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_checklist_items_checklists_checklist_id");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Faqs.FaqAttachmentRecord", b =>
                 {
                     b.HasOne("Portal.Infrastructure.Faqs.FaqRecord", null)
@@ -1818,6 +2058,16 @@ namespace Portal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_report_locations_reports_report_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupRecord", b =>
+                {
+                    b.Navigation("Members");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistRecord", b =>
+                {
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizQuestionRecord", b =>

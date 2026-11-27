@@ -122,6 +122,8 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         await db.QuizRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.QuizAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.QuizFailureShares.Where(s => s.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.Checklists.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken); // the points go with the list
+        await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);
     }
 }

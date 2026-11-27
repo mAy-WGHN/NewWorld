@@ -5,6 +5,7 @@ using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
+using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
 using Portal.Infrastructure.StoreFolders;
 using Portal.Infrastructure.Quiz;
@@ -56,6 +57,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizReminderRecord> QuizReminders => Set<QuizReminderRecord>();
     public DbSet<HiddenAreaRecord> HiddenAreas => Set<HiddenAreaRecord>();
     public DbSet<StoreFolderRecord> StoreFolders => Set<StoreFolderRecord>();
+    public DbSet<ChecklistGroupRecord> ChecklistGroups => Set<ChecklistGroupRecord>();
+    public DbSet<ChecklistGroupMemberRecord> ChecklistGroupMembers => Set<ChecklistGroupMemberRecord>();
+    public DbSet<ChecklistTemplateItemRecord> ChecklistTemplateItems => Set<ChecklistTemplateItemRecord>();
+    public DbSet<ChecklistRecord> Checklists => Set<ChecklistRecord>();
+    public DbSet<ChecklistItemRecord> ChecklistItems => Set<ChecklistItemRecord>();
+    public DbSet<ChecklistSettingsRecord> ChecklistSettings => Set<ChecklistSettingsRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -252,6 +259,58 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<ChecklistGroupRecord>(b =>
+        {
+            b.ToTable("checklist_groups");
+            b.HasKey(g => g.Id);
+            b.Property(g => g.Id).ValueGeneratedNever();
+            b.Property(g => g.Name).HasMaxLength(100);
+            b.HasIndex(g => g.Name).IsUnique();
+            b.HasMany(g => g.Members).WithOne().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ChecklistGroupMemberRecord>(b =>
+        {
+            b.ToTable("checklist_group_members");
+            b.HasKey(m => new { m.GroupId, m.EmployeeId });
+        });
+        modelBuilder.Entity<ChecklistTemplateItemRecord>(b =>
+        {
+            b.ToTable("checklist_template_items");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.Title).HasMaxLength(200);
+            b.Property(i => i.Description).HasMaxLength(1000);
+            b.Property(i => i.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(i => i.Responsible).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(i => new { i.Kind, i.Position });
+        });
+        modelBuilder.Entity<ChecklistRecord>(b =>
+        {
+            b.ToTable("checklists");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(c => new { c.EmployeeId, c.Kind }).IsUnique();
+            b.HasMany(c => c.Items).WithOne().HasForeignKey(i => i.ChecklistId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ChecklistItemRecord>(b =>
+        {
+            b.ToTable("checklist_items");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.Title).HasMaxLength(200);
+            b.Property(i => i.Description).HasMaxLength(1000);
+            b.Property(i => i.Note).HasMaxLength(500);
+            b.Property(i => i.Responsible).HasConversion<string>().HasMaxLength(20);
+            b.Property(i => i.State).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(i => new { i.State, i.DueOn });
+        });
+        modelBuilder.Entity<ChecklistSettingsRecord>(b =>
+        {
+            b.ToTable("checklist_settings");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
         });
         modelBuilder.Entity<StoreFolderRecord>(b =>
         {
