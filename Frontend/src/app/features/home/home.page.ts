@@ -11,6 +11,7 @@ import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, upcomingAppointments } from './home-logic';
+import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { QuizApi } from '../quiz/quiz.api';
 import { HomeApi } from './home.api';
 
@@ -40,12 +41,14 @@ export class HomePage {
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
+  private readonly hiddenAreas = inject(HiddenAreas);
 
   protected readonly tone = TONE;
 
   protected readonly cards = computed(() => {
     const privileges = this.auth.privileges();
-    return HOME_CARDS.map((card) => ({ ...card, chips: card.chips.filter((c) => privileges.hasAny(c.requires)) })).filter((card) => !card.extra || card.chips.length > 0);
+    const hidden = this.hiddenAreas.hidden();
+    return HOME_CARDS.map((card) => ({ ...card, chips: card.chips.filter((c) => privileges.hasAny(c.requires) && !hidden.has(c.path.replace(/^\//, ''))) })).filter((card) => !card.extra || card.chips.length > 0);
   });
 
   protected readonly tasks = computed(() =>

@@ -16,6 +16,7 @@ import { AuthService } from '../core/auth/auth.service';
 import { grantsOfRole } from '../core/auth/privileges';
 import { AdminAccessApi } from '../features/admin-access/admin-access.api';
 import { Role } from '../features/admin-access/admin-access-models';
+import { HiddenAreas } from '../core/nav/hidden-areas.service';
 import { visibleNav } from '../core/nav/nav-items';
 import { NavigationState, PageReloader } from '../core/navigation-state.service';
 import { NotificationsService } from '../core/notifications.service';
@@ -61,6 +62,7 @@ export class Shell {
   private readonly snackBar = inject(MatSnackBar);
   protected readonly navigation = inject(NavigationState);
   private readonly accessApi = inject(AdminAccessApi);
+  private readonly hiddenAreas = inject(HiddenAreas);
 
   /** The role whose view is previewed, or null. */
   protected readonly previewRole = this.auth.previewRole;
@@ -109,7 +111,7 @@ export class Shell {
   protected readonly canSeeNotifications = computed(() => this.auth.privileges().has('notification:read-own'));
 
   /** The areas of the person, grouped (the side bar lists them so that every one is one click away). */
-  protected readonly areas = computed(() => visibleNav(this.auth.privileges()));
+  protected readonly areas = computed(() => visibleNav(this.auth.privileges(), this.hiddenAreas.hidden()));
 
   constructor() {
     effect(() => {
@@ -119,6 +121,7 @@ export class Shell {
       }
     });
     void this.profile.load();
+    void this.hiddenAreas.load();
     void this.notifications.refresh();
     const timer = setInterval(() => void this.notifications.refresh(), REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));

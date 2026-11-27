@@ -3,6 +3,7 @@ import { MatExpansionModule } from '@angular/material/expansion';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FavoritesService } from '../../core/favorites.service';
+import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { visibleNav } from '../../core/nav/nav-items';
 import { PAGE_UI } from '../../shared/wghn/material';
 
@@ -15,8 +16,9 @@ import { PAGE_UI } from '../../shared/wghn/material';
 export class AreasPage {
   private readonly auth = inject(AuthService);
   protected readonly favorites = inject(FavoritesService);
+  private readonly hiddenAreas = inject(HiddenAreas);
 
-  protected readonly groups = computed(() => visibleNav(this.auth.privileges()));
+  protected readonly groups = computed(() => visibleNav(this.auth.privileges(), this.hiddenAreas.hidden()));
   protected readonly roles = this.auth.roles;
   protected readonly privilegeCount = computed(() => this.auth.privileges().grants.length);
 

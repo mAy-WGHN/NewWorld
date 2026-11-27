@@ -5,6 +5,7 @@ using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
+using Portal.Infrastructure.Navigation;
 using Portal.Infrastructure.Quiz;
 using Portal.Infrastructure.Reports;
 using Shared.Infrastructure.Authorization;
@@ -52,6 +53,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizAppealRecord> QuizAppeals => Set<QuizAppealRecord>();
     public DbSet<QuizFailureShareRecord> QuizFailureShares => Set<QuizFailureShareRecord>();
     public DbSet<QuizReminderRecord> QuizReminders => Set<QuizReminderRecord>();
+    public DbSet<HiddenAreaRecord> HiddenAreas => Set<HiddenAreaRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -248,6 +250,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<HiddenAreaRecord>(b =>
+        {
+            b.ToTable("hidden_areas");
+            b.HasKey(a => a.Path);
+            b.Property(a => a.Path).HasMaxLength(100);
         });
         modelBuilder.Entity<QuizReminderRecord>(b =>
         {

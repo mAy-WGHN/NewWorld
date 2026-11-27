@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
 import { Router } from '@angular/router';
 import { AuthService } from '../core/auth/auth.service';
+import { HiddenAreas } from '../core/nav/hidden-areas.service';
 import { NavItem, visibleItems } from '../core/nav/nav-items';
 import { searchAreas } from '../core/nav/search';
 
@@ -17,10 +18,11 @@ import { searchAreas } from '../core/nav/search';
 export class SearchBox {
   private readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  private readonly hiddenAreas = inject(HiddenAreas);
 
   protected readonly query = signal('');
 
-  private readonly items = computed(() => visibleItems(this.auth.privileges()));
+  private readonly items = computed(() => visibleItems(this.auth.privileges(), this.hiddenAreas.hidden()));
   protected readonly results = computed(() => searchAreas(this.query(), this.items()).slice(0, 6));
 
   /** A few examples from the areas this person really has. */

@@ -843,6 +843,27 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("stores", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Navigation.HiddenAreaRecord", b =>
+                {
+                    b.Property<string>("Path")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("path");
+
+                    b.Property<DateTimeOffset>("HiddenAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("hidden_at");
+
+                    b.Property<Guid?>("HiddenBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("hidden_by");
+
+                    b.HasKey("Path")
+                        .HasName("pk_hidden_areas");
+
+                    b.ToTable("hidden_areas", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAppealRecord", b =>
                 {
                     b.Property<Guid>("Id")

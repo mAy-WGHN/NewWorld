@@ -47,6 +47,9 @@ public static class PortalPrivileges
     public const string QuizShareFailures = "quiz:share-failures";
     public const string QuizManageSettings = "quiz:manage-settings";
 
+    /// <summary>Which areas of the portal are hidden for everybody (for example because their content is not ready yet).</summary>
+    public const string NavigationManage = "navigation:manage";
+
     public const string AuditRead = "portal-audit:read";
     public const string AuditReadValues = "portal-audit:read-values";
 
@@ -77,6 +80,7 @@ public static class PortalPrivileges
         (QuizReadStatus, true, "Nur sehen, ob jemand das Quiz noch machen muss, überfällig ist oder fertig ist (ohne Punktzahlen), begrenzt auf die Filialen, für die das Recht gilt."),
         (QuizShareFailures, true, "Einer Filialleitung zeigen, in welchen Segmenten eine Person beim Quiz durchgefallen ist. Nur für Segmente, deren Fragen man selbst pflegt."),
         (QuizManageSettings, false, "Das Quiz einstellen: Segmente anlegen und deaktivieren, Abstand der Auffrischung, Fristen, Erinnerungen und Einspruchsfrist."),
+        (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),
         (AuditReadValues, false, "Im Änderungsprotokoll des Portals zusätzlich die geänderten Werte ansehen (nur zusammen mit dem Recht, das Protokoll zu lesen)."),
     ];

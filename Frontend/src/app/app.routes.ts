@@ -1,6 +1,6 @@
 import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
-import { authGuard, loginGuard, privilegeGuard } from './core/auth/guards';
+import { authGuard, loginGuard, privilegeGuard, visibleAreaGuard } from './core/auth/guards';
 import { ALL_ITEMS } from './core/nav/nav-items';
 import { HomePage } from './features/home/home.page';
 import { Shell } from './layout/shell';
@@ -21,6 +21,7 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'admin/hr': () => import('./features/admin-hr/admin-hr.page').then((m) => m.AdminHrPage),
   'admin/access': () => import('./features/admin-access/admin-access.page').then((m) => m.AdminAccessPage),
   'admin/templates': () => import('./features/notification-templates/template.page').then((m) => m.TemplatePage),
+  'admin/navigation': () => import('./features/navigation-admin/navigation-admin.page').then((m) => m.NavigationAdminPage),
   'admin/audit': () => import('./features/audit/audit.page').then((m) => m.AuditPage),
   'sick-notes': () => import('./features/sick-note-review/sick-note-review.page').then((m) => m.SickNoteReviewPage),
   'my-sick-notes': () => import('./features/sick-notes/sick-notes.page').then((m) => m.SickNotesPage),
@@ -43,7 +44,7 @@ const areaRoutes: Routes = ALL_ITEMS.map((item) => {
   return {
     path: item.path,
     ...(load ? { loadComponent: load } : { component: PlaceholderPage }),
-    canActivate: [privilegeGuard],
+    canActivate: [privilegeGuard, visibleAreaGuard],
     title: item.label,
     data: { requires: item.requires, title: item.label, about: item.about },
   };

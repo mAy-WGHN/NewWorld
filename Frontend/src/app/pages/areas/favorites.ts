@@ -3,6 +3,7 @@ import { MatCardModule } from '@angular/material/card';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FavoritesService } from '../../core/favorites.service';
+import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { visibleItems } from '../../core/nav/nav-items';
 import { PageHead } from '../../shared/wghn/page-head';
 
@@ -31,9 +32,10 @@ import { PageHead } from '../../shared/wghn/page-head';
 export class FavoritesPage {
   private readonly auth = inject(AuthService);
   private readonly favorites = inject(FavoritesService);
+  private readonly hiddenAreas = inject(HiddenAreas);
 
   protected readonly items = computed(() => {
-    const allowed = visibleItems(this.auth.privileges());
+    const allowed = visibleItems(this.auth.privileges(), this.hiddenAreas.hidden());
     return this.favorites.paths().flatMap((path) => allowed.filter((i) => i.path === path));
   });
 }

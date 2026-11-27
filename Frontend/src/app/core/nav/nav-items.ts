@@ -62,20 +62,24 @@ export const NAV: NavGroup[] = [
       { label: 'Rollen und Rechte', path: 'admin/access', requires: ['access:role:read', 'access:assignment:read'], about: 'Rollen, Rechte, Zuständigkeiten und Hauptfilialen.', keywords: ['rollen', 'rechte', 'berechtigung', 'zuständigkeit'] },
       { label: 'Personal-Einstellungen', path: 'admin/hr', requires: ['absence:manage-vacation-rules', 'workingtime:manage-rules', 'employee:manage-lists'], about: 'Urlaubs- und Arbeitszeitregeln, Auswahllisten, Nummernkreis.', keywords: ['urlaubsregeln', 'nummernkreis', 'auswahllisten', 'regeln'] },
       { label: 'Berichtsheft-Verwaltung', path: 'admin/logbook', requires: ['logbook:manage-structure', 'logbook:manage-template', 'logbook:manage-reminders'], about: 'Bezirke, Regionen und Leitungen, die Vorlage des Wochenberichts und die automatische Erinnerung pflegen.', keywords: ['berichtsheft', 'hierarchie', 'bezirk', 'region', 'vorlage', 'erinnerung'] },
+      { label: 'Bereiche ein- und ausblenden', path: 'admin/navigation', requires: ['navigation:manage'], about: 'Festlegen, welche Bereiche des Portals für alle sichtbar sind.', keywords: ['ausblenden', 'einblenden', 'sichtbar', 'bereiche', 'reiter', 'navigation'] },
       { label: 'Benachrichtigungstexte', path: 'admin/templates', requires: ['template:manage'], about: 'Texte der Benachrichtigungen pflegen.', keywords: ['texte', 'vorlagen', 'mitteilungstexte'] },
       { label: 'Änderungsprotokoll', path: 'admin/audit', requires: ['access-audit:read', 'workforce-audit:read', 'portal-audit:read', 'notification-audit:read'], about: 'Wer wann was angelegt, geändert oder gelöscht hat.', keywords: ['protokoll', 'audit', 'änderungen', 'log'] },
     ],
   },
 ];
 
+/** Areas the administration has hidden for everybody are left out (paths without a leading slash). */
+const NOTHING_HIDDEN: ReadonlySet<string> = new Set();
+
 export const ALL_ITEMS: NavItem[] = NAV.flatMap((g) => g.items);
 
 /** The groups with only the entries this person may see; empty groups disappear. */
-export function visibleNav(privileges: PrivilegeSet): NavGroup[] {
-  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => privileges.hasAny(i.requires)) })).filter((g) => g.items.length > 0);
+export function visibleNav(privileges: PrivilegeSet, hidden: ReadonlySet<string> = NOTHING_HIDDEN): NavGroup[] {
+  return NAV.map((g) => ({ ...g, items: g.items.filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path)) })).filter((g) => g.items.length > 0);
 }
 
 /** Every area this person may see, flat (for the search and the home page). */
-export function visibleItems(privileges: PrivilegeSet): NavItem[] {
-  return ALL_ITEMS.filter((i) => privileges.hasAny(i.requires));
+export function visibleItems(privileges: PrivilegeSet, hidden: ReadonlySet<string> = NOTHING_HIDDEN): NavItem[] {
+  return ALL_ITEMS.filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path));
 }
