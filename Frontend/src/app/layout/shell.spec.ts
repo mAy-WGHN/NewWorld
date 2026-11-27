@@ -41,6 +41,8 @@ describe('Shell', () => {
   }
 
   beforeEach(() => {
+    localStorage.removeItem('nw.nav.groups');
+    localStorage.removeItem('nw.favorites');
     privileges.set(grant('notification:read-own'));
     displayName.set('Mehmet Demir');
     initials.set('MD');
@@ -176,12 +178,21 @@ describe('Shell', () => {
     }
   });
 
-  const sideLinks = () => [...root.querySelectorAll('.side a')].map((a) => ({ text: a.textContent?.trim() ?? '', href: a.getAttribute('href') }));
-  const groupTitles = () => [...root.querySelectorAll('.side .side-title')].map((t) => t.textContent?.trim());
+  const sideLinks = () => [...root.querySelectorAll('.side a')].map((a) => ({ text: (a.querySelector('.mdc-list-item__primary-text') ?? a).textContent?.trim() ?? '', href: a.getAttribute('href') }));
+  const groupTitles = () => [...root.querySelectorAll('.side [data-testid="group-toggle"] span.flex-1')].map((t) => t.textContent?.trim());
+  /** The groups are folded; the tests that look at the links open them all first. */
+  const openAll = async () => {
+    for (const toggle of root.querySelectorAll<HTMLButtonElement>('.side [data-testid="group-toggle"][aria-expanded="false"]')) {
+      toggle.click();
+    }
+    await fixture.whenStable();
+    fixture.detectChanges();
+  };
 
   it('lists the areas of the person directly in the side bar, so they are one click away', async () => {
     privileges.set(grant('absence:read-own', 'absence:create-own', 'workingtime:read-own', 'notification:read-own'));
     await create();
+    await openAll();
 
     const links = sideLinks();
     expect(links).toContainEqual({ text: 'Meine Krankmeldungen', href: '/my-sick-notes' });
@@ -195,12 +206,13 @@ describe('Shell', () => {
     privileges.set(grant('absence:read-own', 'absence:create-own'));
     await create();
 
-    expect(groupTitles()).toEqual(['Persönlich', 'Portal']);
+    expect(groupTitles()).toEqual(['Mein Bereich', 'Erledigen', 'Finden und Lernen']);
   });
 
   it('shows the areas without privilege (report a problem, FAQ) to everybody, but no others', async () => {
     privileges.set(grant());
     await create();
+    await openAll();
 
     const texts = sideLinks().map((l) => l.text);
     expect(texts).toContain('Störung melden');
@@ -213,6 +225,7 @@ describe('Shell', () => {
     privileges.set(grant('access:role:read', 'template:manage'));
     await create();
 
+    await openAll();
     expect(groupTitles()).toContain('Verwaltung');
     expect(sideLinks().map((l) => l.text)).toContain('Rollen und Rechte');
   });
@@ -220,8 +233,37 @@ describe('Shell', () => {
   it('names the messages once in the side bar', async () => {
     privileges.set(grant('notification:read-own'));
     await create();
+    await openAll();
 
     expect(sideLinks().filter((l) => l.href === '/notifications')).toHaveLength(1);
+  });
+
+  it('opens the first group when nothing else is open and folds and unfolds a group, remembering the choice', async () => {
+    privileges.set(grant('absence:read-own', 'absence:create-own', 'workingtime:read-own'));
+    await create();
+    const toggles = () => [...root.querySelectorAll<HTMLButtonElement>('.side [data-testid="group-toggle"]')];
+
+    expect(toggles().map((t) => t.getAttribute('aria-expanded'))).toEqual(['true', 'false', 'false']); // only "Mein Bereich"
+    expect(root.querySelector('.side [data-area="absences"]')).not.toBeNull();
+    expect(root.querySelector('.side [data-area="quiz"]')).toBeNull();
+
+    toggles()[0].click();
+    toggles()[1].click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(root.querySelector('.side [data-area="absences"]')).toBeNull();
+    expect(root.querySelector('.side [data-area="report-issue"]')).not.toBeNull();
+    expect(JSON.parse(localStorage.getItem('nw.nav.groups')!)).toEqual({ 'Mein Bereich': false, Erledigen: true });
+  });
+
+  it('shows the icons of the areas and the pinned favorites above the groups', async () => {
+    localStorage.setItem('nw.favorites', JSON.stringify(['working-time']));
+    privileges.set(grant('workingtime:read-own'));
+    await create();
+
+    expect(root.querySelector('.side [data-testid="favorites-title"]')!.textContent).toContain('Favoriten');
+    expect(root.querySelector('.side [data-testid="favorite-link"]')!.textContent).toContain('Arbeitszeitkonto');
+    expect(root.querySelector('.side [data-area="working-time"] mat-icon')!.textContent?.trim()).toBe('schedule');
   });
 
   it('signs out, forgets the person and goes to the login page', async () => {

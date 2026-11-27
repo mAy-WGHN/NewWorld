@@ -10,14 +10,17 @@ import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSidenavModule } from '@angular/material/sidenav';
 import { MatSnackBar, MatSnackBarModule } from '@angular/material/snack-bar';
 import { MatToolbarModule } from '@angular/material/toolbar';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { map } from 'rxjs';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map, startWith } from 'rxjs';
 import { AuthService } from '../core/auth/auth.service';
 import { grantsOfRole } from '../core/auth/privileges';
 import { AdminAccessApi } from '../features/admin-access/admin-access.api';
 import { Role } from '../features/admin-access/admin-access-models';
 import { HiddenAreas } from '../core/nav/hidden-areas.service';
-import { visibleNav } from '../core/nav/nav-items';
+import { FavoritesService } from '../core/favorites.service';
+import { GROUP_ICONS, NavGroup, areaIcon, visibleItems, visibleNav } from '../core/nav/nav-items';
+import { HomeApi } from '../features/home/home.api';
+import { QuizApi } from '../features/quiz/quiz.api';
 import { NavigationState, PageReloader } from '../core/navigation-state.service';
 import { NotificationsService } from '../core/notifications.service';
 import { notificationTarget } from '../features/notifications/notification-link';
@@ -29,6 +32,17 @@ import { SearchBox } from './search-box';
 const REFRESH_MS = 15_000;
 /** How long the snackbar stays. */
 const SNACKBAR_MS = 8_000;
+
+const TOGGLED_KEY = 'nw.nav.groups';
+
+function readToggled(): Record<string, boolean> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(TOGGLED_KEY) ?? '{}');
+    return typeof value === 'object' && value !== null && !Array.isArray(value) ? (value as Record<string, boolean>) : {};
+  } catch {
+    return {};
+  }
+}
 
 /** Below this width the side bar is a drawer that opens over the page. */
 const SMALL_SCREEN = '(max-width: 1000px)';
@@ -113,6 +127,81 @@ export class Shell {
   /** The areas of the person, grouped (the side bar lists them so that every one is one click away). */
   protected readonly areas = computed(() => visibleNav(this.auth.privileges(), this.hiddenAreas.hidden()));
 
+  private readonly favorites = inject(FavoritesService);
+  private readonly homeApi = inject(HomeApi);
+  private readonly quizApi = inject(QuizApi);
+
+  /** The areas the person pinned, above the groups. */
+  protected readonly favoriteItems = computed(() => {
+    const allowed = visibleItems(this.auth.privileges(), this.hiddenAreas.hidden());
+    return this.favorites.paths().flatMap((path) => allowed.filter((i) => i.path === path));
+  });
+
+  private readonly url = toSignal(
+    this.router.events.pipe(
+      filter((e) => e instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url),
+    ),
+    { initialValue: this.router.url },
+  );
+
+  /** What the person closed or opened by hand; a group they did not touch is open when the page they are on belongs to it. */
+  private readonly toggled = signal<Record<string, boolean>>(readToggled());
+
+  /** Numbers at the areas that wait for something: decisions and a quiz (unread messages come from the bell). */
+  private readonly pendingApprovals = signal(0);
+  private readonly openQuiz = signal(0);
+
+  private readonly activeGroup = computed(() => {
+    const url = this.url();
+    return this.areas().find((g) => g.items.some((i) => url === '/' + i.path || url.startsWith('/' + i.path + '/')))?.title ?? null;
+  });
+
+  protected readonly icon = areaIcon;
+  protected readonly groupIcon = (title: string): string => GROUP_ICONS[title] ?? 'folder';
+
+  protected isOpen(group: NavGroup): boolean {
+    const explicit = this.toggled()[group.title];
+    if (explicit !== undefined) {
+      return explicit;
+    }
+    // untouched: the group of the page the person is on; on a page of no group (start page) the first group, so the bar is never all closed
+    const active = this.activeGroup();
+    return active ? active === group.title : this.areas()[0]?.title === group.title;
+  }
+
+  protected toggleGroup(group: NavGroup): void {
+    const next = { ...this.toggled(), [group.title]: !this.isOpen(group) };
+    this.toggled.set(next);
+    try {
+      localStorage.setItem(TOGGLED_KEY, JSON.stringify(next));
+    } catch {
+      // storage blocked: the choice lasts until the page is closed
+    }
+  }
+
+  protected badgeOf(path: string): number {
+    if (path === 'notifications') {
+      return this.unread() ?? 0;
+    }
+    return path === 'approvals' ? this.pendingApprovals() : path === 'quiz' ? this.openQuiz() : 0;
+  }
+
+  protected groupBadge(group: NavGroup): number {
+    return group.items.reduce((sum, i) => sum + this.badgeOf(i.path), 0);
+  }
+
+  private refreshBadges(): void {
+    const privileges = this.auth.privileges();
+    if (privileges.has('absence:approve')) {
+      void this.homeApi.pendingApprovals().then((n) => this.pendingApprovals.set(n), () => undefined);
+    }
+    if (privileges.has('quiz:take-own')) {
+      void this.quizApi.mine().then((items) => this.openQuiz.set(items.filter((a) => a.state === 'open').length), () => undefined);
+    }
+  }
+
   constructor() {
     effect(() => {
       const arrival = this.notifications.arrived();
@@ -123,7 +212,11 @@ export class Shell {
     void this.profile.load();
     void this.hiddenAreas.load();
     void this.notifications.refresh();
-    const timer = setInterval(() => void this.notifications.refresh(), REFRESH_MS);
+    this.refreshBadges();
+    const timer = setInterval(() => {
+      void this.notifications.refresh();
+      this.refreshBadges();
+    }, REFRESH_MS);
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
   }
 

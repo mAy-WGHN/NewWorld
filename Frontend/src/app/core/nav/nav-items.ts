@@ -19,7 +19,7 @@ export interface NavGroup {
 /** The areas of the portal and who sees them. Keys are the privileges the services register in Access. */
 export const NAV: NavGroup[] = [
   {
-    title: 'Persönlich',
+    title: 'Mein Bereich',
     items: [
       { label: 'Meine Krankmeldungen', path: 'my-sick-notes', requires: ['absence:read-own', 'absence:create-own'], about: 'Krank melden, eigene Krankmeldungen ansehen und die AU nachreichen.', keywords: ['krank', 'krankmelden', 'krankmeldung', 'au', 'bescheinigung', 'gelber schein'] },
       { label: 'Mein Urlaub', path: 'my-vacation', requires: ['absence:read-own', 'absence:create-own'], about: 'Urlaub beantragen, Urlaubskonto und eigene Urlaubsanträge.', keywords: ['urlaub', 'urlaub beantragen', 'urlaubskonto', 'urlaubstage', 'ferien'] },
@@ -30,28 +30,33 @@ export const NAV: NavGroup[] = [
     ],
   },
   {
+    title: 'Erledigen',
+    items: [
+      { label: 'Störung melden', path: 'report-issue', about: 'Fehler, Virus, Diebstahl, sonstige Verstöße oder einen Verbesserungsvorschlag melden.', keywords: ['störung', 'fehler', 'virus', 'diebstahl', 'verstoß', 'vorschlag', 'verbesserung', 'problem', 'melden', 'etwas ist vorgefallen'] },
+      { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
+    ],
+  },
+  {
+    title: 'Finden und Lernen',
+    items: [
+      { label: 'FAQ', path: 'faq', about: 'Häufige Fragen und Antworten.', keywords: ['fragen', 'antworten', 'hilfe', 'anleitung'] },
+    ],
+  },
+  {
     title: 'Team und Personal',
     items: [
       { label: 'Team-Abwesenheiten', path: 'team-absences', requires: ['absence:read-availability', 'absence:read-reason'], about: 'Wer ist wann nicht verfügbar.', keywords: ['team', 'kollegen', 'wer ist weg', 'dienstplan'] },
-      { label: 'Berichtsheft', path: 'logbook', requires: ['logbook:write', 'logbook:review'], about: 'Wochenbericht der Filiale ausfüllen, abgeben und nachbereiten; als Leitung die Berichte lesen, beantworten und erinnern.', keywords: ['wochenbericht', 'bericht', 'filialbericht', 'filialleitung', 'regionalleitung', 'bezirksleitung', 'erinnerung'] },
       { label: 'Genehmigungen', path: 'approvals', requires: ['absence:approve'], about: 'Offene Urlaubsanträge entscheiden.', keywords: ['genehmigen', 'antrag', 'urlaubsantrag', 'freigeben'] },
       { label: 'Krankmeldungen und AU', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
       { label: 'Mitarbeitende', path: 'employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'], about: 'Mitarbeiterkarten ansehen und anlegen.', keywords: ['personal', 'mitarbeiter', 'anlegen', 'neue mitarbeiter'] },
+      { label: 'Quiz verwalten', path: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
     ],
   },
   {
     title: 'Filialbetrieb',
     items: [
+      { label: 'Berichtsheft', path: 'logbook', requires: ['logbook:write', 'logbook:review'], about: 'Wochenbericht der Filiale ausfüllen, abgeben und nachbereiten; als Leitung die Berichte lesen, beantworten und erinnern.', keywords: ['wochenbericht', 'bericht', 'filialbericht', 'filialleitung', 'regionalleitung', 'bezirksleitung', 'erinnerung'] },
       { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Versiegelung der Filialkassen im Überblick: Kassen erfassen, Siegel erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
-    ],
-  },
-  {
-    title: 'Portal',
-    items: [
-      { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
-      { label: 'Quiz verwalten', path: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
-      { label: 'Störung melden', path: 'report-issue', about: 'Fehler, Virus, Diebstahl, sonstige Verstöße oder einen Verbesserungsvorschlag melden.', keywords: ['störung', 'fehler', 'virus', 'diebstahl', 'verstoß', 'vorschlag', 'verbesserung', 'problem', 'melden', 'etwas ist vorgefallen'] },
-      { label: 'FAQ', path: 'faq', about: 'Häufige Fragen und Antworten.', keywords: ['fragen', 'antworten', 'hilfe', 'anleitung'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
       { label: 'Statistik', path: 'statistics', requires: ['statistic:read'], about: 'Auswertung der Meldungen.', keywords: ['auswertung', 'zahlen', 'kennzahlen'] },
     ],
@@ -82,4 +87,46 @@ export function visibleNav(privileges: PrivilegeSet, hidden: ReadonlySet<string>
 /** Every area this person may see, flat (for the search and the home page). */
 export function visibleItems(privileges: PrivilegeSet, hidden: ReadonlySet<string> = NOTHING_HIDDEN): NavItem[] {
   return ALL_ITEMS.filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path));
+}
+
+/** The icon of a group of the side bar (the same as on the start page where the groups meet). */
+export const GROUP_ICONS: Record<string, string> = {
+  'Mein Bereich': 'person',
+  Erledigen: 'checklist',
+  'Finden und Lernen': 'school',
+  'Team und Personal': 'groups',
+  Filialbetrieb: 'storefront',
+  Verwaltung: 'admin_panel_settings',
+};
+
+/** The icon in front of an area in the side bar. */
+export const AREA_ICONS: Record<string, string> = {
+  'my-sick-notes': 'healing',
+  'my-vacation': 'beach_access',
+  absences: 'event_busy',
+  'working-time': 'schedule',
+  'employee-card': 'badge',
+  notifications: 'notifications',
+  'report-issue': 'report_problem',
+  quiz: 'quiz',
+  faq: 'help_outline',
+  'team-absences': 'calendar_month',
+  approvals: 'task_alt',
+  'sick-notes': 'medical_services',
+  employees: 'people',
+  'quiz-manage': 'fact_check',
+  logbook: 'menu_book',
+  'cash-registers': 'point_of_sale',
+  reports: 'inbox',
+  statistics: 'bar_chart',
+  'admin/access': 'key',
+  'admin/hr': 'manage_accounts',
+  'admin/logbook': 'account_tree',
+  'admin/navigation': 'visibility',
+  'admin/templates': 'edit_note',
+  'admin/audit': 'history',
+};
+
+export function areaIcon(path: string): string {
+  return AREA_ICONS[path] ?? 'chevron_right';
 }

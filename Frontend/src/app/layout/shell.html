@@ -109,16 +109,52 @@
         </mat-nav-list>
 
         <!-- The areas of the person, one click away (what they may open, grouped). -->
-        <mat-nav-list class="min-h-0 flex-1 overflow-y-auto border-t border-outline-variant">
-          @for (group of areas(); track group.title) {
-            <h2 mat-subheader class="side-title uppercase tracking-wider">{{ group.title }}</h2>
-            @for (item of group.items; track item.path) {
-              <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive #area="routerLinkActive" [activated]="area.isActive" (click)="closeMenu()">
-                <span matListItemTitle>{{ item.label }}</span>
-              </a>
-            }
+        <div class="min-h-0 flex-1 overflow-y-auto border-t border-outline-variant" data-testid="areas">
+          @if (favoriteItems().length > 0) {
+            <h2 class="m-0 flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-primary" data-testid="favorites-title">
+              <mat-icon class="!size-[18px] !text-[18px]">star</mat-icon>Favoriten
+            </h2>
+            <mat-nav-list class="!pt-0">
+              @for (item of favoriteItems(); track item.path) {
+                <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive #fa="routerLinkActive" [activated]="fa.isActive" (click)="closeMenu()" data-testid="favorite-link">
+                  <mat-icon matListItemIcon>{{ icon(item.path) }}</mat-icon>
+                  <span matListItemTitle>{{ item.label }}</span>
+                </a>
+              }
+            </mat-nav-list>
           }
-        </mat-nav-list>
+          @for (group of areas(); track group.title) {
+            <section class="border-b border-outline-variant" [attr.data-group]="group.title">
+              <button
+                type="button"
+                class="flex w-full items-center gap-2 bg-transparent px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-primary"
+                [attr.aria-expanded]="isOpen(group)"
+                data-testid="group-toggle"
+                (click)="toggleGroup(group)"
+              >
+                <mat-icon class="!size-[20px] !text-[20px]">{{ groupIcon(group.title) }}</mat-icon>
+                <span class="flex-1">{{ group.title }}</span>
+                @if (!isOpen(group) && groupBadge(group) > 0) {
+                  <span class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="group-badge">{{ groupBadge(group) }}</span>
+                }
+                <mat-icon class="!size-[20px] !text-[20px]">{{ isOpen(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
+              </button>
+              @if (isOpen(group)) {
+                <mat-nav-list class="!pt-0">
+                  @for (item of group.items; track item.path) {
+                    <a mat-list-item [routerLink]="'/' + item.path" routerLinkActive #area="routerLinkActive" [activated]="area.isActive" (click)="closeMenu()" [attr.data-area]="item.path">
+                      <mat-icon matListItemIcon>{{ icon(item.path) }}</mat-icon>
+                      <span matListItemTitle>{{ item.label }}</span>
+                      @if (badgeOf(item.path) > 0) {
+                        <span matListItemMeta class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="item-badge">{{ badgeOf(item.path) }}</span>
+                      }
+                    </a>
+                  }
+                </mat-nav-list>
+              }
+            </section>
+          }
+        </div>
 
         <mat-nav-list class="shrink-0 border-t border-outline-variant">
           <a mat-list-item routerLink="/settings" routerLinkActive #settings="routerLinkActive" [activated]="settings.isActive" (click)="closeMenu()">

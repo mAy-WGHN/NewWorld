@@ -31,7 +31,7 @@ describe('visibleNav', () => {
   });
 
   it('drops groups without entries', () => {
-    expect(visibleNav(PrivilegeSet.empty).map((g) => g.title)).toEqual(['Portal']);
+    expect(visibleNav(PrivilegeSet.empty).map((g) => g.title)).toEqual(['Erledigen', 'Finden und Lernen']);
   });
 
   it('has unique paths', () => {
