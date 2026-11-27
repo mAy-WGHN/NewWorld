@@ -4,7 +4,7 @@ import { RouterLink } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { FavoritesService } from '../../core/favorites.service';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
-import { visibleNav } from '../../core/nav/nav-items';
+import { GROUP_ICONS, areaIcon, visibleNav } from '../../core/nav/nav-items';
 import { PAGE_UI } from '../../shared/wghn/material';
 
 /** Every area this person may open, grouped, with a star to pin it; below the own privileges. */
@@ -20,6 +20,8 @@ export class AreasPage {
 
   protected readonly groups = computed(() => visibleNav(this.auth.privileges(), this.hiddenAreas.hidden()));
   protected readonly roles = this.auth.roles;
+  protected readonly icon = areaIcon;
+  protected readonly groupIcon = (title: string): string => GROUP_ICONS[title] ?? 'folder';
   protected readonly privilegeCount = computed(() => this.auth.privileges().grants.length);
 
   /** Privileges grouped by their first key segment ("absence", "employee", ...). */
