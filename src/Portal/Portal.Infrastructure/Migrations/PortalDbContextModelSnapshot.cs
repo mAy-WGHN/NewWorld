@@ -962,6 +962,38 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("quiz_assignments", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizFailureShareRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<Guid>("SegmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("segment_id");
+
+                    b.Property<DateTimeOffset>("SharedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("shared_at");
+
+                    b.Property<Guid>("SharedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("shared_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_failure_shares");
+
+                    b.HasIndex("EmployeeId", "SegmentId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_failure_shares_employee_id_segment_id");
+
+                    b.ToTable("quiz_failure_shares", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizOptionRecord", b =>
                 {
                     b.Property<Guid>("Id")

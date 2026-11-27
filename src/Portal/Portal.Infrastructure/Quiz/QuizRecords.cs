@@ -138,3 +138,16 @@ public sealed class QuizAppealRecord
     public Guid? DecidedBy { get; set; }
     public string? DecisionReason { get; set; }
 }
+
+/// <summary>
+/// A team shows the store manager that a person failed a segment (decision 51): only the segment, no details. Valid until the person passes the quiz next.
+/// TODO(Entscheidung): only segments of the sharing team (assumption) and the duration.
+/// </summary>
+public sealed class QuizFailureShareRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EmployeeId { get; set; }
+    public Guid SegmentId { get; set; }
+    public Guid SharedBy { get; set; }
+    public DateTimeOffset SharedAt { get; set; }
+}
