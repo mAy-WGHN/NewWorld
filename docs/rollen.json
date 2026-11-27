@@ -59,7 +59,9 @@
         "quiz:assign",
         "quiz:read-scores",
         "quiz:read-status",
-        "quiz:share-failures"
+        "quiz:share-failures",
+        "storefolder:read",
+        "storefolder:manage"
       ]
     },
     {
@@ -99,7 +101,8 @@
         "preference:update-own",
         "logbook:review",
         "cashregister:read",
-        "quiz:read-status"
+        "quiz:read-status",
+        "storefolder:read"
       ]
     },
     {
@@ -120,7 +123,9 @@
         "logbook:manage-template",
         "cashregister:read",
         "cashregister:manage-reminders",
-        "quiz:read-status"
+        "quiz:read-status",
+        "storefolder:read",
+        "storefolder:manage"
       ]
     },
     {

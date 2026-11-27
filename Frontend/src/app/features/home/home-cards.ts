@@ -51,8 +51,11 @@ export const HOME_CARDS: HomeCard[] = [
     about: 'Wissen, Dokumente und Informationen schnell finden.',
     tone: 'green',
     icon: 'search',
-    chips: [{ label: 'FAQ', path: '/faq' }],
-    soon: 'Anleitungen, Filialordner und Angebote folgen.',
+    chips: [
+      { label: 'FAQ', path: '/faq' },
+      { label: 'Filialordner', path: '/store-folders' },
+    ],
+    soon: 'Anleitungen und Angebote folgen.',
   },
   {
     id: 'learn',

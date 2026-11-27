@@ -1498,6 +1498,32 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("reports", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.StoreFolders.StoreFolderRecord", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)")
+                        .HasColumnName("url");
+
+                    b.HasKey("StoreId")
+                        .HasName("pk_store_folders");
+
+                    b.ToTable("store_folders", "portal");
+                });
+
             modelBuilder.Entity("Shared.Infrastructure.Audit.AuditEntryRecord", b =>
                 {
                     b.Property<Guid>("Id")

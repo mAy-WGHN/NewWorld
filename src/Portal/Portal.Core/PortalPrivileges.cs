@@ -48,6 +48,10 @@ public static class PortalPrivileges
     public const string QuizManageSettings = "quiz:manage-settings";
 
     /// <summary>Which areas of the portal are hidden for everybody (for example because their content is not ready yet).</summary>
+    /// <summary>Links to the OneDrive folders of the stores. Everybody sees the folder of their own main store without a privilege; leaders (district, region) see all; the privilege adds stores (or all, without a limit).</summary>
+    public const string StoreFolderRead = "storefolder:read";
+    public const string StoreFolderManage = "storefolder:manage";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -80,6 +84,8 @@ public static class PortalPrivileges
         (QuizReadStatus, true, "Nur sehen, ob jemand das Quiz noch machen muss, überfällig ist oder fertig ist (ohne Punktzahlen), begrenzt auf die Filialen, für die das Recht gilt."),
         (QuizShareFailures, true, "Einer Filialleitung zeigen, in welchen Segmenten eine Person beim Quiz durchgefallen ist. Nur für Segmente, deren Fragen man selbst pflegt."),
         (QuizManageSettings, false, "Das Quiz einstellen: Segmente anlegen und deaktivieren, Abstand der Auffrischung, Fristen, Erinnerungen und Einspruchsfrist."),
+        (StoreFolderRead, true, "Die Filialordner (Links nach OneDrive/SharePoint) ansehen und öffnen: ohne Begrenzung alle Filialen, sonst die Filialen, für die das Recht gilt. Die eigene Hauptfiliale sieht jede Person ohne dieses Recht, Bezirks- und Regionalleitungen sehen alle."),
+        (StoreFolderManage, true, "Die Links zu den Filialordnern pflegen (eintragen, ändern, entfernen), begrenzt auf die Filialen, für die das Recht gilt. Wer den Ordner dann bearbeiten darf, bestimmt die Freigabe in OneDrive."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),
         (AuditReadValues, false, "Im Änderungsprotokoll des Portals zusätzlich die geänderten Werte ansehen (nur zusammen mit dem Recht, das Protokoll zu lesen)."),

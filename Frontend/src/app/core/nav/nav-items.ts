@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
       { label: 'FAQ', path: 'faq', about: 'Häufige Fragen und Antworten.', keywords: ['fragen', 'antworten', 'hilfe', 'anleitung'] },
+      { label: 'Filialordner', path: 'store-folders', about: 'Die Ordner der Filialen in OneDrive: die eigene Filiale, Leitungen und besondere Rollen sehen alle.', keywords: ['ordner', 'onedrive', 'dokumente', 'filiale', 'unterlagen', 'aushänge'] },
     ],
   },
   {
@@ -110,6 +111,7 @@ export const AREA_ICONS: Record<string, string> = {
   'report-issue': 'report_problem',
   quiz: 'quiz',
   faq: 'help_outline',
+  'store-folders': 'folder_shared',
   'team-absences': 'calendar_month',
   approvals: 'task_alt',
   'sick-notes': 'medical_services',

@@ -127,7 +127,7 @@ describe('HomePage', () => {
     await create();
 
     expect(text()).toContain('Schulungen und Zertifikate folgen');
-    expect(text()).toContain('Anleitungen, Filialordner und Angebote folgen');
+    expect(text()).toContain('Anleitungen und Angebote folgen');
   });
 
   it('says everything is done when no task is open', async () => {

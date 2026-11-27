@@ -6,6 +6,7 @@ using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
 using Portal.Infrastructure.Navigation;
+using Portal.Infrastructure.StoreFolders;
 using Portal.Infrastructure.Quiz;
 using Portal.Infrastructure.Reports;
 using Shared.Infrastructure.Authorization;
@@ -54,6 +55,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizFailureShareRecord> QuizFailureShares => Set<QuizFailureShareRecord>();
     public DbSet<QuizReminderRecord> QuizReminders => Set<QuizReminderRecord>();
     public DbSet<HiddenAreaRecord> HiddenAreas => Set<HiddenAreaRecord>();
+    public DbSet<StoreFolderRecord> StoreFolders => Set<StoreFolderRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -250,6 +252,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<StoreFolderRecord>(b =>
+        {
+            b.ToTable("store_folders");
+            b.HasKey(f => f.StoreId);
+            b.Property(f => f.StoreId).ValueGeneratedNever();
+            b.Property(f => f.Url).HasMaxLength(2000);
         });
         modelBuilder.Entity<HiddenAreaRecord>(b =>
         {
