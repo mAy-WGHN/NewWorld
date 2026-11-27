@@ -112,7 +112,7 @@ describe('HomePage', () => {
   it('says plainly that an area is not built yet instead of showing empty links', async () => {
     await create();
 
-    expect(text()).toContain('Dieser Bereich folgt');
+    expect(text()).toContain('Schulungen und Zertifikate folgen');
     expect(text()).toContain('Anleitungen, Filialordner und Angebote folgen');
   });
 

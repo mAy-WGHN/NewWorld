@@ -32,7 +32,6 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
-      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
     ],
   },
   {
@@ -50,8 +49,11 @@ export const HOME_CARDS: HomeCard[] = [
     about: 'Schulungen, Zertifikate und Wissenschecks.',
     tone: 'purple',
     icon: 'school',
-    chips: [],
-    soon: 'Dieser Bereich folgt.',
+    chips: [
+      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
+      { label: 'Quiz verwalten', path: '/quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'] },
+    ],
+    soon: 'Schulungen und Zertifikate folgen.',
   },
   {
     id: 'mine',
