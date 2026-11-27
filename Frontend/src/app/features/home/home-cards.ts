@@ -27,7 +27,7 @@ export const HOME_CARDS: HomeCard[] = [
     tone: 'blue',
     icon: 'checklist',
     chips: [
-      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
+      { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
@@ -43,7 +43,6 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Meine Abwesenheiten', path: '/absences', requires: ['absence:read-own', 'absence:create-own'] },
       { label: 'Arbeitszeitkonto', path: '/working-time', requires: ['workingtime:read-own'] },
       { label: 'Meine Karte', path: '/employee-card', requires: ['employee:read-own'] },
-      { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
     ],
   },
   {
@@ -61,8 +60,8 @@ export const HOME_CARDS: HomeCard[] = [
     about: 'Schulungen, Zertifikate und Wissenschecks.',
     tone: 'purple',
     icon: 'school',
-    chips: [],
-    soon: 'Dieser Bereich folgt.',
+    chips: [{ label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] }],
+    soon: 'Schulungen und Zertifikate folgen.',
   },
   {
     id: 'team',

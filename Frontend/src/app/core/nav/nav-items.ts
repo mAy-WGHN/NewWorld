@@ -26,19 +26,19 @@ export const NAV: NavGroup[] = [
       { label: 'Meine Abwesenheiten', path: 'absences', requires: ['absence:read-own', 'absence:create-own'], about: 'Alle eigenen Abwesenheiten auf einen Blick: Urlaub und Krankmeldungen.', keywords: ['fehlen', 'abwesend'] },
       { label: 'Arbeitszeitkonto', path: 'working-time', requires: ['workingtime:read-own'], about: 'Saldo und Buchungen des eigenen Arbeitszeitkontos.', keywords: ['stunden', 'überstunden', 'arbeitszeit', 'saldo'] },
       { label: 'Meine Karte', path: 'employee-card', requires: ['employee:read-own'], about: 'Eigene Stammdaten und Änderungsanträge.', keywords: ['daten', 'adresse', 'stammdaten', 'profil'] },
-      { label: 'Mitteilungen', path: 'notifications', requires: ['notification:read-own'], about: 'Deine Mitteilungen und was du erhalten möchtest.', keywords: ['benachrichtigungen', 'nachrichten', 'glocke'] },
     ],
   },
   {
     title: 'Erledigen',
     items: [
       { label: 'Störung melden', path: 'report-issue', about: 'Fehler, Virus, Diebstahl, sonstige Verstöße oder einen Verbesserungsvorschlag melden.', keywords: ['störung', 'fehler', 'virus', 'diebstahl', 'verstoß', 'vorschlag', 'verbesserung', 'problem', 'melden', 'etwas ist vorgefallen'] },
-      { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
+      { label: 'Mitteilungen', path: 'notifications', requires: ['notification:read-own'], about: 'Deine Mitteilungen und was du erhalten möchtest.', keywords: ['benachrichtigungen', 'nachrichten', 'glocke'] },
     ],
   },
   {
     title: 'Finden und Lernen',
     items: [
+      { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
       { label: 'FAQ', path: 'faq', about: 'Häufige Fragen und Antworten.', keywords: ['fragen', 'antworten', 'hilfe', 'anleitung'] },
     ],
   },
