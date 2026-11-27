@@ -112,7 +112,7 @@
         <div class="min-h-0 flex-1 overflow-y-auto border-t border-outline-variant" data-testid="areas">
           @if (favoriteItems().length > 0) {
             <h2 class="m-0 flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-primary" data-testid="favorites-title">
-              <mat-icon class="!size-[18px] !text-[18px] normal-case tracking-normal !text-[#f5b301]">star</mat-icon>Favoriten
+              <mat-icon class="!size-[18px] !text-[18px] normal-case tracking-normal">star</mat-icon>Favoriten
             </h2>
             <mat-nav-list class="!pt-0">
               @for (item of favoriteItems(); track item.path) {
