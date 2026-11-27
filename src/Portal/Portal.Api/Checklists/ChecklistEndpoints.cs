@@ -35,6 +35,8 @@ public sealed record MyTaskDto(Guid ItemId, Guid ChecklistId, Guid EmployeeId, s
 
 public sealed record CompleteChecklistItemRequest(string? Note);
 
+public sealed record ChecklistPersonDto(Guid EmployeeId, string Name, string PersonnelNumber, Guid? HomeStoreId, DateOnly? EntryDate, DateOnly? ExitDate);
+
 public sealed record StartChecklistRequest(Guid? EmployeeId, string? Kind);
 
 /// <summary>
@@ -193,6 +195,28 @@ public static class ChecklistEndpoints
                         i.DoneBy is { } by ? names.GetValueOrDefault(by) : null, i.Note))]));
             })
             .RequireAuthorization(readAll);
+
+        // Name search for the pages of the lists: those who see lists search in their reach, those who maintain the templates (groups, members) among everybody.
+        app.MapGet("/api/checklist/people", async (string? query, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct) =>
+            {
+                var reach = access.ReachOf(user, PortalPrivileges.ChecklistReadAll);
+                var maintains = access.ReachOf(user, PortalPrivileges.ChecklistManageTemplates) is not null;
+                if (reach is null && !maintains)
+                {
+                    throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
+                }
+
+                var text = (query ?? string.Empty).Trim();
+                if (text.Length < 2)
+                {
+                    return Answer.Ok(Array.Empty<ChecklistPersonDto>());
+                }
+
+                var pattern = "%" + EscapeLike(text) + "%";
+                var found = await db.People.AsNoTracking().Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || EF.Functions.ILike(p.PersonnelNumber, pattern, "\\")).OrderBy(p => p.Name).Take(200).ToListAsync(ct);
+                return Answer.Ok(found.Where(p => maintains || InReach(reach, p)).Take(20).Select(p => new ChecklistPersonDto(p.EmployeeId, p.Name, p.PersonnelNumber, p.HomeStoreId, p.EntryDate, p.ExitDate)));
+            })
+            .RequireAuthorization();
 
         // Starts the list of a person by hand (the automatic start is off until the administration sets a start date).
         app.MapPost("/api/checklist/start", async (StartChecklistRequest request, ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, CancellationToken ct) =>

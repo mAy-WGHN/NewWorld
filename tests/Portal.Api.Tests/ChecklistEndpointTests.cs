@@ -232,6 +232,30 @@ public sealed class ChecklistEndpointTests(PostgresFixture postgres) : IClassFix
         detailOut.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    [Fact]
+    public async Task The_search_finds_people_in_reach_for_those_who_see_lists_and_everybody_for_those_who_maintain_the_templates()
+    {
+        var (api, _) = await StartUpAsync();
+        api.Grant(Revisor, new TestGrant(PortalPrivileges.ChecklistReadAll, StoreIds: [StoreA]));
+        api.Grant(It, TestGrant.Everywhere(PortalPrivileges.ChecklistManageTemplates));
+
+        async Task<List<string>> NamesAsync(Guid? person, string query)
+        {
+            using var response = await api.SendAsync(HttpMethod.Get, "/api/checklist/people?query=" + query, person);
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+            return [.. (await DataAsync(response)).EnumerateArray().Select(p => p.GetProperty("name").GetString()!)];
+        }
+
+        (await NamesAsync(Revisor, "e")).ShouldBeEmpty(); // too short
+        (await NamesAsync(Revisor, "Mustermann")).ShouldBe(["Erika Mustermann"]);
+        (await NamesAsync(Revisor, "Beispiel")).ShouldBeEmpty(); // Ben lives in store B
+        (await NamesAsync(It, "Beispiel")).ShouldBe(["Ben Beispiel"]);
+        using var noRight = await api.SendAsync(HttpMethod.Get, "/api/checklist/people?query=Beispiel", Erika);
+        using var anonymous = await api.SendAsync(HttpMethod.Get, "/api/checklist/people?query=Beispiel", null);
+        noRight.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
     // ------------------------------------------------------------------ tasks
 
     [Fact]
