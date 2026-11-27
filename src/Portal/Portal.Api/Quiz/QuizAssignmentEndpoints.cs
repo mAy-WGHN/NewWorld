@@ -34,7 +34,7 @@ public sealed record QuizMineDto(IReadOnlyList<QuizMyAssignmentDto> Items);
 
 /// <summary>
 /// Settings, manual assignment and "my quiz" (decision 51, step 3). The administration (<c>quiz:manage-settings</c>) sets the intervals and the deadlines;
-/// <c>quiz:assign</c> (scopable) assigns the <b>whole</b> quiz to people in reach; everybody with <c>quiz:take</c> sees their own obligations.
+/// <c>quiz:assign</c> (scopable) assigns the <b>whole</b> quiz to people in reach; everybody with <c>quiz:take-own</c> sees their own obligations.
 /// </summary>
 public static class QuizAssignmentEndpoints
 {

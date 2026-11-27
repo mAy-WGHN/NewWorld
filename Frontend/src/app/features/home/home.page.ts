@@ -11,6 +11,7 @@ import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, upcomingAppointments } from './home-logic';
+import { QuizApi } from '../quiz/quiz.api';
 import { HomeApi } from './home.api';
 
 /** Background of a tile by its tone: Material's card colour is set through its own variable. */
@@ -37,6 +38,8 @@ export class HomePage {
 
   private readonly absences = signal<Absence[]>([]);
   private readonly pendingApprovals = signal<number | null>(null);
+  private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
+  private readonly quizApi = inject(QuizApi);
 
   protected readonly tone = TONE;
 
@@ -50,6 +53,8 @@ export class HomePage {
       pendingApprovals: this.pendingApprovals(),
       missingCertificates: this.absences().filter((a) => a.type === 'Sickness' && a.status === 'Reported' && a.certificateStatus === 'Missing').length,
       unread: this.notifications.unread(),
+      openQuiz: this.quiz()?.open ?? null,
+      overdueQuiz: this.quiz()?.overdue ?? null,
     }),
   );
 
@@ -59,6 +64,12 @@ export class HomePage {
     const privileges = this.auth.privileges();
     if (privileges.has('absence:read-own')) {
       void this.absencesApi.list().then((list) => this.absences.set(list), () => undefined);
+    }
+    if (privileges.has('quiz:take-own')) {
+      void this.quizApi.mine().then(
+        (items) => this.quiz.set({ open: items.filter((a) => a.state === 'open').length, overdue: items.filter((a) => a.state === 'open' && a.overdue).length }),
+        () => undefined,
+      );
     }
     if (privileges.has('absence:approve')) {
       void this.homeApi.pendingApprovals().then((count) => this.pendingApprovals.set(count), () => undefined);

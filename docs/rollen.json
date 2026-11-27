@@ -15,7 +15,8 @@
         "notification:read-own",
         "notification:update-own",
         "preference:read-own",
-        "preference:update-own"
+        "preference:update-own",
+        "quiz:take-own"
       ]
     },
     {
@@ -54,7 +55,11 @@
         "unavailability:manage-kinds",
         "workingtime:book",
         "workingtime:manage-rules",
-        "workingtime:read"
+        "workingtime:read",
+        "quiz:assign",
+        "quiz:read-scores",
+        "quiz:read-status",
+        "quiz:share-failures"
       ]
     },
     {
@@ -74,7 +79,8 @@
         "logbook:write",
         "cashregister:read",
         "cashregister:record",
-        "cashregister:delete"
+        "cashregister:delete",
+        "quiz:read-status"
       ]
     },
     {
@@ -92,7 +98,8 @@
         "preference:read-own",
         "preference:update-own",
         "logbook:review",
-        "cashregister:read"
+        "cashregister:read",
+        "quiz:read-status"
       ]
     },
     {
@@ -112,7 +119,8 @@
         "logbook:review",
         "logbook:manage-template",
         "cashregister:read",
-        "cashregister:manage-reminders"
+        "cashregister:manage-reminders",
+        "quiz:read-status"
       ]
     },
     {

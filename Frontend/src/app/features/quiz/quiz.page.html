@@ -1,0 +1,182 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Portal</p>
+<wghn-page-head title="Quiz" />
+<p class="m-0 mb-5 text-on-surface-variant">Dein Quiz aus den Fachbereichen: jedes Mal werden andere Fragen gestellt.</p>
+
+<wghn-action-messages [state]="action" />
+
+@if (run(); as r) {
+  <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="run-title" data-testid="run">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="run-title" class="m-0 text-xl font-semibold">Quiz beantworten</h2>
+      <span class="text-sm text-on-surface-variant" data-testid="progress">{{ answered() }} von {{ r.questions.length }} Fragen beantwortet</span>
+    </div>
+    <ol class="m-0 flex list-none flex-col gap-5 p-0">
+      @for (q of r.questions; track q.id) {
+        <li class="rounded-xl border border-outline-variant px-4 py-3" data-testid="question">
+          <fieldset class="m-0 border-0 p-0">
+            <legend class="mb-2 font-medium">{{ q.position + 1 }}. {{ q.text }}</legend>
+            <p class="m-0 mb-2 text-sm text-on-surface-variant">{{ q.kind === 'multiplechoice' ? 'Mehrere Antworten sind möglich.' : 'Eine Antwort ist richtig.' }}</p>
+            @for (o of q.options; track o.id) {
+              <label class="flex items-start gap-2 py-1">
+                <input
+                  [type]="q.kind === 'multiplechoice' ? 'checkbox' : 'radio'"
+                  [name]="'q-' + q.id"
+                  [checked]="o.selected"
+                  data-testid="option"
+                  (change)="select(q, o.id, $any($event.target).checked)"
+                />
+                <span>{{ o.text }}</span>
+              </label>
+            }
+          </fieldset>
+        </li>
+      }
+    </ol>
+    @if (confirmSubmit()) {
+      <wghn-confirm-bar variant="box" class="mt-4" confirmLabel="Abgeben" confirmAction="submit-confirm" cancelAction="submit-cancel" [busy]="busy()" (confirmed)="submit()" (cancelled)="confirmSubmit.set(false)">
+        {{ answered() < r.questions.length ? "Es sind noch Fragen offen. Trotzdem abgeben? Unbeantwortete Fragen zählen als falsch." : "Quiz jetzt abgeben?" }}
+      </wghn-confirm-bar>
+    } @else {
+      <div class="mt-4 flex gap-2">
+        <button mat-flat-button type="button" data-testid="submit" [disabled]="busy()" (click)="askSubmit()">Abgeben</button>
+        <button mat-stroked-button type="button" data-testid="leave" (click)="leave()">Später fortsetzen</button>
+      </div>
+    }
+  </section>
+} @else if (result(); as res) {
+  <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="result-title" data-testid="result">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="result-title" class="m-0 text-xl font-semibold">Auswertung</h2>
+      <button mat-stroked-button type="button" data-testid="back" (click)="leave()">Zurück</button>
+    </div>
+    <p class="m-0 text-4xl font-semibold" data-testid="score">{{ res.score.correct }}/{{ res.score.asked }}</p>
+    <p class="m-0 mb-4 mt-1 text-on-surface-variant" data-testid="decision">{{ decisionText(res) }}</p>
+
+    <ul class="m-0 flex list-none flex-col gap-2 p-0">
+      @for (s of res.segments; track s.segmentId) {
+        <li class="rounded-xl border border-outline-variant" data-testid="segment">
+          <button
+            type="button"
+            class="flex w-full flex-wrap items-center justify-between gap-2 bg-transparent px-4 py-3 text-left"
+            [attr.aria-expanded]="expanded().has(s.segmentId)"
+            data-testid="segment-toggle"
+            (click)="toggle(s.segmentId)"
+          >
+            <span class="font-medium">{{ s.name }}</span>
+            <span class="flex items-center gap-3 text-sm">
+              <span data-testid="segment-counts">{{ countsText(s.correct, s.wrong, s.underReview) }}</span>
+              <span class="rounded-full px-3 py-1" [class.bg-primary-container]="s.outcome === 'passed'" [class.bg-attention]="s.outcome !== 'passed'" data-testid="segment-outcome">
+                {{ outcomeLabel(s.outcome) }}
+              </span>
+            </span>
+          </button>
+          @if (expanded().has(s.segmentId)) {
+            <ol class="m-0 flex list-none flex-col gap-3 border-t border-outline-variant p-4">
+              @for (q of questionsOf(s.segmentId); track q.id) {
+                <li data-testid="result-question">
+                  <p class="m-0 mb-1 font-medium">{{ q.text }}</p>
+                  <ul class="m-0 list-none p-0 text-sm">
+                    @for (o of q.options; track o.id) {
+                      <li [class.font-semibold]="o.correct" data-testid="result-option">
+                        {{ o.selected ? '☑' : '☐' }} {{ o.text }}
+                        @if (o.correct) {
+                          <span class="text-ok"> (richtig)</span>
+                        }
+                      </li>
+                    }
+                  </ul>
+                  <p class="m-0 mt-1 text-sm text-on-surface-variant" data-testid="grade">
+                    {{ gradeLabel(q.grade) }}
+                    @if (q.appeal; as a) {
+                      · {{ appealLabel(a.state) }}
+                      @if (a.decisionReason) {
+                        : {{ a.decisionReason }}
+                      }
+                    }
+                  </p>
+                  @if (q.grade === 'wrong' && !q.appeal) {
+                    @if (appealing(); as form) {
+                      @if (form.questionId === q.id) {
+                        <form class="mt-2" data-testid="appeal-form" (submit)="$event.preventDefault(); sendAppeal()">
+                          <label class="block text-sm font-medium" for="appeal-reason">Warum wurde die Frage falsch bewertet?</label>
+                          <textarea id="appeal-reason" class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="3" maxlength="1000" [value]="form.reason" (input)="setReason($event)"></textarea>
+                          <div class="mt-2 flex gap-2">
+                            <button mat-flat-button type="submit" data-testid="appeal-send" [disabled]="busy()">Einspruch senden</button>
+                            <button mat-stroked-button type="button" (click)="appealing.set(null)">Abbrechen</button>
+                          </div>
+                        </form>
+                      } @else {
+                        <button mat-button type="button" data-action="appeal" (click)="startAppeal(q)">Einspruch</button>
+                      }
+                    } @else {
+                      <button mat-button type="button" data-action="appeal" (click)="startAppeal(q)">Einspruch</button>
+                    }
+                  }
+                </li>
+              }
+            </ol>
+          }
+        </li>
+      }
+    </ul>
+  </section>
+} @else {
+  @if (items(); as list) {
+    @if (open().length === 0 && finished().length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="empty">Für dich ist im Moment kein Quiz zugewiesen.</p>
+    }
+
+    @if (open().length > 0) {
+      <wghn-attention-block title="Dein Quiz wartet" hint="Bitte bis zum Fälligkeitsdatum abschließen.">
+        @for (a of open(); track a.id) {
+          <wghn-row-card data-testid="open-assignment">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <strong>{{ segmentText(a) }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ reasonLabel(a.reason) }} · fällig am {{ formatDate(a.dueOn) }}
+                  @if (a.overdue) {
+                    · <span class="font-semibold text-error" data-testid="overdue">überfällig</span>
+                  }
+                </small>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button mat-flat-button type="button" data-action="start" [disabled]="busy()" (click)="start(a)">{{ a.openRunId ? 'Fortsetzen' : 'Quiz starten' }}</button>
+                @for (r of a.runs; track r.id) {
+                  @if (r.submittedAt) {
+                    <button mat-stroked-button type="button" data-action="result" (click)="showResult(r.id)">Letztes Ergebnis ({{ formatDateTime(r.submittedAt) }})</button>
+                  }
+                }
+              </div>
+            </div>
+          </wghn-row-card>
+        }
+      </wghn-attention-block>
+    }
+
+    @if (finished().length > 0) {
+      <section aria-labelledby="done-title">
+        <h2 id="done-title" class="m-0 mb-3 text-lg font-medium">Abgeschlossen</h2>
+        <div class="flex flex-col gap-2.5">
+          @for (a of finished(); track a.id) {
+            <wghn-row-card data-testid="finished-assignment">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <strong>{{ reasonLabel(a.reason) }}</strong>
+                  <small class="block text-on-surface-variant">bestanden am {{ a.completedAt ? formatDateTime(a.completedAt) : '' }}</small>
+                </div>
+                @for (r of a.runs; track r.id) {
+                  @if (r.submittedAt) {
+                    <button mat-stroked-button type="button" data-action="result" (click)="showResult(r.id)">Auswertung ({{ formatDateTime(r.submittedAt) }})</button>
+                  }
+                }
+              </div>
+            </wghn-row-card>
+          }
+        </div>
+      </section>
+    }
+  } @else if (loading()) {
+    <wghn-loading />
+  }
+}

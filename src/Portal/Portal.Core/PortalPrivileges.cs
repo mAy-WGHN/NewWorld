@@ -39,7 +39,7 @@ public static class PortalPrivileges
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
 
     /// <summary>Quiz of the departments (decision 51). The rights to maintain the questions of one segment are made per segment (<c>quiz-&lt;segment&gt;:manage</c>) and registered with Access when segments are added.</summary>
-    public const string QuizTake = "quiz:take";
+    public const string QuizTake = "quiz:take-own";
 
     public const string QuizAssign = "quiz:assign";
     public const string QuizReadScores = "quiz:read-scores";

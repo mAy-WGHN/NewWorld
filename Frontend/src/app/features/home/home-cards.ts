@@ -32,6 +32,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
+      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
     ],
   },
   {

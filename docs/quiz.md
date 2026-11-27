@@ -30,7 +30,7 @@ Alle Rechte stehen mit Klartext-Beschreibung im Katalog (Entscheidung 27) und we
 
 | Recht | Wer | Bedeutung |
 | --- | --- | --- |
-| `quiz:take` | alle (Rolle „Public User“) | Das eigene Quiz absolvieren, die eigene Auswertung ansehen, Einspruch einlegen. Es gibt nur Zugriff auf eigene Daten. |
+| `quiz:take-own` | alle (Rolle „Public User“) | Das eigene Quiz absolvieren, die eigene Auswertung ansehen, Einspruch einlegen. Es gibt nur Zugriff auf eigene Daten. |
 | `quiz-<segment>:manage` | je Segment das Team | Fragen und Antworten des Segments pflegen, n und k einstellen, die Fragenstatistik sehen, Einsprüche des Segments entscheiden. Nicht begrenzbar. Wird je Segment vom Portal bei Access angemeldet (Katalog = feste Rechte plus ein Recht je aktivem Segment). |
 | `quiz:assign` | besondere Rollen | Das ganze Quiz für Personen in der Reichweite des Rechts anstoßen. Begrenzbar nach Filialen und Personen (z. B. Regionalleitung nur die eigene Region). |
 | `quiz:read-scores` | besondere Rollen | Punktzahlen (gesamt und je Segment, ohne Fragen) der Personen in der Reichweite sehen. Begrenzbar. |

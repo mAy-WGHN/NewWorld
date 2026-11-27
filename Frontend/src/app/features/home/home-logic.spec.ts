@@ -29,6 +29,13 @@ describe('buildTasks', () => {
     expect(tasks[0]).toMatchObject({ tone: 'danger', title: 'Für 1 Krankmeldung fehlt die AU', link: '/my-sick-notes' });
   });
 
+  it('tells about a waiting quiz and warns when it is overdue', () => {
+    expect(buildTasks({ pendingApprovals: 0, missingCertificates: 0, unread: 0, openQuiz: 1, overdueQuiz: 0 })[0]).toMatchObject({ id: 'quiz', tone: 'info', title: 'Dein Quiz wartet auf dich', link: '/quiz' });
+    expect(buildTasks({ pendingApprovals: 0, missingCertificates: 0, unread: 0, openQuiz: 1, overdueQuiz: 1 })[0]).toMatchObject({ tone: 'danger', title: 'Dein Quiz ist überfällig' });
+    expect(buildTasks({ pendingApprovals: 0, missingCertificates: 0, unread: 0, openQuiz: 0, overdueQuiz: 0 })[0].id).toBe('done');
+    expect(buildTasks({ pendingApprovals: 1, missingCertificates: 0, unread: 2, openQuiz: 1 }).map((t) => t.id)).toEqual(['approvals', 'quiz', 'unread']);
+  });
+
   it('names several missing certificates and unread messages', () => {
     const tasks = buildTasks({ pendingApprovals: 0, missingCertificates: 2, unread: 5 });
 

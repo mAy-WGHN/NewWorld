@@ -17,6 +17,9 @@ export interface TaskInput {
   missingCertificates: number;
   /** Unread notifications; `null` if unknown. */
   unread: number | null;
+  /** Own open quiz obligations and how many of them are overdue; left out if unknown or not their task. */
+  openQuiz?: number | null;
+  overdueQuiz?: number | null;
 }
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -41,6 +44,16 @@ export function buildTasks(input: TaskInput): Task[] {
       title: `${plural(count, 'Urlaubsantrag wartet', 'Urlaubsanträge warten')} auf deine Entscheidung`,
       subtitle: 'Genehmigungen',
       link: '/approvals',
+    });
+  }
+  if ((input.openQuiz ?? 0) > 0) {
+    const overdue = (input.overdueQuiz ?? 0) > 0;
+    tasks.push({
+      id: 'quiz',
+      tone: overdue ? 'danger' : 'info',
+      title: overdue ? 'Dein Quiz ist überfällig' : 'Dein Quiz wartet auf dich',
+      subtitle: 'Quiz',
+      link: '/quiz',
     });
   }
   if ((input.unread ?? 0) > 0) {

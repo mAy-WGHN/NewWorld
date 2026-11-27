@@ -34,7 +34,13 @@ export class PrivilegeSet {
 
   /** True if at least one of the keys is granted; an empty list means "no privilege needed". */
   hasAny(keys: readonly string[] | undefined): boolean {
-    return !keys || keys.length === 0 || keys.some((k) => this.byKey.has(k));
+    return !keys || keys.length === 0 || keys.some((k) => (k.includes('*') ? this.matches(k) : this.byKey.has(k)));
+  }
+
+  /** A key with `*` stands for any text there (`quiz-*:manage`: the privilege of any quiz segment), for privileges that are registered while the system runs. */
+  private matches(pattern: string): boolean {
+    const expression = new RegExp('^' + pattern.split('*').map((part) => part.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*') + '$');
+    return this.grants.some((g) => expression.test(g.key));
   }
 
   get(key: string): PrivilegeGrant | undefined {

@@ -20,6 +20,18 @@ describe('PrivilegeSet', () => {
     expect(set.hasAny(['absence:approve', 'report:read'])).toBe(false);
   });
 
+  it('hasAny knows a star in a required key as "any text here" (the privilege of any quiz segment)', () => {
+    const quiz = new PrivilegeSet([grant('quiz-sales:manage'), grant('quiz:take-own')]);
+
+    expect(quiz.hasAny(['quiz-*:manage'])).toBe(true);
+    expect(quiz.hasAny(['nothing', 'quiz-*:manage'])).toBe(true);
+    expect(set.hasAny(['quiz-*:manage'])).toBe(false);
+    expect(quiz.hasAny(['quiz-*:read'])).toBe(false);
+    expect(new PrivilegeSet([grant('quizXsales:manage')]).hasAny(['quiz-*:manage'])).toBe(false); // the dash stays a dash
+    expect(new PrivilegeSet([grant('quiz-a.b:manage')]).hasAny(['quiz-a.b:*'])).toBe(true); // a dot is only a dot
+    expect(new PrivilegeSet([grant('quiz-axb:manage')]).hasAny(['quiz-a.b:*'])).toBe(false);
+  });
+
   it('needs no privilege for an empty or missing list', () => {
     expect(set.hasAny(undefined)).toBe(true);
     expect(set.hasAny([])).toBe(true);

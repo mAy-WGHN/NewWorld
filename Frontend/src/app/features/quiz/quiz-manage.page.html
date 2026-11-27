@@ -1,0 +1,315 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Portal</p>
+<wghn-page-head title="Quiz verwalten" />
+
+<nav class="mb-5 flex flex-wrap gap-2" aria-label="Bereiche des Quiz">
+  @for (t of tabs(); track t.id) {
+    <button mat-stroked-button type="button" [attr.aria-pressed]="tab() === t.id" [attr.data-tab]="t.id" (click)="open(t.id)">{{ t.label }}</button>
+  }
+</nav>
+
+<wghn-action-messages [state]="action" />
+
+@if (tab() === 'questions') {
+  @if (segments(); as list) {
+    @if (list.length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="no-segments">Es gibt noch kein Segment, das du pflegen darfst.</p>
+    } @else {
+      <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" aria-labelledby="segment-title">
+        <h2 id="segment-title" class="m-0 mb-3 text-lg font-medium">Segment</h2>
+        <div class="flex flex-wrap items-end gap-3">
+          <label class="flex flex-col gap-1 font-medium">
+            Segment
+            <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="segment-select" [value]="selectedKey()" (change)="onSegment($event)">
+              @for (s of list; track s.key) {
+                <option [value]="s.key" [selected]="s.key === selectedKey()">{{ s.name }}</option>
+              }
+            </select>
+          </label>
+        </div>
+        @if (selected(); as seg) {
+          <p class="m-0 mt-3 text-sm text-on-surface-variant" data-testid="segment-facts">
+            {{ seg.activeQuestions }} aktive Fragen von {{ seg.totalQuestions }}.
+            @if (seg.notSetUp) {
+              <strong class="text-error" data-testid="not-set-up"> Noch nicht eingerichtet: das Segment wird übersprungen, bis die Zahl der Fragen eingestellt ist.</strong>
+            }
+            @if (seg.bankIsSmall) {
+              <span data-testid="bank-small"> Die Fragenbank ist klein (weniger als das Dreifache der gestellten Fragen): die Zufallsauswahl schützt kaum vor Auswendiglernen.</span>
+            }
+          </p>
+          <form class="mt-3 flex flex-wrap items-end gap-3" data-testid="settings-form" (submit)="$event.preventDefault(); saveSettings()">
+            <label class="flex flex-col gap-1 font-medium">
+              Fragen pro Durchlauf (n)
+              <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" data-testid="per-run" [value]="perRun()" (input)="setNumber('perRun', $event)" />
+            </label>
+            <label class="flex flex-col gap-1 font-medium">
+              Richtig nötig (k)
+              <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" data-testid="threshold" [value]="threshold()" (input)="setNumber('threshold', $event)" />
+            </label>
+            <button mat-flat-button type="submit" data-testid="settings-save" [disabled]="busy()">Speichern</button>
+          </form>
+        }
+      </section>
+
+      <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="questions-title">
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+          <h2 id="questions-title" class="m-0 text-xl font-semibold">Fragen</h2>
+          <div class="flex flex-wrap gap-2">
+            <button mat-stroked-button type="button" data-testid="statistics-toggle" [attr.aria-pressed]="statistics() !== null" (click)="showStatistics()">Fragenstatistik</button>
+            <button mat-flat-button type="button" data-testid="create-question" [disabled]="busy()" (click)="startCreate()">+ Frage anlegen</button>
+          </div>
+        </div>
+
+        @if (draft(); as f) {
+          <form class="mb-5 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-4" data-testid="question-form" (submit)="$event.preventDefault(); saveQuestion()">
+            <h3 class="m-0 mb-3 text-lg font-medium">{{ f.id ? 'Frage bearbeiten' : 'Frage anlegen' }}</h3>
+            <label class="mb-3 block font-medium">
+              Frage
+              <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="question-text" [value]="f.text" (input)="setText($event)"></textarea>
+            </label>
+            <label class="mb-3 flex items-center gap-2 font-medium">
+              Art
+              <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="question-kind" [value]="f.kind" (change)="setKind($event)">
+                <option value="singlechoice" [selected]="f.kind === 'singlechoice'">Einzelauswahl (genau eine richtig)</option>
+                <option value="multiplechoice" [selected]="f.kind === 'multiplechoice'">Mehrfachauswahl (mindestens eine richtig)</option>
+              </select>
+            </label>
+            <fieldset class="m-0 mb-3 border-0 p-0">
+              <legend class="mb-1 font-medium">Antworten (die richtigen ankreuzen)</legend>
+              @for (o of f.options; track $index) {
+                <div class="mb-2 flex items-center gap-2" data-testid="option-row">
+                  <input [type]="f.kind === 'multiplechoice' ? 'checkbox' : 'radio'" name="correct" [checked]="o.correct" [attr.aria-label]="'Antwort ' + ($index + 1) + ' ist richtig'" data-testid="option-correct" (change)="setOptionCorrect($index, $event)" />
+                  <input class="min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="500" [attr.aria-label]="'Antwort ' + ($index + 1)" data-testid="option-text" [value]="o.text" (input)="setOptionText($index, $event)" />
+                  <button mat-button type="button" data-action="remove-option" [disabled]="f.options.length <= 2" (click)="removeOption($index)">Entfernen</button>
+                </div>
+              }
+              <button mat-button type="button" data-testid="add-option" [disabled]="f.options.length >= 10" (click)="addOption()">+ Antwort</button>
+            </fieldset>
+            <div class="flex gap-2">
+              <button mat-flat-button type="submit" data-testid="question-save" [disabled]="busy()">Speichern</button>
+              <button mat-stroked-button type="button" data-testid="question-cancel" (click)="draft.set(null)">Abbrechen</button>
+            </div>
+          </form>
+        }
+
+        @if (questions(); as qs) {
+          @if (qs.length === 0) {
+            <p class="m-0 text-on-surface-variant" data-testid="no-questions">Noch keine Fragen.</p>
+          }
+          <div class="flex flex-col gap-2.5" role="list">
+            @for (q of qs; track q.id) {
+              <wghn-row-card data-testid="question-row">
+                <div class="flex flex-wrap items-start justify-between gap-3">
+                  <div class="min-w-0">
+                    <strong [class.opacity-60]="!q.isActive">{{ q.text }}</strong>
+                    <small class="block text-on-surface-variant">
+                      {{ q.kind === 'multiplechoice' ? 'Mehrfachauswahl' : 'Einzelauswahl' }} · {{ q.options.length }} Antworten
+                      @if (!q.isActive) {
+                        · <span data-testid="taken-out">herausgenommen</span>
+                      }
+                    </small>
+                  </div>
+                  <div class="flex flex-wrap gap-2">
+                    <button mat-stroked-button type="button" data-action="edit" [disabled]="busy()" (click)="startEdit(q)">Bearbeiten</button>
+                    @if (q.isActive) {
+                      <button mat-stroked-button type="button" data-action="take-out" [disabled]="busy()" (click)="takeOut(q)">{{ confirmTakeOut() === q.id ? 'Wirklich herausnehmen?' : 'Herausnehmen' }}</button>
+                    } @else {
+                      <button mat-stroked-button type="button" data-action="bring-back" [disabled]="busy()" (click)="bringBack(q)">Wieder aktivieren</button>
+                    }
+                  </div>
+                </div>
+              </wghn-row-card>
+            }
+          </div>
+        } @else {
+          <wghn-loading />
+        }
+      </section>
+
+      @if (statistics(); as stats) {
+        <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="stats-title" data-testid="statistics">
+          <h2 id="stats-title" class="m-0 mb-1 text-xl font-semibold">Fragenstatistik</h2>
+          <p class="m-0 mb-3 text-sm text-on-surface-variant">{{ stats.runs }} abgegebene Durchläufe. Oben stehen die Fragen, die am häufigsten falsch beantwortet werden.</p>
+          <ol class="m-0 flex list-none flex-col gap-2 p-0">
+            @for (s of stats.questions; track s.questionId) {
+              <li class="rounded-xl border border-outline-variant px-4 py-2" data-testid="statistic-row">
+                <strong>{{ s.text }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ s.asked }}× gestellt · {{ countsText(s.correct, s.wrong, s.underReview) }} · {{ (s.wrongRate * 100).toFixed(0) }} % falsch
+                  @if (s.openAppeals + s.acceptedAppeals + s.rejectedAppeals > 0) {
+                    · Einsprüche: {{ s.openAppeals }} offen, {{ s.acceptedAppeals }} angenommen, {{ s.rejectedAppeals }} abgelehnt
+                  }
+                </small>
+              </li>
+            }
+          </ol>
+        </section>
+      }
+
+      <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="appeals-title" data-testid="appeals">
+        <h2 id="appeals-title" class="m-0 mb-1 text-xl font-semibold">Einsprüche</h2>
+        <p class="m-0 mb-3 text-sm text-on-surface-variant">Angenommen: die Frage zählt für diesen Durchlauf als richtig und sollte überarbeitet werden. Abgelehnt: sie zählt als falsch, mit Begründung.</p>
+        @if (appeals().length === 0) {
+          <p class="m-0 text-on-surface-variant" data-testid="no-appeals">Keine offenen Einsprüche.</p>
+        }
+        <div class="flex flex-col gap-3" role="list">
+          @for (a of appeals(); track a.id) {
+            <wghn-row-card [attention]="true" data-testid="appeal-row">
+              <p class="m-0 font-medium">{{ a.questionText }}</p>
+              <ul class="m-0 my-2 list-none p-0 text-sm">
+                @for (o of a.options; track $index) {
+                  <li [class.font-semibold]="o.correct">{{ o.selected ? '☑' : '☐' }} {{ o.text }}{{ o.correct ? ' (richtig)' : '' }}</li>
+                }
+              </ul>
+              <p class="m-0 text-sm"><strong>{{ a.personName }}:</strong> {{ a.reason }}</p>
+              @if (deciding(); as form) {
+                @if (form.id === a.id) {
+                  <label class="mt-2 block text-sm font-medium">
+                    Begründung (bei Ablehnung nötig)
+                    <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="decision-reason" [value]="form.reason" (input)="setDecisionReason($event)"></textarea>
+                  </label>
+                  <div class="mt-2 flex gap-2">
+                    <button mat-flat-button type="button" data-action="accept" [disabled]="busy()" (click)="decide(a, true)">Annehmen</button>
+                    <button mat-stroked-button type="button" data-action="reject" [disabled]="busy()" (click)="decide(a, false)">Ablehnen</button>
+                    <button mat-button type="button" (click)="deciding.set(null)">Abbrechen</button>
+                  </div>
+                } @else {
+                  <button mat-stroked-button class="mt-2" type="button" data-action="decide" (click)="startDecide(a)">Entscheiden</button>
+                }
+              } @else {
+                <button mat-stroked-button class="mt-2" type="button" data-action="decide" (click)="startDecide(a)">Entscheiden</button>
+              }
+            </wghn-row-card>
+          }
+        </div>
+      </section>
+    }
+  } @else {
+    <wghn-loading />
+  }
+}
+
+@if (tab() === 'people') {
+  @if (people(); as list) {
+    <section class="rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="people-title">
+      <h2 id="people-title" class="m-0 mb-1 text-xl font-semibold">Teilnehmende</h2>
+      <p class="m-0 mb-4 text-sm text-on-surface-variant">
+        {{ canScores() ? 'Stand und Punkte der Personen in deiner Reichweite.' : 'Nur der Stand (offen, überfällig, erledigt), keine Punkte.' }}
+      </p>
+      <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <wghn-quick-filter [table]="table" name="status" label="Stand" [options]="statusOptions" />
+        <wghn-table-search [table]="table" label="Person suchen" />
+      </div>
+      <wghn-table [state]="table" [columns]="columns()" testId="people-table" rowTestId="person-row" [rowId]="rowId" [emptyText]="table.total() === 0 ? 'Keine Personen.' : null">
+        <ng-template wghnCell="status" let-p>
+          <span class="inline-block whitespace-nowrap rounded-full px-3 py-1" [class.bg-attention]="p.status === 'overdue' || p.status === 'open'" [class.bg-primary-container]="p.status === 'done'" data-testid="person-status">{{ statusLabel(p.status) }}</span>
+        </ng-template>
+        <ng-template wghnCell="due" let-p>{{ p.dueOn ? formatDate(p.dueOn) : '' }}</ng-template>
+        <ng-template wghnCell="score" let-p>
+          @if (p.score; as s) {
+            <span data-testid="person-score">{{ s.correct }}/{{ s.asked }}</span>
+            <small class="block text-on-surface-variant">
+              @for (seg of s.segments; track seg.name) {
+                {{ seg.name }} {{ seg.correct }}/{{ seg.asked }}{{ $last ? '' : ' · ' }}
+              }
+            </small>
+          }
+        </ng-template>
+        <ng-template wghnCell="shared" let-p>
+          @if (p.sharedFailedSegments.length > 0) {
+            <span data-testid="person-shared">Nicht bestanden: {{ p.sharedFailedSegments.join(', ') }}</span>
+          }
+        </ng-template>
+        <ng-template wghnCell="actions" let-p>
+          <span class="flex flex-wrap justify-end gap-2">
+            @if (canAssign()) {
+              <button mat-stroked-button type="button" data-action="assign" [disabled]="busy()" (click)="assign(p)">Quiz anstoßen</button>
+            }
+            @if (canShare() && canTeam()) {
+              <button mat-stroked-button type="button" data-action="share" [disabled]="busy()" (click)="share(p)">Segmente zeigen</button>
+            }
+          </span>
+        </ng-template>
+      </wghn-table>
+    </section>
+  } @else {
+    <wghn-loading />
+  }
+}
+
+@if (tab() === 'settings') {
+  @if (settings(); as s) {
+    <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" aria-labelledby="settings-title" data-testid="admin-settings">
+      <h2 id="settings-title" class="m-0 mb-1 text-lg font-medium">Abstände und Fristen</h2>
+      <p class="m-0 mb-3 text-sm text-on-surface-variant">
+        Solange kein Startdatum eingetragen ist, wird niemand automatisch zugewiesen (so bekommt nicht beim Start jede Person das Quiz). Ohne Auffrischungsabstand gibt es keine Auffrischung.
+      </p>
+      <form class="flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); saveAdminSettings()">
+        <label class="flex flex-col gap-1 font-medium">
+          Neue Mitarbeitende ab Eintritt
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" data-testid="assign-from" [value]="s.assignFrom ?? ''" (input)="setSetting('assignFrom', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Auffrischung nach (Monate, 0 = aus)
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" max="120" data-testid="refresh-months" [value]="s.refreshMonths" (input)="setSetting('refreshMonths', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Frist neue Mitarbeitende (Tage)
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" data-testid="new-hire-days" [value]="s.newHireDays" (input)="setSetting('newHireDays', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Frist Wiederholung (Tage)
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" data-testid="retry-days" [value]="s.retryDays" (input)="setSetting('retryDays', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Einspruchsfrist (Tage)
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" data-testid="appeal-days" [value]="s.appealDays" (input)="setSetting('appealDays', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Überfällig für Vorgesetzte (Tage)
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" data-testid="overdue-days" [value]="s.overdueDays" (input)="setSetting('overdueDays', $event)" />
+        </label>
+        <button mat-flat-button type="submit" data-testid="admin-save" [disabled]="busy()">Speichern</button>
+      </form>
+    </section>
+
+    <section class="rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="segments-title" data-testid="segments">
+      <h2 id="segments-title" class="m-0 mb-1 text-xl font-semibold">Segmente</h2>
+      <p class="m-0 mb-3 text-sm text-on-surface-variant">Je Segment gibt es ein eigenes Recht, mit dem das Team seine Fragen pflegt. Der Schlüssel kann später nicht geändert werden.</p>
+      <form class="mb-4 flex flex-wrap items-end gap-3" data-testid="segment-form" (submit)="$event.preventDefault(); createSegment()">
+        <label class="flex flex-col gap-1 font-medium">
+          Schlüssel
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="30" placeholder="vertrieb" data-testid="segment-key" [value]="newSegment().key" (input)="setNewSegment('key', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Name
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="80" placeholder="Vertrieb" data-testid="segment-name" [value]="newSegment().name" (input)="setNewSegment('name', $event)" />
+        </label>
+        <button mat-flat-button type="submit" data-testid="segment-create" [disabled]="busy()">+ Segment anlegen</button>
+      </form>
+      <div class="flex flex-col gap-2.5" role="list">
+        @for (seg of segments() ?? []; track seg.key) {
+          <wghn-row-card [attention]="seg.isActive && (seg.notSetUp || seg.activeQuestions === 0)" data-testid="segment-row">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <strong [class.opacity-60]="!seg.isActive">{{ seg.name }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ seg.key }} · {{ seg.activeQuestions }} aktive Fragen
+                  @if (seg.activeQuestions === 0) {
+                    · <span data-testid="without-questions">ohne Fragen</span>
+                  } @else if (seg.notSetUp) {
+                    · <span data-testid="segment-not-set-up">nicht eingerichtet</span>
+                  } @else {
+                    · {{ seg.passThreshold }} von {{ seg.questionsPerRun }} nötig
+                  }
+                </small>
+              </div>
+              <button mat-stroked-button type="button" data-action="toggle-segment" [disabled]="busy()" (click)="toggleSegment(seg)">{{ seg.isActive ? 'Deaktivieren' : 'Aktivieren' }}</button>
+            </div>
+          </wghn-row-card>
+        }
+      </div>
+    </section>
+  } @else {
+    <wghn-loading />
+  }
+}
