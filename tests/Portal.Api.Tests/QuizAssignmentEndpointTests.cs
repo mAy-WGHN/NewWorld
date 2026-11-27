@@ -206,7 +206,7 @@ public sealed class QuizAssignmentEndpointTests(PostgresFixture postgres) : ICla
 
     // ------------------------------------------------------------------ result and repetition
 
-    private static async Task<JsonElement> RunAsync(PortalApi api, Guid assignment, params (string Segment, bool Right)[] answers)
+    internal static async Task<JsonElement> RunAsync(PortalApi api, Guid assignment, params (string Segment, bool Right)[] answers)
     {
         var run = await StartRunAsync(api, assignment);
         var runId = run.GetProperty("id").GetGuid();

@@ -38,3 +38,10 @@ public enum QuizAssignmentState
     Open = 0,
     Passed = 1,
 }
+
+public enum QuizAppealState
+{
+    Open = 0,
+    Accepted = 1,
+    Rejected = 2,
+}

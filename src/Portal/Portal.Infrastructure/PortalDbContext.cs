@@ -49,6 +49,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizRunQuestionRecord> QuizRunQuestions => Set<QuizRunQuestionRecord>();
     public DbSet<QuizRunOptionRecord> QuizRunOptions => Set<QuizRunOptionRecord>();
     public DbSet<QuizSettingsRecord> QuizSettings => Set<QuizSettingsRecord>();
+    public DbSet<QuizAppealRecord> QuizAppeals => Set<QuizAppealRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -245,6 +246,18 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<QuizAppealRecord>(b =>
+        {
+            b.ToTable("quiz_appeals");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.Property(a => a.Reason).HasMaxLength(1000);
+            b.Property(a => a.DecisionReason).HasMaxLength(1000);
+            b.Property(a => a.State).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(a => a.RunQuestionId).IsUnique();
+            b.HasIndex(a => new { a.SegmentId, a.State });
+            b.HasOne<QuizRunRecord>().WithMany().HasForeignKey(a => a.RunId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<QuizSettingsRecord>(b =>
         {

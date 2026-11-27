@@ -843,6 +843,73 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("stores", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAppealRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<Guid?>("DecidedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("decided_by");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("reason");
+
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("RunQuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_question_id");
+
+                    b.Property<Guid>("SegmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("segment_id");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_appeals");
+
+                    b.HasIndex("RunId")
+                        .HasDatabaseName("ix_quiz_appeals_run_id");
+
+                    b.HasIndex("RunQuestionId")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_appeals_run_question_id");
+
+                    b.HasIndex("SegmentId", "State")
+                        .HasDatabaseName("ix_quiz_appeals_segment_id_state");
+
+                    b.ToTable("quiz_appeals", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAssignmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1568,6 +1635,16 @@ namespace Portal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_logbook_regions_logbook_districts_district_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAppealRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Quiz.QuizRunRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_appeals_quiz_runs_run_id");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizOptionRecord", b =>

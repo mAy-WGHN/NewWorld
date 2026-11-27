@@ -18,7 +18,8 @@ public static class AuditExclusions
         .Exclude<Quiz.QuizRunRecord>()
         .Exclude<Quiz.QuizRunSegmentRecord>()
         .Exclude<Quiz.QuizRunQuestionRecord>()
-        .Exclude<Quiz.QuizRunOptionRecord>();
+        .Exclude<Quiz.QuizRunOptionRecord>()
+        .Exclude<Quiz.QuizAppealRecord>();
 }
 
 public sealed class PortalAuditPersonLookup : IAuditPersonLookup

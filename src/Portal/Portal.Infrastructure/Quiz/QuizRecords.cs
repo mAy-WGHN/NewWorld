@@ -119,3 +119,22 @@ public sealed class QuizSettingsRecord
     public int AppealDays { get; set; } = 14;
     public int OverdueDays { get; set; } = 14;
 }
+
+/// <summary>
+/// An appeal against one question of a submitted run (decision 51). While it is open the question counts neither right nor wrong; the team of the segment
+/// accepts (counts as right) or rejects (counts as wrong, with a reason). Class 2, goes with the person on erasure (the run is deleted with its appeals).
+/// </summary>
+public sealed class QuizAppealRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid RunId { get; set; }
+    public Guid RunQuestionId { get; set; }
+    public Guid SegmentId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public required string Reason { get; set; }
+    public QuizAppealState State { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateTimeOffset? DecidedAt { get; set; }
+    public Guid? DecidedBy { get; set; }
+    public string? DecisionReason { get; set; }
+}

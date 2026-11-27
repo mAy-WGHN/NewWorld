@@ -175,7 +175,7 @@ public static class QuizSegmentEndpoints
         access.ReachOf(user, QuizSegmentRules.ManagePrivilege(segmentKey)) is not null;
 
     /// <summary>The segment, if the person maintains it: unknown = 404, known but not theirs = 403.</summary>
-    private static async Task<QuizSegmentRecord> OwnSegmentAsync(string key, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)
+    internal static async Task<QuizSegmentRecord> OwnSegmentAsync(string key, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)
     {
         var row = await db.QuizSegments.FirstOrDefaultAsync(s => s.Key == key, ct) ?? throw ApiException.NotFound();
         if (!Can(user, access, key))
