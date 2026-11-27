@@ -1,6 +1,6 @@
 # Quiz (Auffrischungsquiz der Fachbereiche) – Konzept
 
-Konzept vom 2026-11-27, aus dem Gespräch mit dem Projektverantwortlichen (Entscheidung 51 in `CLAUDE.md`), **noch kein Code**. Neues Thema im Portal (`src/Portal`), ohne BC und ohne neue Nachricht. Im Plan steht „Quiz“ bereits als Besitz des Portal API; die Fachfunktion lag bisher außerhalb des beschlossenen Umfangs und ist damit freigegeben.
+Konzept vom 2026-11-27, aus dem Gespräch mit dem Projektverantwortlichen (Entscheidung 51 in `CLAUDE.md`), **gebaut am 2026-11-27 (Schritte 1 bis 7, Abweichungen am Ende)**. Neues Thema im Portal (`src/Portal`), ohne BC und ohne neue Nachricht. Im Plan steht „Quiz“ bereits als Besitz des Portal API; die Fachfunktion lag bisher außerhalb des beschlossenen Umfangs und ist damit freigegeben.
 
 ## Ziel
 
@@ -172,3 +172,16 @@ Empfänger der Teams sind alle mit dem Recht des Segments (über die Rechtekopie
 - Mitteilung nach dem dritten Durchfallen im selben Segment (Annahme).
 - Standardwerte: Abstand der Auffrischung, Einspruchsfrist, Überfälligkeit für Vorgesetzte (Annahme: 14 Tage).
 - Datenschutzbeauftragter: Sichtbarkeit der Punktzahlen, Aufbewahrung der Ergebnisse.
+
+## Umsetzungsstand (2026-11-27)
+
+Alle sieben Bauschritte sind gebaut, jeder mit Tests (Core, API, Frontend) und eigenem Commit. Abweichungen und Ergänzungen gegenüber dem Konzept:
+
+- Das Recht der Mitarbeitenden heißt `quiz:take-own` (die Rolle „Public User“ hält nur Rechte mit `-own`, Architekturtest).
+- **Ab Werk ist alles Automatische aus:** ohne `assignFrom` (Startdatum für neue Mitarbeitende) und ohne `refreshMonths` (Abstand der Auffrischung) weist der Hintergrunddienst niemanden zu; bestehende Personen stößt die Personalabteilung manuell an (`POST /api/quiz/assignments`, Recht `quiz:assign`, nur das ganze Quiz, wer schon ein offenes hat, wird übersprungen).
+- Fristen (`/api/quiz/settings`): neue Mitarbeitende, Wiederholung, Einspruch, „überfällig für Vorgesetzte“, je 14 Tage. Die Fälligkeit einer manuellen Zuweisung und einer Auffrischung ist die Wiederholungsfrist.
+- Eine Verpflichtung (`quiz_assignments`) bleibt dieselbe über alle Wiederholungen: nach einem Durchlauf setzt der Dienst Umfang (`ScopeSegmentIds`, leer = alles) und Frist neu oder schließt sie ab. Nach einer Einspruchsentscheidung wird neu gerechnet, die Frist bleibt, wenn sich der Umfang nicht ändert.
+- Ziehen: Die Ausschlussliste des letzten Durchlaufs wirkt nur, solange nach dem Ausschluss mindestens n Fragen übrig bleiben; Gewicht = 1 + 2·min(k, 5)/5, k = Durchläufe seit dem letzten Ziehen (nie gesehen: 5). Die Reihenfolge der Antworten wird je Durchlauf gemischt.
+- Sicht: `GET /api/quiz/people` (Stand für `quiz:read-status`, Punkte nur für `quiz:read-scores`, Bezirksleitungen immer den Stand ihres Bezirks); Freigabe `POST /api/quiz/people/{id}/share-failures` (nur Segmente, für die die handelnde Person das Segmentrecht hat, gilt bis zum nächsten bestandenen Quiz); Fragenstatistik `GET /api/quiz/segments/{key}/statistics`.
+- Mitteilungen: elf Vorlagen `portal.quiz-*` (alle Pflicht, Push generisch, nur InApp trägt Name und Segment). Erinnerungen: 7 Tage vor Fälligkeit, am Tag, +3, +6, +9 (fünf höchstens), nie vor 08:00 Ortszeit; eine verpasste wird nicht nachgeholt, nur die jüngste geht raus. „Überfällig“ geht an die Filialleitung (mit Push) und still an die Bezirksleitung, „neue Person nicht fertig“ einmal an alle Teams.
+- Nicht gebaut: die gesammelten Hinweise an Teams und Administrator („Frage fehlt“, „Bank zu klein“, „viele Überfällige“), Zeitlimit, Mitteilung nach dem dritten Durchfallen, Frage streichen statt als richtig werten.
