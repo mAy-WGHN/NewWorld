@@ -112,7 +112,7 @@
         <div class="min-h-0 flex-1 overflow-y-auto border-t border-outline-variant" data-testid="areas">
           @if (favoriteItems().length > 0) {
             <h2 class="m-0 flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-semibold uppercase tracking-wider text-primary" data-testid="favorites-title">
-              <mat-icon class="!size-[18px] !text-[18px]">star</mat-icon>Favoriten
+              <mat-icon class="!size-[18px] !text-[18px] normal-case tracking-normal">star</mat-icon>Favoriten
             </h2>
             <mat-nav-list class="!pt-0">
               @for (item of favoriteItems(); track item.path) {
@@ -132,12 +132,12 @@
                 data-testid="group-toggle"
                 (click)="toggleGroup(group)"
               >
-                <mat-icon class="!size-[20px] !text-[20px]">{{ groupIcon(group.title) }}</mat-icon>
+                <mat-icon class="!size-[20px] !text-[20px] normal-case tracking-normal">{{ groupIcon(group.title) }}</mat-icon>
                 <span class="flex-1">{{ group.title }}</span>
                 @if (!isOpen(group) && groupBadge(group) > 0) {
                   <span class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="group-badge">{{ groupBadge(group) }}</span>
                 }
-                <mat-icon class="!size-[20px] !text-[20px]">{{ isOpen(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                <mat-icon class="!size-[20px] !text-[20px] normal-case tracking-normal">{{ isOpen(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
               </button>
               @if (isOpen(group)) {
                 <mat-nav-list class="!pt-0">
