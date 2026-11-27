@@ -93,7 +93,7 @@ public static class QuizAssignmentEndpoints
             .RequireAuthorization(manage);
 
         // Manual: always the whole quiz, for people in the reach of the right. A person with an open obligation is skipped.
-        app.MapPost("/api/quiz/assignments", async (AssignQuizRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/assignments", async (AssignQuizRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
                 var ids = (request.EmployeeIds ?? []).Distinct().ToList();
                 if (ids.Count == 0)
@@ -121,6 +121,11 @@ public static class QuizAssignmentEndpoints
                 var created = ids.Where(i => !open.Contains(i))
                     .Select(i => new QuizAssignmentRecord { EmployeeId = i, Reason = QuizAssignmentReason.Manual, AssignedBy = me, CreatedAt = now, DueOn = due }).ToList();
                 db.QuizAssignments.AddRange(created);
+                foreach (var assignment in created)
+                {
+                    notifier.AssignedTo(assignment.EmployeeId, assignment.Id, me ?? Guid.Empty);
+                }
+
                 await db.SaveChangesAsync(ct);
                 return Answer.Created(new AssignQuizResultDto([.. created.Select(a => new QuizAssignedDto(a.Id, a.EmployeeId, a.DueOn))], [.. ids.Where(open.Contains)]));
             })

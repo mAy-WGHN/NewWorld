@@ -83,7 +83,7 @@ public static class QuizVisibilityEndpoints
             .RequireAuthorization();
 
         // A team shows the store managers in which of ITS segments a person failed (no details). Valid until the person's next passed quiz.
-        app.MapPost("/api/quiz/people/{employeeId:guid}/share-failures", async (Guid employeeId, ShareQuizFailuresRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/people/{employeeId:guid}/share-failures", async (Guid employeeId, ShareQuizFailuresRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
                 var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.EmployeeId == employeeId, ct) ?? throw ApiException.NotFound();
                 if (!In(access.ReachOf(user, PortalPrivileges.QuizShareFailures), person.EmployeeId, person.HomeStoreId))
@@ -120,6 +120,7 @@ public static class QuizVisibilityEndpoints
                     }
                 }
 
+                notifier.FailuresWereShared(employeeId, person.HomeStoreId, now, me);
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok(new SharedQuizFailuresDto([.. failed.Select(s => s.Name).Order()]));
             })

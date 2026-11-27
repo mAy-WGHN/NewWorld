@@ -1,0 +1,17 @@
+{
+  "key": "portal.quiz-result.assigner",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Quiz abgegeben",
+    "body": "Eine Person, für die Sie das Quiz angestoßen haben, hat es abgegeben. Das Ergebnis sehen Sie im Portal."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

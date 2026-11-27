@@ -50,7 +50,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHostedService<Logbook.LogbookReminderBackgroundService>();
         services.AddSingleton<Quiz.IQuizCatalog, Quiz.QuizCatalog>();
         services.AddSingleton<Portal.Core.Quiz.IQuizRandom, Quiz.CryptoQuizRandom>();
+        services.AddScoped<Quiz.QuizNotifier>();
         services.AddScoped<Quiz.QuizAssignmentService>();
+        services.AddScoped<Quiz.QuizReminderService>();
         services.AddHostedService<Quiz.QuizAssignmentBackgroundService>();
         services.AddScoped<CashRegisters.CashRegisterNotifier>();
         services.AddScoped<CashRegisters.CashRegisterReminderService>();

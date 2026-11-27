@@ -35,7 +35,7 @@ public static class QuizAppealEndpoints
     {
         var take = AppPolicies.Privilege(PortalPrivileges.QuizTake);
 
-        app.MapPost("/api/quiz/runs/{runId:guid}/questions/{questionId:guid}/appeal", async (Guid runId, Guid questionId, AppealQuizQuestionRequest request, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/runs/{runId:guid}/questions/{questionId:guid}/appeal", async (Guid runId, Guid questionId, AppealQuizQuestionRequest request, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
                 var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
                 var run = await db.QuizRuns.Include(r => r.Segments).Include(r => r.Questions).ThenInclude(q => q.Options).AsSplitQuery()
@@ -69,6 +69,8 @@ public static class QuizAppealEndpoints
                 db.QuizAppeals.Add(appeal);
                 question.Grade = QuizGrade.UnderReview;
                 await RecalculateAsync(db, run, clock, ct);
+                var segmentKey = await db.QuizSegments.AsNoTracking().Where(s => s.Id == question.SegmentId).Select(s => s.Key).FirstAsync(ct);
+                notifier.AppealWasMade(segmentKey, appeal.Id, me);
                 await db.SaveChangesAsync(ct);
                 return Answer.Created(new QuizResultAppealDto(appeal.Id, "open", appeal.Reason, null));
             })
@@ -85,7 +87,7 @@ public static class QuizAppealEndpoints
             })
             .RequireAuthorization();
 
-        app.MapPost("/api/quiz/segments/{key}/appeals/{id:guid}/decide", async (string key, Guid id, DecideQuizAppealRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/segments/{key}/appeals/{id:guid}/decide", async (string key, Guid id, DecideQuizAppealRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
                 var segment = await QuizSegmentEndpoints.OwnSegmentAsync(key, user, access, db, ct);
                 var appeal = await db.QuizAppeals.FirstOrDefaultAsync(a => a.Id == id && a.SegmentId == segment.Id, ct) ?? throw ApiException.NotFound();
@@ -115,6 +117,8 @@ public static class QuizAppealEndpoints
                 appeal.DecisionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
                 question.Grade = accepted ? QuizGrade.Correct : QuizGrade.Wrong; // recalculated: the results follow the grades
                 await RecalculateAsync(db, run, clock, ct);
+                notifier.AppealWasDecided(appeal.EmployeeId, appeal.Id, appeal.DecidedBy ?? Guid.Empty);
+                await QuizRunEndpoints.NotifyFailedSegmentsAsync(db, notifier, run, appeal.DecidedBy ?? Guid.Empty, ct); // a rejected appeal can make a segment failed for good
                 await db.SaveChangesAsync(ct);
                 var questions = await QuestionsAsync(db, [appeal], ct);
                 var name = await db.People.AsNoTracking().Where(p => p.EmployeeId == appeal.EmployeeId).Select(p => p.Name).FirstOrDefaultAsync(ct) ?? string.Empty;

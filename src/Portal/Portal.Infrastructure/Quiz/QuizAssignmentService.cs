@@ -11,7 +11,7 @@ namespace Portal.Infrastructure.Quiz;
 /// Assigns the quiz automatically (decision 51): to new people from their entry date and a set time after the last passed quiz (<see cref="QuizPlanning"/>).
 /// One round a day on one instance. A person gets one open assignment at a time.
 /// </summary>
-public sealed class QuizAssignmentService(PortalDbContext db, TimeProvider clock)
+public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notifier, TimeProvider clock)
 {
     public async Task<QuizSettingsRecord> GetSettingsAsync(CancellationToken cancellationToken) =>
         await db.QuizSettings.FirstOrDefaultAsync(cancellationToken) ?? new QuizSettingsRecord();
@@ -53,6 +53,11 @@ public sealed class QuizAssignmentService(PortalDbContext db, TimeProvider clock
         if (created.Count > 0)
         {
             db.QuizAssignments.AddRange(created);
+            foreach (var assignment in created)
+            {
+                notifier.AssignedTo(assignment.EmployeeId, assignment.Id, Guid.Empty);
+            }
+
             await db.SaveChangesAsync(cancellationToken);
         }
 
@@ -60,7 +65,7 @@ public sealed class QuizAssignmentService(PortalDbContext db, TimeProvider clock
     }
 }
 
-/// <summary>Once a day (checked every hour, one round per instance at a time) creates the automatic assignments of the quiz. Logs counts and the type of an error only.</summary>
+/// <summary>Every hour (one round per instance at a time) creates the automatic assignments of the quiz and sends its reminders. Logs counts and the type of an error only.</summary>
 public sealed partial class QuizAssignmentBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<QuizAssignmentBackgroundService> logger) : BackgroundService
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
@@ -87,9 +92,10 @@ public sealed partial class QuizAssignmentBackgroundService(IServiceScopeFactory
 
             await using var scope = scopes.CreateAsyncScope();
             var created = await scope.ServiceProvider.GetRequiredService<QuizAssignmentService>().RunAutomaticAsync(cancellationToken);
-            if (created.Count > 0)
+            var reminded = await scope.ServiceProvider.GetRequiredService<QuizReminderService>().RunAutomaticAsync(cancellationToken);
+            if (created.Count > 0 || reminded > 0)
             {
-                LogRound(created.Count);
+                LogRound(created.Count, reminded);
             }
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -98,8 +104,8 @@ public sealed partial class QuizAssignmentBackgroundService(IServiceScopeFactory
         }
     }
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Quiz assignments: {Count} created")]
-    private partial void LogRound(int count);
+    [LoggerMessage(Level = LogLevel.Information, Message = "Quiz: {Created} assignments created, {Reminded} reminders sent")]
+    private partial void LogRound(int created, int reminded);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Quiz assignments failed ({ErrorType})")]
     private partial void LogFailed(string errorType);

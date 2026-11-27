@@ -151,3 +151,13 @@ public sealed class QuizFailureShareRecord
     public Guid SharedBy { get; set; }
     public DateTimeOffset SharedAt { get; set; }
 }
+
+/// <summary>A reminder or hint that went out for an assignment, so nothing is sent twice. <see cref="Kind"/>: <c>reminder</c> (key = index), <c>overdue</c>, <c>newhire</c>.</summary>
+public sealed class QuizReminderRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AssignmentId { get; set; }
+    public required string Kind { get; set; }
+    public int Key { get; set; }
+    public DateTimeOffset SentAt { get; set; }
+}

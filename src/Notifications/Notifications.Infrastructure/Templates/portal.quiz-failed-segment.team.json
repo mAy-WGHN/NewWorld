@@ -1,0 +1,21 @@
+{
+  "key": "portal.quiz-failed-segment.team",
+  "mandatory": true,
+  "sensitiveText": true,
+  "placeholders": {
+    "DP.person": "sensitive",
+    "DP.segment": "public"
+  },
+  "inApp": {
+    "title": "Quiz: Segment nicht bestanden",
+    "body": "$DP.person hat im Segment $DP.segment nicht bestanden."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

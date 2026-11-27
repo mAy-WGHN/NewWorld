@@ -124,7 +124,7 @@ public static class QuizRunEndpoints
             })
             .RequireAuthorization(take);
 
-        app.MapPost("/api/quiz/runs/{id:guid}/submit", async (Guid id, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/runs/{id:guid}/submit", async (Guid id, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
                 var run = await OwnRunAsync(db, id, user, track: true, ct);
                 EnsureOpen(run);
@@ -138,6 +138,8 @@ public static class QuizRunEndpoints
 
                 run.SubmittedAt = clock.GetUtcNow();
                 await ApplyFollowUpAsync(db, run, assignment, clock, ct);
+                notifier.RunSubmitted(run, assignment);
+                await NotifyFailedSegmentsAsync(db, notifier, run, run.EmployeeId, ct);
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok(ToResult(run, assignment, []));
             })
@@ -264,6 +266,23 @@ public static class QuizRunEndpoints
                 }
 
                 break;
+        }
+    }
+
+    /// <summary>Tells the team of every segment that was failed for good ("unterpunktet"); the same run and segment is never announced twice.</summary>
+    internal static async Task NotifyFailedSegmentsAsync(PortalDbContext db, QuizNotifier notifier, QuizRunRecord run, Guid actor, CancellationToken ct)
+    {
+        var failed = Outcomes(run).Where(o => o.Outcome == QuizOutcome.Failed).Select(o => o.SegmentId).ToList();
+        if (failed.Count == 0)
+        {
+            return;
+        }
+
+        var segments = await db.QuizSegments.AsNoTracking().Where(s => failed.Contains(s.Id)).ToListAsync(ct);
+        var person = await db.People.AsNoTracking().Where(p => p.EmployeeId == run.EmployeeId).Select(p => p.Name).FirstOrDefaultAsync(ct) ?? string.Empty;
+        foreach (var segment in segments)
+        {
+            notifier.SegmentFailed(segment.Key, segment.Name, person, run.Id, segment.Id, actor);
         }
     }
 

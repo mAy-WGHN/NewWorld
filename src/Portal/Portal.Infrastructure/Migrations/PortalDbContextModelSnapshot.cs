@@ -1074,6 +1074,40 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("quiz_questions", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizReminderRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<int>("Key")
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_reminders");
+
+                    b.HasIndex("AssignmentId", "Kind", "Key")
+                        .IsUnique()
+                        .HasDatabaseName("ix_quiz_reminders_assignment_id_kind_key");
+
+                    b.ToTable("quiz_reminders", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizRunOptionRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1687,6 +1721,16 @@ namespace Portal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_quiz_options_quiz_questions_question_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizReminderRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Quiz.QuizAssignmentRecord", null)
+                        .WithMany()
+                        .HasForeignKey("AssignmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_quiz_reminders_quiz_assignments_assignment_id");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizRunOptionRecord", b =>

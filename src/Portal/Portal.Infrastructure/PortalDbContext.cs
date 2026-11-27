@@ -51,6 +51,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizSettingsRecord> QuizSettings => Set<QuizSettingsRecord>();
     public DbSet<QuizAppealRecord> QuizAppeals => Set<QuizAppealRecord>();
     public DbSet<QuizFailureShareRecord> QuizFailureShares => Set<QuizFailureShareRecord>();
+    public DbSet<QuizReminderRecord> QuizReminders => Set<QuizReminderRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -247,6 +248,15 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<QuizReminderRecord>(b =>
+        {
+            b.ToTable("quiz_reminders");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
+            b.Property(x => x.Kind).HasMaxLength(20);
+            b.HasIndex(x => new { x.AssignmentId, x.Kind, x.Key }).IsUnique();
+            b.HasOne<QuizAssignmentRecord>().WithMany().HasForeignKey(x => x.AssignmentId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<QuizFailureShareRecord>(b =>
         {
