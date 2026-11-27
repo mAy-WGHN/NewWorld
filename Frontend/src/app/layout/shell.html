@@ -135,7 +135,7 @@
                 <mat-icon class="!size-[20px] !text-[20px] normal-case tracking-normal">{{ groupIcon(group.title) }}</mat-icon>
                 <span class="flex-1">{{ group.title }}</span>
                 @if (!isOpen(group) && groupBadge(group) > 0) {
-                  <span class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="group-badge">{{ groupBadge(group) }}</span>
+                  <span class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold !text-white" data-testid="group-badge">{{ groupBadge(group) }}</span>
                 }
                 <mat-icon class="!size-[20px] !text-[20px] normal-case tracking-normal">{{ isOpen(group) ? 'expand_less' : 'expand_more' }}</mat-icon>
               </button>
@@ -146,7 +146,7 @@
                       <mat-icon matListItemIcon>{{ icon(item.path) }}</mat-icon>
                       <span matListItemTitle>{{ item.label }}</span>
                       @if (badgeOf(item.path) > 0) {
-                        <span matListItemMeta class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="item-badge">{{ badgeOf(item.path) }}</span>
+                        <span matListItemMeta class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold !text-white" data-testid="item-badge">{{ badgeOf(item.path) }}</span>
                       }
                     </a>
                   }
