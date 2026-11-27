@@ -1183,6 +1183,42 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("quiz_segments", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizSettingsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int>("AppealDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("appeal_days");
+
+                    b.Property<DateOnly?>("AssignFrom")
+                        .HasColumnType("date")
+                        .HasColumnName("assign_from");
+
+                    b.Property<int>("NewHireDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("new_hire_days");
+
+                    b.Property<int>("OverdueDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("overdue_days");
+
+                    b.Property<int>("RefreshMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("refresh_months");
+
+                    b.Property<int>("RetryDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("retry_days");
+
+                    b.HasKey("Id")
+                        .HasName("pk_quiz_settings");
+
+                    b.ToTable("quiz_settings", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Reports.ReportLocationRecord", b =>
                 {
                     b.Property<Guid>("ReportId")

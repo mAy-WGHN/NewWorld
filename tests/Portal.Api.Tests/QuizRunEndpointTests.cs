@@ -19,13 +19,13 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
 {
     private static readonly Guid Taker = Erika;
 
-    private static List<Dictionary<string, object>> Options(int correctIndex, int count = 3) =>
+    internal static List<Dictionary<string, object>> Options(int correctIndex, int count = 3) =>
         [.. Enumerable.Range(0, count).Select(i => new Dictionary<string, object> { ["text"] = $"Antwort {i}", ["correct"] = i == correctIndex })];
 
     private static readonly System.Runtime.CompilerServices.ConditionalWeakTable<PortalApi, List<TestGrant>> Teams = [];
 
     /// <summary>The team that maintains the questions (Ben) gets the privilege of every segment created so far.</summary>
-    private static void GrantTeam(PortalApi api, string key)
+    internal static void GrantTeam(PortalApi api, string key)
     {
         var grants = Teams.GetOrCreateValue(api);
         grants.Add(TestGrant.Everywhere(QuizSegmentRules.ManagePrivilege(key)));
@@ -33,7 +33,7 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     /// <summary>A segment with <paramref name="questions"/> single choice questions (the correct answer is the second one), set up with n and k.</summary>
-    private static async Task<Guid> SegmentAsync(PortalApi api, string key, int questions, int perRun, int threshold)
+    internal static async Task<Guid> SegmentAsync(PortalApi api, string key, int questions, int perRun, int threshold)
     {
         using var created = await api.SendAsync(HttpMethod.Post, "/api/quiz/segments", Hanna, new { key, name = key.ToUpperInvariant() });
         created.StatusCode.ShouldBe(HttpStatusCode.Created, await created.Content.ReadAsStringAsync());
@@ -54,7 +54,7 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
         return id;
     }
 
-    private static async Task<Guid> AssignAsync(PortalApi api, Guid person, Guid[]? scope = null)
+    internal static async Task<Guid> AssignAsync(PortalApi api, Guid person, Guid[]? scope = null)
     {
         using var scoped = api.Services.CreateScope();
         var db = scoped.ServiceProvider.GetRequiredService<PortalDbContext>();
@@ -78,7 +78,7 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
         return api;
     }
 
-    private static async Task<JsonElement> StartRunAsync(PortalApi api, Guid assignment, Guid? person = null)
+    internal static async Task<JsonElement> StartRunAsync(PortalApi api, Guid assignment, Guid? person = null)
     {
         using var response = await api.SendAsync(HttpMethod.Post, "/api/quiz/runs", person ?? Taker, new { assignmentId = assignment });
         response.StatusCode.ShouldBeOneOf([HttpStatusCode.Created, HttpStatusCode.OK], await response.Content.ReadAsStringAsync());
@@ -86,7 +86,7 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     /// <summary>The ids of the correct options of the questions of a run, read from the database (the API never shows them before the submission).</summary>
-    private static async Task<Dictionary<Guid, HashSet<Guid>>> SolutionAsync(PortalApi api, Guid runId)
+    internal static async Task<Dictionary<Guid, HashSet<Guid>>> SolutionAsync(PortalApi api, Guid runId)
     {
         using var scoped = api.Services.CreateScope();
         var db = scoped.ServiceProvider.GetRequiredService<PortalDbContext>();
@@ -94,7 +94,7 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
         return questions.ToDictionary(q => q.Id, q => q.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet());
     }
 
-    private static async Task AnswerAsync(PortalApi api, Guid runId, Dictionary<Guid, HashSet<Guid>> answers, Guid? person = null)
+    internal static async Task AnswerAsync(PortalApi api, Guid runId, Dictionary<Guid, HashSet<Guid>> answers, Guid? person = null)
     {
         using var response = await api.SendAsync(HttpMethod.Put, $"/api/quiz/runs/{runId}", person ?? Taker, new
         {
@@ -103,14 +103,14 @@ public sealed class QuizRunEndpointTests(PostgresFixture postgres) : IClassFixtu
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
     }
 
-    private static async Task<JsonElement> SubmitAsync(PortalApi api, Guid runId, Guid? person = null)
+    internal static async Task<JsonElement> SubmitAsync(PortalApi api, Guid runId, Guid? person = null)
     {
         using var response = await api.SendAsync(HttpMethod.Post, $"/api/quiz/runs/{runId}/submit", person ?? Taker);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await DataAsync(response);
     }
 
-    private static HashSet<Guid> QuestionIds(JsonElement run) => [.. run.GetProperty("questions").EnumerateArray().Select(q => q.GetProperty("id").GetGuid())];
+    internal static HashSet<Guid> QuestionIds(JsonElement run) => [.. run.GetProperty("questions").EnumerateArray().Select(q => q.GetProperty("id").GetGuid())];
 
     // ------------------------------------------------------------------ start
 

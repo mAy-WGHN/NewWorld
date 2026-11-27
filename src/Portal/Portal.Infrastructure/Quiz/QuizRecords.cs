@@ -104,3 +104,18 @@ public sealed class QuizRunOptionRecord
     public bool IsSelected { get; set; }
     public int Position { get; set; }
 }
+
+/// <summary>
+/// The settings of the quiz, one row (administration, decision 51). <see cref="AssignFrom"/> empty: nobody is assigned automatically; <see cref="RefreshMonths"/> 0:
+/// no refresh. TODO(Entscheidung): the defaults (refresh interval, appeal period) are not decided yet; everything automatic is off until set.
+/// </summary>
+public sealed class QuizSettingsRecord
+{
+    public int Id { get; set; } = 1;
+    public DateOnly? AssignFrom { get; set; }
+    public int RefreshMonths { get; set; }
+    public int NewHireDays { get; set; } = 14;
+    public int RetryDays { get; set; } = 14;
+    public int AppealDays { get; set; } = 14;
+    public int OverdueDays { get; set; } = 14;
+}

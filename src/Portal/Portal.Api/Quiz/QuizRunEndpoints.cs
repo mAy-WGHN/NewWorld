@@ -34,7 +34,8 @@ public sealed record QuizResultSegmentDto(Guid SegmentId, string Name, int Asked
 public sealed record QuizScoreDto(int Correct, int Asked);
 
 public sealed record QuizResultDto(
-    Guid RunId, DateTimeOffset SubmittedAt, QuizScoreDto Score, IReadOnlyList<QuizResultSegmentDto> Segments, IReadOnlyList<QuizResultQuestionDto> Questions);
+    Guid RunId, DateTimeOffset SubmittedAt, QuizScoreDto Score, IReadOnlyList<QuizResultSegmentDto> Segments, IReadOnlyList<QuizResultQuestionDto> Questions,
+    string Decision, IReadOnlyList<Guid> RepeatSegmentIds, DateOnly? NextDueOn);
 
 /// <summary>
 /// Taking the quiz (decision 51, step 2). The person starts a run of one of their open assignments: the service draws the questions per segment into a
@@ -125,6 +126,7 @@ public static class QuizRunEndpoints
             {
                 var run = await OwnRunAsync(db, id, user, track: true, ct);
                 EnsureOpen(run);
+                var assignment = await db.QuizAssignments.FirstAsync(a => a.Id == run.AssignmentId, ct);
                 foreach (var question in run.Questions)
                 {
                     var correct = question.Options.Where(o => o.IsCorrect).Select(o => o.Id).ToHashSet();
@@ -133,8 +135,9 @@ public static class QuizRunEndpoints
                 }
 
                 run.SubmittedAt = clock.GetUtcNow();
+                await ApplyFollowUpAsync(db, run, assignment, clock, ct);
                 await db.SaveChangesAsync(ct);
-                return Answer.Ok(ToResult(run));
+                return Answer.Ok(ToResult(run, assignment));
             })
             .RequireAuthorization(take);
 
@@ -143,7 +146,7 @@ public static class QuizRunEndpoints
                 var run = await OwnRunAsync(db, id, user, track: false, ct);
                 return run.SubmittedAt is null
                     ? throw ApiException.Conflict("Das Quiz ist noch nicht abgegeben, deshalb gibt es noch keine Auswertung.")
-                    : Answer.Ok(ToResult(run));
+                    : Answer.Ok(ToResult(run, await db.QuizAssignments.AsNoTracking().FirstAsync(a => a.Id == run.AssignmentId, ct)));
             })
             .RequireAuthorization(take);
 
@@ -230,8 +233,38 @@ public static class QuizRunEndpoints
             [.. q.Options.OrderBy(o => o.Position).Select(o => new QuizRunOptionDto(o.Id, o.Text, o.IsSelected))]))]);
 
     /// <summary>The evaluation of a submitted run: total, per segment (counts and outcome) and every question with the choice and the solution.</summary>
-    internal static QuizResultDto ToResult(QuizRunRecord run)
+    /// <summary>
+    /// What a submitted run means for the obligation: all passed = done; one failed segment = only that one again; two or more = everything again, each time
+    /// with the repetition deadline counted from today. Still open segments (appeals, step 4) decide nothing yet.
+    /// </summary>
+    internal static async Task ApplyFollowUpAsync(PortalDbContext db, QuizRunRecord run, QuizAssignmentRecord assignment, TimeProvider clock, CancellationToken ct)
     {
+        var followUp = QuizFollowUp.Decide(Outcomes(run));
+        var now = clock.GetUtcNow();
+        switch (followUp.Kind)
+        {
+            case QuizFollowUpKind.Passed:
+                assignment.State = QuizAssignmentState.Passed;
+                assignment.CompletedAt = now;
+                break;
+            case QuizFollowUpKind.RepeatSegments or QuizFollowUpKind.RepeatAll:
+                var settings = await db.QuizSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new QuizSettingsRecord();
+                assignment.ScopeSegmentIds = [.. followUp.SegmentIds];
+                assignment.DueOn = DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(settings.RetryDays);
+                break;
+        }
+    }
+
+    private static List<(Guid SegmentId, QuizOutcome Outcome)> Outcomes(QuizRunRecord run) =>
+        [.. run.Segments.Select(s =>
+        {
+            var questions = run.Questions.Where(q => q.SegmentId == s.SegmentId).ToList();
+            return (s.SegmentId, QuizGrading.Outcome(questions.Count(q => q.Grade == QuizGrade.Correct), questions.Count(q => q.Grade == QuizGrade.UnderReview), s.Threshold));
+        })];
+
+    internal static QuizResultDto ToResult(QuizRunRecord run, QuizAssignmentRecord assignment)
+    {
+        var followUp = QuizFollowUp.Decide(Outcomes(run));
         var segments = run.Segments.OrderBy(s => s.SegmentName).Select(s =>
         {
             var questions = run.Questions.Where(q => q.SegmentId == s.SegmentId).ToList();
@@ -246,6 +279,8 @@ public static class QuizRunEndpoints
             segments,
             [.. run.Questions.OrderBy(q => q.Position).Select(q => new QuizResultQuestionDto(
                 q.Id, q.SegmentId, q.Position, q.Text, q.Kind.ToString().ToLowerInvariant(), q.Grade.ToString().ToLowerInvariant(),
-                [.. q.Options.OrderBy(o => o.Position).Select(o => new QuizResultOptionDto(o.Id, o.Text, o.IsCorrect, o.IsSelected))]))]);
+                [.. q.Options.OrderBy(o => o.Position).Select(o => new QuizResultOptionDto(o.Id, o.Text, o.IsCorrect, o.IsSelected))]))],
+            followUp.Kind.ToString().ToLowerInvariant(), followUp.SegmentIds,
+            followUp.Kind is QuizFollowUpKind.RepeatSegments or QuizFollowUpKind.RepeatAll && assignment.State == QuizAssignmentState.Open ? assignment.DueOn : null);
     }
 }

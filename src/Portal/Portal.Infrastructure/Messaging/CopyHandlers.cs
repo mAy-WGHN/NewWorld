@@ -118,6 +118,9 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         await db.ReportRecipients.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.LogbookDistrictLeaders.Where(l => l.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.LogbookRegionLeaders.Where(l => l.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        // runs (with their questions and answers, by cascade) and obligations of the quiz are class 2 and go with the person (decision 51)
+        await db.QuizRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.QuizAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);
     }
 }

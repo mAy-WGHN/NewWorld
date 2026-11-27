@@ -48,6 +48,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizRunSegmentRecord> QuizRunSegments => Set<QuizRunSegmentRecord>();
     public DbSet<QuizRunQuestionRecord> QuizRunQuestions => Set<QuizRunQuestionRecord>();
     public DbSet<QuizRunOptionRecord> QuizRunOptions => Set<QuizRunOptionRecord>();
+    public DbSet<QuizSettingsRecord> QuizSettings => Set<QuizSettingsRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -244,6 +245,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<QuizSettingsRecord>(b =>
+        {
+            b.ToTable("quiz_settings");
+            b.HasKey(x => x.Id);
+            b.Property(x => x.Id).ValueGeneratedNever();
         });
         modelBuilder.Entity<QuizAssignmentRecord>(b =>
         {
