@@ -76,6 +76,20 @@ describe('HomePage', () => {
     }
   });
 
+  it('shows the extra areas for leaders only when one of their links is open to the person', async () => {
+    await create();
+    expect(text()).not.toContain('Team und Personal');
+    expect(text()).not.toContain('Filialbetrieb');
+    TestBed.resetTestingModule();
+
+    privileges.set(grant('absence:approve', 'cashregister:read'));
+    await create();
+    expect(text()).toContain('Team und Personal');
+    expect(links()).toContain('Genehmigungen');
+    expect(text()).toContain('Filialbetrieb');
+    expect(links()).toContain('Kassenregister');
+  });
+
   it('offers quick links only for what the person may open', async () => {
     await create();
 

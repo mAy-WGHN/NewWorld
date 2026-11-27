@@ -14,9 +14,11 @@ export interface HomeCard {
   chips: HomeChip[];
   /** Shown instead of (or below) the links while the area is not built. */
   soon?: string;
+  /** An extra area for leaders and special roles: only shown if at least one of its links is open to the person. */
+  extra?: boolean;
 }
 
-/** The four areas of the start page. Links only point to areas that exist; the rest is announced, not faked. */
+/** The four areas for everybody and two extra areas for leaders and special roles. Links only point to areas that exist; the rest is announced, not faked. */
 export const HOME_CARDS: HomeCard[] = [
   {
     id: 'do',
@@ -28,10 +30,19 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Störung melden', path: '/report-issue' },
       { label: 'Krankmeldungen', path: '/my-sick-notes', requires: ['absence:read-own', 'absence:create-own'] },
       { label: 'Urlaub beantragen', path: '/my-vacation', requires: ['absence:create-own'] },
-      { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
-      { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
-      { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
+      { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
+    ],
+  },
+  {
+    id: 'mine',
+    title: 'Mein Bereich',
+    about: 'Deine persönlichen Informationen und Kennzahlen.',
+    tone: 'orange',
+    icon: 'bar_chart',
+    chips: [
+      { label: 'Meine Abwesenheiten', path: '/absences', requires: ['absence:read-own', 'absence:create-own'] },
+      { label: 'Arbeitszeitkonto', path: '/working-time', requires: ['workingtime:read-own'] },
+      { label: 'Meine Karte', path: '/employee-card', requires: ['employee:read-own'] },
     ],
   },
   {
@@ -49,23 +60,36 @@ export const HOME_CARDS: HomeCard[] = [
     about: 'Schulungen, Zertifikate und Wissenschecks.',
     tone: 'purple',
     icon: 'school',
-    chips: [
-      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
-      { label: 'Quiz verwalten', path: '/quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'] },
-    ],
+    chips: [{ label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] }],
     soon: 'Schulungen und Zertifikate folgen.',
   },
   {
-    id: 'mine',
-    title: 'Mein Bereich',
-    about: 'Deine persönlichen Informationen und Kennzahlen.',
-    tone: 'orange',
-    icon: 'bar_chart',
+    id: 'team',
+    title: 'Team und Personal',
+    about: 'Genehmigen, Team im Blick behalten und Personal verwalten.',
+    tone: 'blue',
+    icon: 'groups',
+    extra: true,
     chips: [
-      { label: 'Meine Abwesenheiten', path: '/absences', requires: ['absence:read-own', 'absence:create-own'] },
-      { label: 'Arbeitszeitkonto', path: '/working-time', requires: ['workingtime:read-own'] },
-      { label: 'Meine Karte', path: '/employee-card', requires: ['employee:read-own'] },
-      { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
+      { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
+      { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
+      { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
+      { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
+      { label: 'Quiz verwalten', path: '/quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'] },
+    ],
+  },
+  {
+    id: 'store',
+    title: 'Filialbetrieb',
+    about: 'Berichte, Kassen und Meldungen der Filialen.',
+    tone: 'orange',
+    icon: 'storefront',
+    extra: true,
+    chips: [
+      { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
+      { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
+      { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read'] },
     ],
   },
 ];

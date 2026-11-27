@@ -45,7 +45,7 @@ export class HomePage {
 
   protected readonly cards = computed(() => {
     const privileges = this.auth.privileges();
-    return HOME_CARDS.map((card) => ({ ...card, chips: card.chips.filter((c) => privileges.hasAny(c.requires)) }));
+    return HOME_CARDS.map((card) => ({ ...card, chips: card.chips.filter((c) => privileges.hasAny(c.requires)) })).filter((card) => !card.extra || card.chips.length > 0);
   });
 
   protected readonly tasks = computed(() =>
