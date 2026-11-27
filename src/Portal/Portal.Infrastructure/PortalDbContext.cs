@@ -5,6 +5,7 @@ using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
+using Portal.Infrastructure.Quiz;
 using Portal.Infrastructure.Reports;
 using Shared.Infrastructure.Authorization;
 using Shared.Infrastructure.Messaging;
@@ -39,6 +40,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<CashRegisterRecord> CashRegisters => Set<CashRegisterRecord>();
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
+    public DbSet<QuizSegmentRecord> QuizSegments => Set<QuizSegmentRecord>();
+    public DbSet<QuizQuestionRecord> QuizQuestions => Set<QuizQuestionRecord>();
+    public DbSet<QuizOptionRecord> QuizOptions => Set<QuizOptionRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -209,6 +213,32 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(r => r.Id);
             b.Property(r => r.Id).ValueGeneratedNever();
             b.HasIndex(r => r.Day).IsUnique();
+        });
+        modelBuilder.Entity<QuizSegmentRecord>(b =>
+        {
+            b.ToTable("quiz_segments");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+            b.Property(s => s.Key).HasMaxLength(30);
+            b.Property(s => s.Name).HasMaxLength(80);
+            b.HasIndex(s => s.Key).IsUnique();
+        });
+        modelBuilder.Entity<QuizQuestionRecord>(b =>
+        {
+            b.ToTable("quiz_questions");
+            b.HasKey(q => q.Id);
+            b.Property(q => q.Id).ValueGeneratedNever();
+            b.Property(q => q.Text).HasMaxLength(1000);
+            b.Property(q => q.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(q => new { q.SegmentId, q.IsActive });
+            b.HasMany(q => q.Options).WithOne().HasForeignKey(o => o.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<QuizOptionRecord>(b =>
+        {
+            b.ToTable("quiz_options");
+            b.HasKey(o => o.Id);
+            b.Property(o => o.Id).ValueGeneratedNever();
+            b.Property(o => o.Text).HasMaxLength(500);
         });
         modelBuilder.Entity<CashRegisterPhotoRecord>(b =>
         {

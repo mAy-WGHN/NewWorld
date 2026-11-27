@@ -38,6 +38,15 @@ public static class PortalPrivileges
     public const string CashRegisterDelete = "cashregister:delete";
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
 
+    /// <summary>Quiz of the departments (decision 51). The rights to maintain the questions of one segment are made per segment (<c>quiz-&lt;segment&gt;:manage</c>) and registered with Access when segments are added.</summary>
+    public const string QuizTake = "quiz:take";
+
+    public const string QuizAssign = "quiz:assign";
+    public const string QuizReadScores = "quiz:read-scores";
+    public const string QuizReadStatus = "quiz:read-status";
+    public const string QuizShareFailures = "quiz:share-failures";
+    public const string QuizManageSettings = "quiz:manage-settings";
+
     public const string AuditRead = "portal-audit:read";
     public const string AuditReadValues = "portal-audit:read-values";
 
@@ -62,6 +71,12 @@ public static class PortalPrivileges
         (CashRegisterRecord, true, "Kassen erfassen, bearbeiten, das Siegel erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterDelete, true, "Kassen aus dem Kassenregister löschen, begrenzt auf die Filialen, für die das Recht gilt (die Filialhistorie behält den Eintrag)."),
         (CashRegisterManageReminders, false, "Die tägliche Erinnerung an nicht versiegelte Kassen pflegen: ein oder aus und die Uhrzeit (Bezirksleitungen werden immer erinnert; der Text läuft über die Textpflege der Personalabteilung)."),
+        (QuizTake, false, "Das eigene Quiz absolvieren, die eigene Auswertung mit den richtigen Antworten ansehen und Einspruch einlegen."),
+        (QuizAssign, true, "Das ganze Quiz für einzelne Personen anstoßen (zum Beispiel wenn jemand wiederholt dasselbe falsch macht), begrenzt auf die Filialen und Personen, für die das Recht gilt."),
+        (QuizReadScores, true, "Die Punktzahlen des Quiz (gesamt und je Segment, ohne die Fragen) der Mitarbeitenden ansehen, begrenzt auf die Filialen und Personen, für die das Recht gilt."),
+        (QuizReadStatus, true, "Nur sehen, ob jemand das Quiz noch machen muss, überfällig ist oder fertig ist (ohne Punktzahlen), begrenzt auf die Filialen, für die das Recht gilt."),
+        (QuizShareFailures, true, "Einer Filialleitung zeigen, in welchen Segmenten eine Person beim Quiz durchgefallen ist. Nur für Segmente, deren Fragen man selbst pflegt."),
+        (QuizManageSettings, false, "Das Quiz einstellen: Segmente anlegen und deaktivieren, Abstand der Auffrischung, Fristen, Erinnerungen und Einspruchsfrist."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),
         (AuditReadValues, false, "Im Änderungsprotokoll des Portals zusätzlich die geänderten Werte ansehen (nur zusammen mit dem Recht, das Protokoll zu lesen)."),
     ];

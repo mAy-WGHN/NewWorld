@@ -48,6 +48,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Logbook.LogbookRetentionService>();
         services.AddPostgresAdvisoryLock<PortalDbContext>(); // the reminders run on one instance at a time
         services.AddHostedService<Logbook.LogbookReminderBackgroundService>();
+        services.AddSingleton<Quiz.IQuizCatalog, Quiz.QuizCatalog>();
         services.AddScoped<CashRegisters.CashRegisterNotifier>();
         services.AddScoped<CashRegisters.CashRegisterReminderService>();
         services.AddHostedService<CashRegisters.CashRegisterReminderBackgroundService>();
@@ -70,9 +71,8 @@ public static class InfrastructureServiceCollectionExtensions
         // Register the privileges of this API with Access (only if Access is configured).
         if (configuration["Access:BaseUrl"] is { Length: > 0 })
         {
-            services.AddCatalogRegistration(
-                configuration, PortalPrivileges.AppKey,
-                [.. PortalPrivileges.Catalog.Select(p => new CatalogPrivilege(p.Key, p.Scopable, p.Description))]);
+            // the fixed privileges and one per quiz segment (read from the database when registering, again after a segment was added)
+            services.AddCatalogRegistration(configuration, PortalPrivileges.AppKey, Quiz.PortalCatalog.BuildAsync);
         }
 
         // Permission copy from Access (decision 13). Subscription "portal" on the PermissionsChanged topic.
