@@ -40,3 +40,67 @@ public sealed class QuizOptionRecord
     public bool IsCorrect { get; set; }
     public int Position { get; set; }
 }
+
+/// <summary>
+/// An obligation to take the quiz: for a person, due on a date. <see cref="ScopeSegmentIds"/> empty means the whole quiz, otherwise only these segments
+/// (a repetition after one failed segment).
+/// </summary>
+public sealed class QuizAssignmentRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid EmployeeId { get; set; }
+    public QuizAssignmentReason Reason { get; set; }
+    public Guid? AssignedBy { get; set; }
+    public DateTimeOffset CreatedAt { get; set; }
+    public DateOnly DueOn { get; set; }
+    public Guid[] ScopeSegmentIds { get; set; } = [];
+    public QuizAssignmentState State { get; set; }
+    public DateTimeOffset? CompletedAt { get; set; }
+}
+
+/// <summary>One run of an assignment: a snapshot of the drawn questions (later changes to the questions do not change a run). Class 2, never on the bus.</summary>
+public sealed class QuizRunRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AssignmentId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public DateTimeOffset StartedAt { get; set; }
+    public DateTimeOffset? SubmittedAt { get; set; }
+    public List<QuizRunSegmentRecord> Segments { get; set; } = [];
+    public List<QuizRunQuestionRecord> Questions { get; set; } = [];
+}
+
+/// <summary>The segment of a run with n and k as they were when the run started.</summary>
+public sealed class QuizRunSegmentRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid RunId { get; set; }
+    public Guid SegmentId { get; set; }
+    public required string SegmentName { get; set; }
+    public int Asked { get; set; }
+    public int Threshold { get; set; }
+}
+
+public sealed class QuizRunQuestionRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid RunId { get; set; }
+    public Guid SegmentId { get; set; }
+    public Guid QuestionId { get; set; }
+    public int Position { get; set; }
+    public required string Text { get; set; }
+    public QuizQuestionKind Kind { get; set; }
+    public QuizGrade Grade { get; set; }
+    public List<QuizRunOptionRecord> Options { get; set; } = [];
+}
+
+public sealed class QuizRunOptionRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid RunQuestionId { get; set; }
+    public Guid OptionId { get; set; }
+    public required string Text { get; set; }
+    public bool IsCorrect { get; set; }
+    public bool IsSelected { get; set; }
+    public int Position { get; set; }
+}

@@ -89,6 +89,7 @@ app.MapLogbookReminderEndpoints();
 app.MapLogbookEvaluationEndpoints();
 app.MapCashRegisterEndpoints();
 app.MapQuizSegmentEndpoints();
+app.MapQuizRunEndpoints();
 app.MapStatisticsEndpoints();
 app.MapAuditEndpoints<PortalDbContext>("portal", PortalPrivileges.AuditRead, PortalPrivileges.AuditReadValues);
 

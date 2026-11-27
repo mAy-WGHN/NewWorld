@@ -43,6 +43,11 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<QuizSegmentRecord> QuizSegments => Set<QuizSegmentRecord>();
     public DbSet<QuizQuestionRecord> QuizQuestions => Set<QuizQuestionRecord>();
     public DbSet<QuizOptionRecord> QuizOptions => Set<QuizOptionRecord>();
+    public DbSet<QuizAssignmentRecord> QuizAssignments => Set<QuizAssignmentRecord>();
+    public DbSet<QuizRunRecord> QuizRuns => Set<QuizRunRecord>();
+    public DbSet<QuizRunSegmentRecord> QuizRunSegments => Set<QuizRunSegmentRecord>();
+    public DbSet<QuizRunQuestionRecord> QuizRunQuestions => Set<QuizRunQuestionRecord>();
+    public DbSet<QuizRunOptionRecord> QuizRunOptions => Set<QuizRunOptionRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -236,6 +241,50 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
         modelBuilder.Entity<QuizOptionRecord>(b =>
         {
             b.ToTable("quiz_options");
+            b.HasKey(o => o.Id);
+            b.Property(o => o.Id).ValueGeneratedNever();
+            b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<QuizAssignmentRecord>(b =>
+        {
+            b.ToTable("quiz_assignments");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.Property(a => a.Reason).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.State).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(a => new { a.EmployeeId, a.State });
+        });
+        modelBuilder.Entity<QuizRunRecord>(b =>
+        {
+            b.ToTable("quiz_runs");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.HasIndex(r => new { r.EmployeeId, r.StartedAt });
+            b.HasIndex(r => r.AssignmentId);
+            b.HasMany(r => r.Segments).WithOne().HasForeignKey(s => s.RunId).OnDelete(DeleteBehavior.Cascade);
+            b.HasMany(r => r.Questions).WithOne().HasForeignKey(q => q.RunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<QuizRunSegmentRecord>(b =>
+        {
+            b.ToTable("quiz_run_segments");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+            b.Property(s => s.SegmentName).HasMaxLength(80);
+        });
+        modelBuilder.Entity<QuizRunQuestionRecord>(b =>
+        {
+            b.ToTable("quiz_run_questions");
+            b.HasKey(q => q.Id);
+            b.Property(q => q.Id).ValueGeneratedNever();
+            b.Property(q => q.Text).HasMaxLength(1000);
+            b.Property(q => q.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(q => q.Grade).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(q => q.QuestionId);
+            b.HasMany(q => q.Options).WithOne().HasForeignKey(o => o.RunQuestionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<QuizRunOptionRecord>(b =>
+        {
+            b.ToTable("quiz_run_options");
             b.HasKey(o => o.Id);
             b.Property(o => o.Id).ValueGeneratedNever();
             b.Property(o => o.Text).HasMaxLength(500);

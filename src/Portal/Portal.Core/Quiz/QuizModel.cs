@@ -23,3 +23,18 @@ public sealed record QuizProblem(string Field, string Message);
 
 /// <summary>An answer as the team enters it.</summary>
 public sealed record QuizOptionInput(string Text, bool Correct);
+
+/// <summary>Why a person has to take the quiz.</summary>
+public enum QuizAssignmentReason
+{
+    Unknown = 0,
+    Initial = 1,
+    Refresh = 2,
+    Manual = 3,
+}
+
+public enum QuizAssignmentState
+{
+    Open = 0,
+    Passed = 1,
+}

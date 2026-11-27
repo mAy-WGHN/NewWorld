@@ -13,7 +13,12 @@ public static class AuditExclusions
         .Exclude<MainStoreCopyRecord>()
         // the Berichtsheft is kept for one year (decision 49): its content must not live on in the log; who did what stays in the report itself
         .Exclude<Logbook.LogbookReportRecord>()
-        .Exclude<Logbook.LogbookCommentRecord>();
+        .Exclude<Logbook.LogbookCommentRecord>()
+        // runs and answers of the quiz are class 2 and must not live on in the log (decision 51); questions, segments and assignments stay
+        .Exclude<Quiz.QuizRunRecord>()
+        .Exclude<Quiz.QuizRunSegmentRecord>()
+        .Exclude<Quiz.QuizRunQuestionRecord>()
+        .Exclude<Quiz.QuizRunOptionRecord>();
 }
 
 public sealed class PortalAuditPersonLookup : IAuditPersonLookup
