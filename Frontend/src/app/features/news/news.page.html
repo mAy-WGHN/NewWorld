@@ -1,0 +1,60 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Finden und Lernen</p>
+<wghn-page-head title="Kurier" />
+<p class="m-0 mb-4 text-on-surface-variant">Das Wichtigste aus der Zentrale: täglich, wöchentlich und monatlich.</p>
+
+<nav class="mb-4 flex flex-wrap gap-2" aria-label="Kurier">
+  @for (s of scopes; track s.id) {
+    <button mat-stroked-button type="button" [attr.aria-pressed]="scope() === s.id" [attr.data-scope]="s.id" (click)="open(s.id)">{{ s.label }}</button>
+  }
+</nav>
+
+<div class="mb-4 flex items-center justify-between gap-2">
+  <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1" data-action="previous" aria-label="Zeitraum davor" (click)="go(-1)">‹</button>
+  <div class="flex items-center gap-3">
+    <h2 class="m-0 text-base font-semibold" data-testid="period-title" aria-live="polite">{{ title() }}</h2>
+    @if (!isCurrent()) {
+      <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1 text-sm" data-action="today" (click)="today()">Heute</button>
+    }
+  </div>
+  <button
+    type="button"
+    class="rounded-full border border-outline-variant bg-transparent px-3 py-1"
+    data-action="next"
+    aria-label="Zeitraum danach"
+    [disabled]="isCurrent()"
+    (click)="go(1)"
+  >
+    ›
+  </button>
+</div>
+
+<wghn-action-messages [state]="action" />
+
+@if (period(); as p) {
+  @if (!p.begun) {
+    <p class="m-0 text-on-surface-variant" data-testid="not-begun">Dieser Zeitraum hat noch nicht begonnen.</p>
+  } @else if (p.posts.length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-posts">In diesem Zeitraum gibt es keine Beiträge.</p>
+  }
+  <div class="flex flex-col gap-3" role="list">
+    @for (post of p.posts; track post.id) {
+      <wghn-row-card [attention]="post.important" data-testid="post" [attr.data-id]="post.id">
+        <article>
+          <div class="mb-1 flex flex-wrap items-center gap-2">
+            @if (!post.read) {
+              <span class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary" data-testid="new-mark">Neu</span>
+            }
+            @if (post.important) {
+              <span class="rounded-full bg-error px-2 py-0.5 text-[11px] font-semibold text-on-error" data-testid="important-mark">Wichtig</span>
+            }
+            <h3 class="m-0 text-lg font-semibold">{{ post.title }}</h3>
+          </div>
+          <small class="mb-2 block text-on-surface-variant">{{ post.authorName }} · {{ postDate(post) }}</small>
+          <app-faq-content-view [content]="post.content" />
+        </article>
+      </wghn-row-card>
+    }
+  </div>
+} @else if (!action.error()) {
+  <wghn-loading />
+}

@@ -103,10 +103,34 @@
     <mat-card appearance="outlined" data-testid="news">
       <mat-card-content class="!p-5">
         <h2 class="m-0 text-lg font-medium">Aktuelles aus der Zentrale</h2>
-        <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant">
-          <mat-icon class="shrink-0">campaign</mat-icon>
-          Neuigkeiten aus der Zentrale folgen.
-        </p>
+        @if (news(); as posts) {
+          @if (posts.length > 0) {
+            <ul class="m-0 mt-3 flex list-none flex-col gap-2 p-0">
+              @for (p of posts; track p.id) {
+                <li class="flex items-start gap-2.5 text-sm" data-testid="news-item">
+                  <mat-icon class="shrink-0" [class.text-error]="p.important">{{ p.important ? 'priority_high' : 'campaign' }}</mat-icon>
+                  <a routerLink="/news" class="min-w-0">
+                    <strong>{{ p.title }}</strong>
+                    @if (!p.read) {
+                      <span class="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-on-primary">Neu</span>
+                    }
+                  </a>
+                </li>
+              }
+            </ul>
+            <a class="mt-3 inline-flex items-center text-sm" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
+          } @else {
+            <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
+              <mat-icon class="shrink-0">campaign</mat-icon>
+              Heute gibt es keine Neuigkeiten aus der Zentrale.
+            </p>
+          }
+        } @else {
+          <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
+            <mat-icon class="shrink-0">campaign</mat-icon>
+            Hier erscheinen die Neuigkeiten aus der Zentrale.
+          </p>
+        }
       </mat-card-content>
     </mat-card>
   </aside>

@@ -1110,6 +1110,98 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("hidden_areas", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.News.NewsPostRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("content_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<bool>("Important")
+                        .HasColumnType("boolean")
+                        .HasColumnName("important");
+
+                    b.Property<DateOnly>("PeriodStart")
+                        .HasColumnType("date")
+                        .HasColumnName("period_start");
+
+                    b.Property<DateTimeOffset?>("PublishedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("published_at");
+
+                    b.Property<Guid?>("PublishedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("published_by");
+
+                    b.Property<string>("Scope")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("scope");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("status");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_news_posts");
+
+                    b.HasIndex("CreatedBy")
+                        .HasDatabaseName("ix_news_posts_created_by");
+
+                    b.HasIndex("Status", "Scope", "PeriodStart")
+                        .HasDatabaseName("ix_news_posts_status_scope_period_start");
+
+                    b.ToTable("news_posts", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.News.NewsReadRecord", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("post_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.HasKey("PostId", "EmployeeId")
+                        .HasName("pk_news_reads");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_news_reads_employee_id");
+
+                    b.ToTable("news_reads", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourAwayRecord", b =>
                 {
                     b.Property<Guid>("Id")

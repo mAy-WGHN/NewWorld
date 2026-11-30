@@ -54,6 +54,7 @@ export const HOME_CARDS: HomeCard[] = [
     tone: 'green',
     icon: 'search',
     chips: [
+      { label: 'Kurier', path: '/news', requires: ['news:read-own'] },
       { label: 'FAQ', path: '/faq' },
       { label: 'Filialordner', path: '/store-folders' },
     ],
@@ -77,6 +78,7 @@ export const HOME_CARDS: HomeCard[] = [
     extra: true,
     chips: [
       { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
+      { label: 'Kurier schreiben', path: '/news-write', requires: ['news:write', 'news:manage'] },
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
       { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },

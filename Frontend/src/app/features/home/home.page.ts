@@ -11,6 +11,7 @@ import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
+import { NewsApi, NewsPost } from '../news/news.api';
 import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { ChecklistApi } from '../checklists/checklist.api';
@@ -42,6 +43,9 @@ export class HomePage {
   private readonly absences = signal<Absence[]>([]);
   private readonly officeHours = signal<Upcoming[]>([]);
   private readonly officeHoursApi = inject(OfficeHoursApi);
+  private readonly newsApi = inject(NewsApi);
+  /** The posts of today and of this week from the courier: important first, at most four. */
+  protected readonly news = signal<NewsPost[] | null>(null);
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
@@ -76,6 +80,13 @@ export class HomePage {
       void this.absencesApi.list().then((list) => this.absences.set(list), () => undefined);
     }
     // Confirmed office hours: the ones asked for and the ones confirmed (needs no right: it only lists the own).
+    if (privileges.has('news:read-own')) {
+      const today = todayIso();
+      void Promise.all([this.newsApi.period('day', today), this.newsApi.period('week', today)]).then(
+        ([day, week]) => this.news.set([...day.posts, ...week.posts].sort((a, b) => Number(b.important) - Number(a.important) || Number(a.read) - Number(b.read)).slice(0, 4)),
+        () => undefined,
+      );
+    }
     void this.officeHoursApi.upcoming().then((list) => this.officeHours.set(list), () => undefined);
     void this.checklistApi.myTasks().then((list) => this.openTasks.set(list.length), () => undefined);
     if (privileges.has('quiz:take-own')) {

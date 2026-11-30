@@ -1,0 +1,17 @@
+{
+  "key": "portal.news-important.employee",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Wichtig im Kurier",
+    "body": "Es gibt eine wichtige Mitteilung im Kurier. Bitte jetzt im Portal lesen."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

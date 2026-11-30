@@ -40,6 +40,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Finden und Lernen',
     items: [
+      { label: 'Kurier', path: 'news', requires: ['news:read-own'], about: 'Tages-, Wochen- und Monatsnews aus der Zentrale.', keywords: ['news', 'nachrichten', 'neuigkeiten', 'zentrale', 'mitteilung', 'aktuelles', 'kurier'] },
       { label: 'Quiz', path: 'quiz', requires: ['quiz:take-own'], about: 'Dein Quiz aus den Fachbereichen: beantworten, Auswertung ansehen und Einspruch einlegen.', keywords: ['quiz', 'test', 'fragen', 'auffrischung', 'einspruch', 'auswertung'] },
       { label: 'FAQ', path: 'faq', about: 'Häufige Fragen und Antworten.', keywords: ['fragen', 'antworten', 'hilfe', 'anleitung'] },
       { label: 'Filialordner', path: 'store-folders', about: 'Die Ordner der Filialen in OneDrive: die eigene Filiale, Leitungen und besondere Rollen sehen alle.', keywords: ['ordner', 'onedrive', 'dokumente', 'filiale', 'unterlagen', 'aushänge'] },
@@ -53,6 +54,7 @@ export const NAV: NavGroup[] = [
       { label: 'Krankmeldungen und AU', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
       { label: 'Mitarbeitende', path: 'employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'], about: 'Mitarbeiterkarten ansehen und anlegen.', keywords: ['personal', 'mitarbeiter', 'anlegen', 'neue mitarbeiter'] },
       { label: 'On-/Offboarding', path: 'checklists', requires: ['checklist:read-all', 'checklist:manage-templates'], about: 'Listen zu Eintritt und Austritt, Vorlagen, Gruppen der Zuständigen und die automatische Anlage.', keywords: ['onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'neue mitarbeiter', 'vorlage'] },
+      { label: 'Kurier schreiben', path: 'news-write', requires: ['news:write', 'news:manage'], about: 'Beiträge für den Tages-, Wochen- und Monatskurier schreiben und an alle freigeben.', keywords: ['news', 'beitrag', 'schreiben', 'kurier', 'neuigkeiten', 'redaktion'] },
       { label: 'Quiz verwalten', path: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
     ],
   },
@@ -114,6 +116,8 @@ export const AREA_ICONS: Record<string, string> = {
   notifications: 'notifications',
   tasks: 'assignment',
   'office-hours': 'support_agent',
+  news: 'newspaper',
+  'news-write': 'edit_note',
   'admin/office-hours': 'business',
   checklists: 'person_add',
   'report-issue': 'report_problem',

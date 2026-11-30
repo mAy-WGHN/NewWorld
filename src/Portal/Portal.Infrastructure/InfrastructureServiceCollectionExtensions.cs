@@ -51,6 +51,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<Quiz.IQuizCatalog, Quiz.QuizCatalog>();
         services.AddSingleton<Portal.Core.Quiz.IQuizRandom, Quiz.CryptoQuizRandom>();
         services.AddScoped<OfficeHours.OfficeHourNotifier>();
+        services.AddScoped<News.NewsNotifier>();
         services.AddScoped<OfficeHours.OfficeHourService>();
         services.AddHostedService<OfficeHours.OfficeHourBackgroundService>();
         services.AddScoped<Checklists.ChecklistNotifier>();

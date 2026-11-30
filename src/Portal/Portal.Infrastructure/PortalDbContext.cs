@@ -7,6 +7,7 @@ using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
 using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
+using Portal.Infrastructure.News;
 using Portal.Infrastructure.OfficeHours;
 using Portal.Infrastructure.StoreFolders;
 using Portal.Infrastructure.Quiz;
@@ -72,6 +73,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<OfficeHourCancelledRecord> OfficeHourCancelled => Set<OfficeHourCancelledRecord>();
     public DbSet<OfficeHourAwayRecord> OfficeHourAway => Set<OfficeHourAwayRecord>();
     public DbSet<OfficeHourRequestRecord> OfficeHourRequests => Set<OfficeHourRequestRecord>();
+    public DbSet<NewsPostRecord> NewsPosts => Set<NewsPostRecord>();
+    public DbSet<NewsReadRecord> NewsReads => Set<NewsReadRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -337,6 +340,24 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasIndex(r => new { r.RequesterId, r.SlotStart });
             // one confirmed request per slot: parallel confirmations cannot both win
             b.HasIndex(r => new { r.RuleId, r.SlotStart }).IsUnique().HasFilter("status = 'Confirmed'");
+        });
+        modelBuilder.Entity<NewsPostRecord>(b =>
+        {
+            b.ToTable("news_posts");
+            b.HasKey(p => p.Id);
+            b.Property(p => p.Id).ValueGeneratedNever();
+            b.Property(p => p.Title).HasMaxLength(200);
+            b.Property(p => p.ContentJson).HasColumnType("jsonb");
+            b.Property(p => p.Scope).HasConversion<string>().HasMaxLength(10);
+            b.Property(p => p.Status).HasConversion<string>().HasMaxLength(10);
+            b.HasIndex(p => new { p.Status, p.Scope, p.PeriodStart });
+            b.HasIndex(p => p.CreatedBy);
+        });
+        modelBuilder.Entity<NewsReadRecord>(b =>
+        {
+            b.ToTable("news_reads");
+            b.HasKey(r => new { r.PostId, r.EmployeeId });
+            b.HasIndex(r => r.EmployeeId);
         });
         modelBuilder.Entity<PersonRolesRecord>(b =>
         {

@@ -7,6 +7,7 @@ import { NotificationsService } from '../../core/notifications.service';
 import { ProfileService } from '../../core/profile.service';
 import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
+import { NewsApi, NewsPeriod, NewsPost } from '../news/news.api';
 import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HomeApi } from './home.api';
 import { HomePage } from './home.page';
@@ -25,6 +26,7 @@ describe('HomePage', () => {
   let absences: ReturnType<typeof vi.fn>;
   let pending: ReturnType<typeof vi.fn>;
   let upcoming: ReturnType<typeof vi.fn>;
+  let newsPeriod: ReturnType<typeof vi.fn>;
 
   async function create(): Promise<void> {
     TestBed.configureTestingModule({
@@ -36,6 +38,7 @@ describe('HomePage', () => {
         { provide: AbsencesApi, useValue: { list: absences } },
         { provide: HomeApi, useValue: { pendingApprovals: pending } },
         { provide: OfficeHoursApi, useValue: { upcoming } },
+        { provide: NewsApi, useValue: { period: newsPeriod } },
       ],
     });
     fixture = TestBed.createComponent(HomePage);
@@ -57,6 +60,7 @@ describe('HomePage', () => {
     absences = vi.fn().mockResolvedValue([]);
     pending = vi.fn().mockResolvedValue(0);
     upcoming = vi.fn().mockResolvedValue([]);
+    newsPeriod = vi.fn().mockResolvedValue({ scope: 'day', start: '2026-12-01', end: '2026-12-01', begun: true, posts: [] } satisfies NewsPeriod);
   });
 
   it('greets the person by first name', async () => {
@@ -200,7 +204,58 @@ describe('HomePage', () => {
     await create();
 
     expect(q('[data-testid="figures"]')!.textContent).toContain('folgen');
-    expect(q('[data-testid="news"]')!.textContent).toContain('folgen');
+    expect(q('[data-testid="news"]')!.textContent).toContain('Hier erscheinen');
+  });
+
+  const post = (patch: Partial<NewsPost>): NewsPost => ({
+    id: 'n',
+    title: 'Beitrag',
+    content: null,
+    scope: 'day',
+    periodStart: '2026-12-01',
+    periodEnd: '2026-12-01',
+    important: false,
+    status: 'published',
+    authorName: 'Anna',
+    publishedAt: '2026-12-01T08:00:00Z',
+    updatedAt: '2026-12-01T08:00:00Z',
+    read: true,
+    canEdit: false,
+    ...patch,
+  });
+
+  it('shows the news of the courier: important and unread first, at most four, with a link', async () => {
+    privileges.set(grant('news:read-own'));
+    newsPeriod.mockImplementation(async (scope: string) => ({
+      scope,
+      start: '2026-12-01',
+      end: '2026-12-01',
+      begun: true,
+      posts: scope === 'day' ? [post({ id: 'a', title: 'Alt', read: true }), post({ id: 'b', title: 'Outlook gestört', important: true, read: true }), post({ id: 'c', title: 'Neu', read: false })] : [post({ id: 'd', title: 'Oktoberfest', scope: 'week', read: false }), post({ id: 'e', title: 'Fünfter', read: true })],
+    }));
+    await create();
+
+    const items = [...root.querySelectorAll('[data-testid="news-item"]')].map((i) => i.textContent);
+    expect(items).toHaveLength(4);
+    expect(items[0]).toContain('Outlook gestört');
+    expect(items[1]).toContain('Neu');
+    expect(items[2]).toContain('Oktoberfest');
+    expect(items.join(' ')).not.toContain('Fünfter');
+    expect(q('[data-testid="news-all"]')!.getAttribute('href')).toBe('/news');
+    expect(newsPeriod).toHaveBeenCalledWith('day', expect.any(String));
+    expect(newsPeriod).toHaveBeenCalledWith('week', expect.any(String));
+  });
+
+  it('says there is no news today and does not ask for the courier without the right', async () => {
+    privileges.set(grant('news:read-own'));
+    await create();
+    expect(q('[data-testid="news-empty"]')!.textContent).toContain('keine Neuigkeiten');
+
+    newsPeriod.mockClear();
+    privileges.set(grant());
+    TestBed.resetTestingModule();
+    await create();
+    expect(newsPeriod).not.toHaveBeenCalled();
   });
 
   it('still works if the services do not answer', async () => {

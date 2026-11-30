@@ -1,0 +1,93 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Team und Personal</p>
+<wghn-page-head title="Kurier schreiben">
+  <button mat-flat-button type="button" data-action="new-post" [disabled]="busy()" (click)="newPost()">Neuer Beitrag</button>
+</wghn-page-head>
+<p class="m-0 mb-4 text-on-surface-variant">
+  Beiträge für den Tages-, Wochen- oder Monatskurier. Ein Beitrag beginnt als Entwurf und ist erst sichtbar, wenn du ihn <strong>an alle freigibst</strong>.
+  {{ canManage() ? 'Du siehst und änderst die Beiträge aller.' : 'Du siehst und änderst deine eigenen Beiträge.' }}
+</p>
+
+<wghn-action-messages [state]="action" />
+
+@if (draft(); as d) {
+  <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="post-form" (submit)="$event.preventDefault(); save()">
+    <h2 class="m-0 mb-3 text-lg font-medium">{{ d.id ? 'Beitrag bearbeiten' : 'Neuer Beitrag' }}</h2>
+    <label class="mb-3 flex flex-col gap-1 font-medium">
+      Überschrift
+      <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="200" data-testid="post-title" [value]="d.title" (input)="setText('title', $event)" />
+    </label>
+    <div class="mb-3 flex flex-wrap items-end gap-3">
+      <label class="flex flex-col gap-1 font-medium">
+        Erscheint im
+        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="post-scope" (change)="setScope($event)">
+          @for (s of scopes; track s.id) {
+            <option [value]="s.id" [selected]="d.scope === s.id">{{ s.label }}</option>
+          }
+        </select>
+      </label>
+      <label class="flex flex-col gap-1 font-medium">
+        {{ d.scope === 'day' ? 'Am Tag' : d.scope === 'week' ? 'In der Woche mit dem Tag' : 'Im Monat mit dem Tag' }}
+        <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" [min]="today" data-testid="post-date" [value]="d.date" (input)="setText('date', $event)" />
+      </label>
+      <label class="mb-2 flex items-center gap-2">
+        <input type="checkbox" data-testid="post-important" [checked]="d.important" (change)="setImportant($event)" />
+        Wichtig (steht oben, auffällig)
+      </label>
+    </div>
+    <p class="m-0 mb-3 text-sm text-on-surface-variant">
+      Ein Beitrag für einen späteren Zeitraum („ab nächster Woche“) erscheint erst, wenn dieser beginnt. Der Tageskurier gilt für jeden Kalendertag, auch sonntags und an Feiertagen.
+    </p>
+    <span class="mb-1 block text-sm text-on-surface-variant">Text</span>
+    <app-faq-editor [content]="d.content" [disabled]="busy()" (changed)="set('content', $event)" />
+    <div class="mt-4 flex flex-wrap gap-2">
+      <button mat-stroked-button type="submit" data-testid="post-save" [disabled]="busy()">Als Entwurf speichern</button>
+      <button mat-flat-button type="button" data-testid="post-save-release" [disabled]="busy()" (click)="save(true)">Speichern und freigeben …</button>
+      <button mat-button type="button" data-action="cancel-edit" (click)="draft.set(null)">Abbrechen</button>
+    </div>
+  </form>
+}
+
+@if (releasing(); as r) {
+  <wghn-confirm-bar variant="box" class="mb-4" confirmLabel="Ja, an alle freigeben" confirmAction="release" cancelAction="cancel-release" [busy]="busy()" (confirmed)="release()" (cancelled)="releasing.set(null)">
+    <strong>Wirklich an alle freigeben?</strong> Der Beitrag ist dann für alle Mitarbeitenden sichtbar.
+    <label class="mt-1 flex items-center gap-2">
+      <input type="checkbox" data-testid="notify" [checked]="r.notify" (change)="setNotify($event)" />
+      Alle Mitarbeitenden benachrichtigen (ohne Inhalt, nur der Hinweis „neu im Kurier“)
+    </label>
+  </wghn-confirm-bar>
+}
+
+@if (posts(); as list) {
+  @if (list.length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-posts">Noch keine Beiträge. Mit „Neuer Beitrag“ geht es los.</p>
+  }
+  <div class="flex flex-col gap-2.5" role="list">
+    @for (p of list; track p.id) {
+      <wghn-row-card [attention]="p.status === 'draft'" data-testid="my-post" [attr.data-id]="p.id">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong>{{ p.title }}</strong>
+            <small class="block text-on-surface-variant">
+              <span class="rounded-full bg-surface-container px-2 py-0.5 font-semibold" data-testid="post-status">{{ p.status === 'published' ? 'Freigegeben' : 'Entwurf' }}</span>
+              {{ scopeLabel(p.scope) }} · {{ periodOf(p) }}{{ p.important ? ' · wichtig' : '' }}{{ canManage() && p.authorName ? ' · von ' + p.authorName : '' }}
+            </small>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button mat-stroked-button type="button" data-action="edit" [disabled]="busy()" (click)="edit(p)">Bearbeiten</button>
+            @if (p.status === 'draft') {
+              <button mat-flat-button type="button" data-action="release-ask" [disabled]="busy()" (click)="askRelease(p)">An alle freigeben …</button>
+            } @else {
+              <button mat-stroked-button type="button" data-action="withdraw" [disabled]="busy()" (click)="withdraw(p)">Zurückziehen</button>
+            }
+            <button mat-stroked-button type="button" data-action="delete-ask" [disabled]="busy()" (click)="askDelete(p)">Löschen</button>
+          </div>
+        </div>
+        @if (deleting() === p.id) {
+          <wghn-confirm-bar [busy]="busy()" (confirmed)="remove()" (cancelled)="deleting.set(null)">Der Beitrag wird gelöscht und ist für niemanden mehr sichtbar. Wirklich löschen?</wghn-confirm-bar>
+        }
+      </wghn-row-card>
+    }
+  </div>
+} @else if (!action.error()) {
+  <wghn-loading />
+}

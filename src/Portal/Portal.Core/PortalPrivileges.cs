@@ -60,6 +60,12 @@ public static class PortalPrivileges
     public const string OfficeHoursRequestOwn = "officehours:request-own";
     public const string OfficeHoursManage = "officehours:manage";
 
+    /// <summary>Kurier (decision 55): news for the day, the week and the month. Everybody reads; the Head Office writes (own posts); the manager changes and deletes all.</summary>
+    public const string NewsReadOwn = "news:read-own";
+
+    public const string NewsWrite = "news:write";
+    public const string NewsManage = "news:manage";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -97,6 +103,9 @@ public static class PortalPrivileges
         (ChecklistManageTemplates, false, "Die Vorlagen für das Onboarding und das Offboarding pflegen (Punkte, Fristen, Verantwortliche), die Gruppen der Verantwortlichen und den Start der automatischen Listen einstellen."),
         (ChecklistReadAll, true, "Die Onboarding- und Offboarding-Listen der Mitarbeitenden ansehen, Listen von Hand starten und Punkte abhaken oder wieder öffnen, begrenzt auf die Filialen, für die das Recht gilt."),
         (OfficeHoursRequestOwn, false, "Bei Abteilungen des Head Office einen Sprechstundentermin anfragen (telefonisch), die eigenen Anfragen ansehen und bis 24 Stunden vorher stornieren."),
+        (NewsReadOwn, false, "Den Kurier lesen: die freigegebenen Beiträge des Tages, der Woche und des Monats, und sie als gelesen markieren."),
+        (NewsWrite, false, "Beiträge für den Kurier schreiben, die eigenen ändern, an alle freigeben, zurückziehen und löschen."),
+        (NewsManage, false, "Alle Beiträge des Kurier ändern, zurückziehen und löschen, auch die von anderen."),
         (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),

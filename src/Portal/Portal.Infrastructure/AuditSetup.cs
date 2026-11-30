@@ -19,7 +19,9 @@ public static class AuditExclusions
         .Exclude<Quiz.QuizRunSegmentRecord>()
         .Exclude<Quiz.QuizRunQuestionRecord>()
         .Exclude<Quiz.QuizRunOptionRecord>()
-        .Exclude<Quiz.QuizAppealRecord>();
+        .Exclude<Quiz.QuizAppealRecord>()
+        // who has seen a post of the courier is not worth a log entry (decision 55); the posts themselves are logged
+        .Exclude<News.NewsReadRecord>();
 }
 
 public sealed class PortalAuditPersonLookup : IAuditPersonLookup
