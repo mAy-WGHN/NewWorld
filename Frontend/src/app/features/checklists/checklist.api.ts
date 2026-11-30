@@ -27,6 +27,8 @@ export interface ChecklistOverview {
   done: number;
   total: number;
   overdue: number;
+  /** Open points of the list that the signed-in person (or their group, role, as store manager) is responsible for. */
+  teamOpen: number;
 }
 
 export interface ChecklistItem {
@@ -42,6 +44,8 @@ export interface ChecklistItem {
   doneAt: string | null;
   doneByName: string | null;
   note: string | null;
+  /** The point is the signed-in person's or their team's. */
+  mine: boolean;
 }
 
 export interface ChecklistDetail {

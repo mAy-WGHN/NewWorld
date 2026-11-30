@@ -56,10 +56,26 @@ export class ChecklistsPage {
 
   // ---------------------------------------------------------------- overview
   protected readonly lists = signal<ChecklistOverview[] | null>(null);
-  protected readonly filter = signal<'all' | 'overdue' | 'open'>('all');
+  protected readonly filter = signal<'all' | 'team' | 'overdue' | 'open'>('all');
   protected readonly shown = computed(() =>
-    (this.lists() ?? []).filter((l) => (this.filter() === 'overdue' ? l.overdue > 0 : this.filter() === 'open' ? l.done < l.total : true)),
+    (this.lists() ?? []).filter((l) => {
+      switch (this.filter()) {
+        case 'team':
+          return l.teamOpen > 0;
+        case 'overdue':
+          return l.overdue > 0;
+        case 'open':
+          return l.done < l.total;
+        default:
+          return true;
+      }
+    }),
   );
+  /** How many open points of the lists belong to the own team (the groups and roles of the person, the store manager role). */
+  protected readonly teamTotal = computed(() => (this.lists() ?? []).reduce((sum, l) => sum + l.teamOpen, 0));
+  /** In the open list only the points of the own team, or all of them. */
+  protected readonly onlyTeam = signal(false);
+  protected readonly detailItems = computed(() => (this.detail()?.items ?? []).filter((i) => !this.onlyTeam() || i.mine));
   protected readonly detail = signal<ChecklistDetail | null>(null);
   protected readonly startPerson = signal<WghnPerson | null>(null);
   protected readonly startKind = signal<ChecklistKind>('onboarding');
@@ -109,6 +125,10 @@ export class ChecklistsPage {
   }
 
   // ---------------------------------------------------------------- overview actions
+  protected setFilter(event: Event): void {
+    this.filter.set((event.target as HTMLSelectElement).value as 'all' | 'team' | 'overdue' | 'open');
+  }
+
   protected async showDetail(list: ChecklistOverview): Promise<void> {
     await this.action.run(async () => this.detail.set(await this.api.detail(list.id)));
   }

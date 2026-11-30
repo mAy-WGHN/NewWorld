@@ -28,9 +28,10 @@ public sealed record ChecklistSettingsDto(string? AutoFrom);
 
 public sealed record SaveChecklistSettingsRequest(string? AutoFrom);
 
-public sealed record ChecklistOverviewDto(Guid Id, Guid EmployeeId, string PersonName, string Kind, DateOnly ReferenceDate, int Done, int Total, int Overdue);
+/// <summary><c>TeamOpen</c>: open points of the list that the signed-in person (or one of their groups, roles, as store manager) is responsible for.</summary>
+public sealed record ChecklistOverviewDto(Guid Id, Guid EmployeeId, string PersonName, string Kind, DateOnly ReferenceDate, int Done, int Total, int Overdue, int TeamOpen);
 
-public sealed record ChecklistItemDto(Guid Id, int Position, string Title, string? Description, string Responsible, string ResponsibleName, DateOnly DueOn, string State, bool Overdue, DateTimeOffset? DoneAt, string? DoneByName, string? Note);
+public sealed record ChecklistItemDto(Guid Id, int Position, string Title, string? Description, string Responsible, string ResponsibleName, DateOnly DueOn, string State, bool Overdue, DateTimeOffset? DoneAt, string? DoneByName, string? Note, bool Mine);
 
 public sealed record ChecklistDetailDto(Guid Id, Guid EmployeeId, string PersonName, string Kind, DateOnly ReferenceDate, IReadOnlyList<ChecklistItemDto> Items);
 
@@ -174,8 +175,10 @@ public static class ChecklistEndpoints
             .RequireAuthorization(templates);
 
         // ------------------------------------------------------------------ lists
-        app.MapGet("/api/checklist/overview", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/checklist/overview", async (ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
+                var me = Me(user);
+                var groups = await service.ActiveGroupsAsync(ct);
                 var reach = access.ReachOf(user, PortalPrivileges.ChecklistReadAll);
                 var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
                 var people = (await db.People.AsNoTracking().ToListAsync(ct)).Where(p => InReach(reach, p)).ToDictionary(p => p.EmployeeId);
@@ -184,13 +187,16 @@ public static class ChecklistEndpoints
                 return Answer.Ok(lists.OrderBy(l => people[l.EmployeeId].Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(l => l.Kind).Select(l =>
                 {
                     var (done, total, overdue) = ChecklistRules.Progress(l.Items.Select(i => (i.State, i.DueOn)), today);
-                    return new ChecklistOverviewDto(l.Id, l.EmployeeId, people[l.EmployeeId].Name, l.Kind.ToString().ToLowerInvariant(), l.ReferenceDate, done, total, overdue);
+                    var teamOpen = l.Items.Count(i => i.State == ChecklistItemState.Open && service.Responsible(i, people[l.EmployeeId].HomeStoreId, groups).Contains(me));
+                    return new ChecklistOverviewDto(l.Id, l.EmployeeId, people[l.EmployeeId].Name, l.Kind.ToString().ToLowerInvariant(), l.ReferenceDate, done, total, overdue, teamOpen);
                 }));
             })
             .RequireAuthorization(readAll);
 
-        app.MapGet("/api/checklist/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/checklist/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
+                var me = Me(user);
+                var activeGroups = await service.ActiveGroupsAsync(ct);
                 var list = await db.Checklists.AsNoTracking().Include(c => c.Items).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
                 var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.EmployeeId == list.EmployeeId, ct);
                 EnsureReach(access.ReachOf(user, PortalPrivileges.ChecklistReadAll), person, list.EmployeeId);
@@ -204,7 +210,7 @@ public static class ChecklistEndpoints
                         i.Id, i.Position, i.Title, i.Description, i.Responsible.ToString().ToLowerInvariant(),
                         i.Responsible == ChecklistResponsible.StoreManager ? "Filialleitung" : groups.GetValueOrDefault(i.GroupId ?? Guid.Empty, string.Empty),
                         i.DueOn, i.State.ToString().ToLowerInvariant(), i.State == ChecklistItemState.Open && i.DueOn < today, i.DoneAt,
-                        i.DoneBy is { } by ? names.GetValueOrDefault(by) : null, i.Note))]));
+                        i.DoneBy is { } by ? names.GetValueOrDefault(by) : null, i.Note, service.Responsible(i, person?.HomeStoreId, activeGroups).Contains(me)))]));
             })
             .RequireAuthorization(readAll);
 

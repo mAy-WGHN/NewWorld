@@ -128,8 +128,8 @@ describe('ChecklistsPage', () => {
   let root: HTMLElement;
 
   const overview: ChecklistOverview[] = [
-    { id: 'c1', employeeId: 'e1', personName: 'Erika Mustermann', kind: 'onboarding', referenceDate: '2026-12-01', done: 1, total: 3, overdue: 1 },
-    { id: 'c2', employeeId: 'e2', personName: 'Ben Beispiel', kind: 'offboarding', referenceDate: '2026-12-31', done: 2, total: 2, overdue: 0 },
+    { id: 'c1', employeeId: 'e1', personName: 'Erika Mustermann', kind: 'onboarding', referenceDate: '2026-12-01', done: 1, total: 3, overdue: 1, teamOpen: 2 },
+    { id: 'c2', employeeId: 'e2', personName: 'Ben Beispiel', kind: 'offboarding', referenceDate: '2026-12-31', done: 2, total: 2, overdue: 0, teamOpen: 0 },
   ];
   const detail: ChecklistDetail = {
     id: 'c1',
@@ -138,8 +138,8 @@ describe('ChecklistsPage', () => {
     kind: 'onboarding',
     referenceDate: '2026-12-01',
     items: [
-      { id: 'i1', position: 0, title: 'Laptop bestellen', description: null, responsible: 'group', responsibleName: 'IT', dueOn: '2026-11-24', state: 'open', overdue: true, doneAt: null, doneByName: null, note: null },
-      { id: 'i2', position: 1, title: 'Einweisung', description: null, responsible: 'storemanager', responsibleName: 'Filialleitung', dueOn: '2026-12-01', state: 'done', overdue: false, doneAt: '2026-12-01T08:00:00Z', doneByName: 'Max Filialleiter', note: 'Erledigt' },
+      { id: 'i1', position: 0, title: 'Laptop bestellen', description: null, responsible: 'group', responsibleName: 'IT', dueOn: '2026-11-24', state: 'open', overdue: true, doneAt: null, doneByName: null, note: null, mine: true },
+      { id: 'i2', position: 1, title: 'Einweisung', description: null, responsible: 'storemanager', responsibleName: 'Filialleitung', dueOn: '2026-12-01', state: 'done', overdue: false, doneAt: '2026-12-01T08:00:00Z', doneByName: 'Max Filialleiter', note: 'Erledigt', mine: false },
     ],
   };
   const group: ChecklistGroup = { id: 'g1', name: 'IT', isActive: true, roleName: null, members: [{ id: 'e9', name: 'Ingo IT' }], roleMembers: [] };
@@ -222,6 +222,34 @@ describe('ChecklistsPage', () => {
     await type('[data-testid="filter"]', 'open', 'change');
     expect(all('[data-testid="list-row"]')).toHaveLength(1); // the second one is finished
     expect(all('[data-testid="list-row"]')[0].textContent).toContain('Erika');
+  });
+
+  it('filters the lists with open points of the own team and still shows all of them', async () => {
+    await create('checklist:read-all');
+    const option = q<HTMLOptionElement>('[data-testid="filter"] option[value="team"]')!;
+    expect(option.textContent).toContain('Offen für mein Team (2)');
+    expect(all('[data-testid="list-row"]')[0].querySelector('[data-testid="team-open"]')!.textContent).toContain('2 für mein Team');
+    expect(all('[data-testid="list-row"]')[1].querySelector('[data-testid="team-open"]')).toBeNull();
+
+    await type('[data-testid="filter"]', 'team', 'change');
+    expect(all('[data-testid="list-row"]')).toHaveLength(1);
+    expect(all('[data-testid="list-row"]')[0].textContent).toContain('Erika');
+    await type('[data-testid="filter"]', 'all', 'change');
+    expect(all('[data-testid="list-row"]')).toHaveLength(2); // everybody's status stays visible
+  });
+
+  it('marks the points of the own team in an open list and can show only those', async () => {
+    await create('checklist:read-all');
+    await click(all('[data-testid="list-row"]')[0].querySelector<HTMLElement>('[data-action="detail"]'));
+
+    expect(all('[data-testid="item"]')).toHaveLength(2);
+    expect(all('[data-testid="mine"]')).toHaveLength(1);
+    expect(all('[data-testid="item"]')[0].querySelector('[data-testid="mine"]')!.textContent).toContain('Mein Team');
+
+    await click(q('[data-testid="only-team"]'));
+    expect(all('[data-testid="item"]')).toHaveLength(1);
+    await click(q('[data-testid="only-team"]'));
+    expect(all('[data-testid="item"]')).toHaveLength(2);
   });
 
   it('opens a list, ticks off a point and reopens a done one', async () => {

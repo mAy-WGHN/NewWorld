@@ -326,6 +326,31 @@ public sealed class ChecklistEndpointTests(PostgresFixture postgres) : IClassFix
         anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
     }
 
+    [Fact]
+    public async Task The_overview_and_the_list_say_what_is_open_for_the_own_team_and_still_show_everything()
+    {
+        var (api, _) = await StartUpAsync();
+        var id = await StartListAsync(api, Erika);
+        api.Grant(Ben, new TestGrant(PortalPrivileges.ChecklistReadAll, StoreIds: [StoreA])); // Ben (group IT) sees the lists and the IT point is his team's
+
+        using var asBen = await api.SendAsync(HttpMethod.Get, "/api/checklist/overview", Ben);
+        var row = (await DataAsync(asBen)).EnumerateArray().Single();
+        row.GetProperty("total").GetInt32().ShouldBe(2); // both points stay visible
+        row.GetProperty("teamOpen").GetInt32().ShouldBe(1); // only the IT point
+
+        using var detail = await api.SendAsync(HttpMethod.Get, $"/api/checklist/{id}", Ben);
+        (await DataAsync(detail)).GetProperty("items").EnumerateArray().Select(i => (i.GetProperty("title").GetString(), i.GetProperty("mine").GetBoolean()))
+            .ShouldBe([("Laptop bestellen", true), ("Einweisung", false)]);
+
+        // a completed point is nobody's open point any more
+        var itemId = (await TasksAsync(api, Ben)).EnumerateArray().Single().GetProperty("itemId").GetGuid();
+        await PostAsync(api, Ben, $"/api/checklist/items/{itemId}/complete", new { }, HttpStatusCode.NoContent);
+        using var after = await api.SendAsync(HttpMethod.Get, "/api/checklist/overview", Ben);
+        (await DataAsync(after)).EnumerateArray().Single().GetProperty("teamOpen").GetInt32().ShouldBe(0);
+        using var asAdmin = await api.SendAsync(HttpMethod.Get, "/api/checklist/overview", Hanna);
+        (await DataAsync(asAdmin)).EnumerateArray().Single().GetProperty("teamOpen").GetInt32().ShouldBe(0); // Hanna is in no group
+    }
+
     // ------------------------------------------------------------------ tasks
 
     [Fact]

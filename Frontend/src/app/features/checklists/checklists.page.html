@@ -34,10 +34,11 @@
       <h2 id="lists-title" class="m-0 text-xl font-semibold">Listen</h2>
       <label class="flex items-center gap-2 font-medium">
         Anzeigen
-        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="filter" (change)="filter.set($any($event.target).value)">
-          <option value="all">Alle</option>
-          <option value="open">Noch offen</option>
-          <option value="overdue">Mit überfälligen Punkten</option>
+        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="filter" (change)="setFilter($event)">
+          <option value="all" [selected]="filter() === 'all'">Alle Listen</option>
+          <option value="team" [selected]="filter() === 'team'">Offen für mein Team ({{ teamTotal() }})</option>
+          <option value="open" [selected]="filter() === 'open'">Noch offen</option>
+          <option value="overdue" [selected]="filter() === 'overdue'">Mit überfälligen Punkten</option>
         </select>
       </label>
     </div>
@@ -57,6 +58,9 @@
               </div>
               <div class="flex flex-wrap items-center gap-3">
                 <span data-testid="progress">{{ l.done }} von {{ l.total }} erledigt</span>
+                @if (l.teamOpen > 0) {
+                  <span class="rounded-full bg-primary-container px-3 py-1 text-on-primary-container" data-testid="team-open">{{ l.teamOpen }} für mein Team</span>
+                }
                 @if (l.overdue > 0) {
                   <span class="font-semibold text-error" data-testid="overdue">{{ l.overdue }} überfällig</span>
                 }
@@ -77,12 +81,19 @@
         <h2 id="detail-title" class="m-0 text-xl font-semibold">{{ kindLabel(d.kind) }}: {{ d.personName }}</h2>
         <button mat-stroked-button type="button" (click)="detail.set(null)">Schließen</button>
       </div>
+      <label class="mb-3 flex items-center gap-2">
+        <input type="checkbox" data-testid="only-team" [checked]="onlyTeam()" (change)="onlyTeam.set($any($event.target).checked)" />
+        Nur Punkte meines Teams anzeigen
+      </label>
       <ol class="m-0 flex list-none flex-col gap-2 p-0">
-        @for (i of d.items; track i.id) {
+        @for (i of detailItems(); track i.id) {
           <li class="rounded-xl border border-outline-variant px-4 py-3" data-testid="item">
             <div class="flex flex-wrap items-start justify-between gap-3">
               <div class="min-w-0">
                 <strong [class.line-through]="i.state === 'done'">{{ i.title }}</strong>
+                @if (i.mine && i.state === 'open') {
+                  <span class="ml-2 rounded-full bg-primary-container px-2 py-0.5 text-xs text-on-primary-container" data-testid="mine">Mein Team</span>
+                }
                 <small class="block text-on-surface-variant">
                   {{ i.responsibleName }} · fällig am {{ formatDate(i.dueOn) }}
                   @if (i.overdue) {
