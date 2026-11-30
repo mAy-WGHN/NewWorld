@@ -233,6 +233,8 @@ describe('ChecklistsPage', () => {
     expect(items[0].querySelector('[data-testid="item-overdue"]')).not.toBeNull();
     expect(items[1].querySelector('[data-testid="note"]')!.textContent).toContain('Erledigt');
     expect(items[1].textContent).toContain('Max Filialleiter');
+    expect(items[1].querySelector('[data-testid="done-info"]')!.textContent).toMatch(/erledigt von Max Filialleiter am d{2}.d{2}.d{2}, d{2}:d{2}/);
+    expect(items[0].querySelector('[data-testid="done-info"]')).toBeNull();
 
     await click(items[0].querySelector<HTMLElement>('[data-action="complete"]'));
     expect(api.complete).toHaveBeenCalledWith('i1', '');

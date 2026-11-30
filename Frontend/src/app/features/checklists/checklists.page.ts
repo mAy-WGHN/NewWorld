@@ -13,6 +13,7 @@ import {
   TemplateDraft,
   TemplateItem,
   formatDate,
+  formatDateTime,
   kindLabel,
   offsetText,
 } from './checklist.api';
@@ -79,6 +80,7 @@ export class ChecklistsPage {
   protected readonly kinds: ChecklistKind[] = ['onboarding', 'offboarding'];
   protected readonly kindLabel = kindLabel;
   protected readonly formatDate = formatDate;
+  protected readonly formatDateTime = formatDateTime;
   protected readonly offsetText = offsetText;
 
   constructor() {

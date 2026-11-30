@@ -89,7 +89,7 @@
                     · <span class="font-semibold text-error" data-testid="item-overdue">überfällig</span>
                   }
                   @if (i.state === 'done') {
-                    · erledigt{{ i.doneByName ? ' von ' + i.doneByName : '' }}
+                    · <span data-testid="done-info">erledigt{{ i.doneByName ? ' von ' + i.doneByName : '' }}{{ i.doneAt ? ' am ' + formatDateTime(i.doneAt) : '' }}</span>
                   }
                 </small>
                 @if (i.description) {
