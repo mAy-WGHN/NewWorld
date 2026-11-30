@@ -1,0 +1,132 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
+<wghn-page-head title="Sicherheitscheck" />
+<p class="m-0 mb-4 text-on-surface-variant">
+  Einmal im Monat: ein vollständiger Virenscan und die Aktualisierung von Software, Betriebssystem und Treibern. Bestätige hier, dass du beides gemacht hast und ob etwas aufgefallen ist.
+</p>
+
+<wghn-action-messages [state]="action" />
+
+@if (info(); as i) {
+  <div
+    class="mb-5 flex flex-wrap items-center gap-3 rounded-2xl border-2 px-4 py-3"
+    [class.border-ok]="i.status === 'done'"
+    [class.border-attention-border]="i.status === 'open'"
+    [class.bg-attention]="i.status === 'open'"
+    [class.border-error]="i.status === 'overdue'"
+    [class.bg-error-container]="i.status === 'overdue'"
+    data-testid="status-banner"
+    [attr.data-status]="i.status"
+  >
+    <strong class="text-lg">{{ i.monthName }}</strong>
+    @if (i.status === 'done') {
+      <span class="font-semibold text-ok">✓ Bestätigt am {{ formatDate(i.check!.submittedAt) }}</span>
+    } @else if (i.status === 'overdue') {
+      <span class="font-semibold text-error">Überfällig seit {{ formatDate(i.dueOn) }}. Bitte jetzt erledigen.</span>
+    } @else {
+      <span>Bitte bis zum {{ formatDate(i.dueOn) }} erledigen.</span>
+    }
+  </div>
+
+  @if (editing()) {
+    <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="check-form" (submit)="$event.preventDefault(); submit()">
+      <h2 class="m-0 mb-3 text-lg font-medium">{{ i.check ? 'Bestätigung korrigieren' : 'Bestätigung für ' + i.monthName }}</h2>
+
+      <fieldset class="m-0 mb-4 border-0 p-0" data-testid="scan-group">
+        <legend class="mb-1 font-medium">1. Vollständiger Virenscan</legend>
+        <div class="flex flex-col gap-1.5">
+          @for (o of scanOptions; track o.value) {
+            <label class="flex items-start gap-2 rounded-lg px-2 py-1" [class.bg-error-container]="o.value === 'threatfound' && scan() === 'threatfound'" [class.bg-primary-container]="o.value === 'clean' && scan() === 'clean'">
+              <input class="mt-1" type="radio" name="scan" [value]="o.value" [checked]="scan() === o.value" [attr.data-testid]="'scan-' + o.value" (change)="chooseScan(o.value)" />
+              <span>{{ o.label }} <small class="text-on-surface-variant">({{ o.hint }})</small></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <fieldset class="m-0 mb-4 border-0 p-0" data-testid="updates-group">
+        <legend class="mb-1 font-medium">2. Updates (Software, Betriebssystem, Treiber)</legend>
+        <div class="flex flex-col gap-1.5">
+          @for (o of updateOptions; track o.value) {
+            <label class="flex items-start gap-2 rounded-lg px-2 py-1" [class.bg-error-container]="o.value === 'problems' && updates() === 'problems'" [class.bg-primary-container]="o.value === 'uptodate' && updates() === 'uptodate'">
+              <input class="mt-1" type="radio" name="updates" [value]="o.value" [checked]="updates() === o.value" [attr.data-testid]="'updates-' + o.value" (change)="chooseUpdates(o.value)" />
+              <span>{{ o.label }} <small class="text-on-surface-variant">({{ o.hint }})</small></span>
+            </label>
+          }
+        </div>
+      </fieldset>
+
+      <label class="mb-4 block font-medium">
+        {{ attention() ? 'Was ist aufgefallen? (Pflicht)' : 'Notiz (freiwillig)' }}
+        <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="3" maxlength="1000" data-testid="note" [value]="note()" (input)="setNote($event)"></textarea>
+      </label>
+      @if (attention()) {
+        <p class="m-0 mb-4 rounded-xl bg-error-container px-3 py-2 text-sm" data-testid="attention-hint">Die IT bekommt eine Mitteilung und kümmert sich darum.</p>
+      }
+
+      <div class="mb-4 grid gap-4 md:grid-cols-2">
+        <div data-testid="scan-screenshot">
+          <span class="mb-1 block font-medium">3. Screenshot: Ergebnis des Virenscans</span>
+          <wghn-file-drop accept="image/png,image/jpeg,image/webp" label="Screenshot" testId="scan-drop" chooseTestId="scan-choose" [file]="scanFile()" [disabled]="busy()" (chosen)="pick('scan', $event)" (cleared)="clear('scan')" />
+          @if (!scanFile() && info()?.check && hasScanImage()) {
+            <p class="m-0 mt-1 text-sm" data-testid="scan-kept">Der bisherige Screenshot bleibt, wenn du keinen neuen wählst. <button type="button" class="bg-transparent underline" data-action="view-scan" (click)="openScreenshot(info()!.check!.scanImageId)">ansehen</button></p>
+          }
+        </div>
+        <div data-testid="updates-screenshot">
+          <span class="mb-1 block font-medium">4. Screenshot: Stand der Updates</span>
+          <wghn-file-drop accept="image/png,image/jpeg,image/webp" label="Screenshot" testId="updates-drop" chooseTestId="updates-choose" [file]="updatesFile()" [disabled]="busy()" (chosen)="pick('updates', $event)" (cleared)="clear('updates')" />
+          @if (!updatesFile() && info()?.check && hasUpdatesImage()) {
+            <p class="m-0 mt-1 text-sm" data-testid="updates-kept">Der bisherige Screenshot bleibt, wenn du keinen neuen wählst. <button type="button" class="bg-transparent underline" data-action="view-updates" (click)="openScreenshot(info()!.check!.updatesImageId)">ansehen</button></p>
+          }
+        </div>
+      </div>
+
+      <div class="flex flex-wrap gap-2">
+        <button mat-flat-button type="submit" data-testid="submit" [disabled]="busy()">Bestätigen</button>
+        @if (i.check) {
+          <button mat-stroked-button type="button" data-action="cancel" (click)="cancel()">Abbrechen</button>
+        }
+      </div>
+    </form>
+  } @else if (i.check; as c) {
+    <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-4" data-testid="summary">
+      <h2 class="m-0 mb-2 text-lg font-medium">Deine Bestätigung</h2>
+      <dl class="m-0 grid gap-x-6 gap-y-1 sm:grid-cols-[auto_1fr]">
+        <dt class="font-medium">Virenscan</dt>
+        <dd class="m-0" [class.text-error]="c.scan === 'threatfound'" data-testid="summary-scan">{{ scanLabel(c.scan) }}</dd>
+        <dt class="font-medium">Updates</dt>
+        <dd class="m-0" [class.text-error]="c.updates === 'problems'" data-testid="summary-updates">{{ updateLabel(c.updates) }}</dd>
+        @if (c.note) {
+          <dt class="font-medium">Notiz</dt>
+          <dd class="m-0" data-testid="summary-note">{{ c.note }}</dd>
+        }
+        @if (c.needsAttention) {
+          <dt class="font-medium">Bearbeitung</dt>
+          <dd class="m-0" data-testid="summary-review">{{ c.review === 'resolved' ? 'Von der IT erledigt' + (c.reviewNote ? ': ' + c.reviewNote : '') : 'Die IT kümmert sich darum.' }}</dd>
+        }
+      </dl>
+      <div class="mt-3 flex flex-wrap gap-2">
+        <button mat-stroked-button type="button" data-action="view-scan" [disabled]="busy()" (click)="openScreenshot(c.scanImageId)">Screenshot Virenscan</button>
+        <button mat-stroked-button type="button" data-action="view-updates" [disabled]="busy()" (click)="openScreenshot(c.updatesImageId)">Screenshot Updates</button>
+        <button mat-stroked-button type="button" data-action="correct" [disabled]="busy()" (click)="correct(c)">Korrigieren</button>
+      </div>
+    </section>
+  }
+
+  @if (i.history.length > 0) {
+    <section aria-labelledby="history-title">
+      <h2 id="history-title" class="m-0 mb-2 text-lg font-medium">Frühere Monate</h2>
+      <div class="flex flex-col gap-2" role="list">
+        @for (h of i.history; track h.month) {
+          <wghn-row-card [attention]="h.needsAttention && h.review !== 'resolved'" data-testid="history-row">
+            <strong>{{ h.monthName }}</strong>
+            <small class="block text-on-surface-variant">
+              Bestätigt am {{ formatDate(h.submittedAt) }} · Virenscan: {{ scanLabel(h.scan) }} · Updates: {{ updateLabel(h.updates) }}{{ h.needsAttention ? (h.review === 'resolved' ? ' · von der IT erledigt' : ' · bei der IT in Bearbeitung') : '' }}
+            </small>
+          </wghn-row-card>
+        }
+      </div>
+    </section>
+  }
+} @else if (!action.error()) {
+  <wghn-loading />
+}

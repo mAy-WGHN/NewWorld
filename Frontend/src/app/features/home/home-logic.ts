@@ -23,6 +23,8 @@ export interface TaskInput {
   overdueQuiz?: number | null;
   /** Open points of the on- and offboarding lists this person is responsible for. */
   openTasks?: number | null;
+  /** The monthly IT security check of this person (Head Office): not confirmed yet (and the name of the month), overdue or not; left out if unknown or not their task. */
+  itCheck?: { status: 'open' | 'overdue' | 'done'; monthName: string } | null;
 }
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`;
@@ -66,6 +68,16 @@ export function buildTasks(input: TaskInput): Task[] {
       title: overdue ? 'Dein Quiz ist überfällig' : 'Dein Quiz wartet auf dich',
       subtitle: 'Quiz',
       link: '/quiz',
+    });
+  }
+  if (input.itCheck && input.itCheck.status !== 'done') {
+    const overdue = input.itCheck.status === 'overdue';
+    tasks.push({
+      id: 'itcheck',
+      tone: overdue ? 'danger' : 'info',
+      title: overdue ? `Sicherheitscheck für ${input.itCheck.monthName} ist überfällig` : `Sicherheitscheck für ${input.itCheck.monthName} fehlt`,
+      subtitle: 'Virenscan, Updates und zwei Screenshots bestätigen',
+      link: '/it-check',
     });
   }
   if ((input.unread ?? 0) > 0) {

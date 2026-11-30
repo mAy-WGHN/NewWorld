@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Routing;
 using Portal.Api.CashRegisters;
 using Portal.Api.Navigation;
 using Portal.Api.Checklists;
+using Portal.Api.ItChecks;
 using Portal.Api.News;
 using Portal.Api.OfficeHours;
 using Portal.Api.Trainings;
@@ -105,6 +106,7 @@ app.MapChecklistEndpoints();
 app.MapOfficeHourEndpoints();
 app.MapNewsEndpoints();
 app.MapTrainingEndpoints();
+app.MapItCheckEndpoints();
 app.MapStatisticsEndpoints();
 app.MapAuditEndpoints<PortalDbContext>("portal", PortalPrivileges.AuditRead, PortalPrivileges.AuditReadValues);
 

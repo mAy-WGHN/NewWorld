@@ -7,6 +7,7 @@ using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
 using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
+using Portal.Infrastructure.ItChecks;
 using Portal.Infrastructure.News;
 using Portal.Infrastructure.OfficeHours;
 using Portal.Infrastructure.Trainings;
@@ -76,6 +77,10 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<OfficeHourRequestRecord> OfficeHourRequests => Set<OfficeHourRequestRecord>();
     public DbSet<NewsPostRecord> NewsPosts => Set<NewsPostRecord>();
     public DbSet<NewsReadRecord> NewsReads => Set<NewsReadRecord>();
+    public DbSet<ItCheckRecord> ItChecks => Set<ItCheckRecord>();
+    public DbSet<ItCheckImageRecord> ItCheckImages => Set<ItCheckImageRecord>();
+    public DbSet<ItCheckSettingsRecord> ItCheckSettings => Set<ItCheckSettingsRecord>();
+    public DbSet<ItCheckReminderRecord> ItCheckReminders => Set<ItCheckReminderRecord>();
     public DbSet<TrainingCourseRecord> TrainingCourses => Set<TrainingCourseRecord>();
     public DbSet<TrainingQuestionRecord> TrainingQuestions => Set<TrainingQuestionRecord>();
     public DbSet<TrainingOptionRecord> TrainingOptions => Set<TrainingOptionRecord>();
@@ -347,6 +352,40 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasIndex(r => new { r.RequesterId, r.SlotStart });
             // one confirmed request per slot: parallel confirmations cannot both win
             b.HasIndex(r => new { r.RuleId, r.SlotStart }).IsUnique().HasFilter("status = 'Confirmed'");
+        });
+        modelBuilder.Entity<ItCheckRecord>(b =>
+        {
+            b.ToTable("it_checks");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.Scan).HasConversion<string>().HasMaxLength(20);
+            b.Property(c => c.Updates).HasConversion<string>().HasMaxLength(20);
+            b.Property(c => c.Review).HasConversion<string>().HasMaxLength(20);
+            b.Property(c => c.Note).HasMaxLength(1000);
+            b.Property(c => c.ReviewNote).HasMaxLength(1000);
+            b.HasIndex(c => new { c.EmployeeId, c.Month }).IsUnique();
+            b.HasIndex(c => c.Month);
+        });
+        modelBuilder.Entity<ItCheckImageRecord>(b =>
+        {
+            b.ToTable("it_check_images");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.Extension).HasMaxLength(10);
+            b.HasIndex(i => i.UploadedBy);
+        });
+        modelBuilder.Entity<ItCheckSettingsRecord>(b =>
+        {
+            b.ToTable("it_check_settings");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<ItCheckReminderRecord>(b =>
+        {
+            b.ToTable("it_check_reminders");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.HasIndex(r => new { r.EmployeeId, r.Month });
         });
         modelBuilder.Entity<TrainingCourseRecord>(b =>
         {

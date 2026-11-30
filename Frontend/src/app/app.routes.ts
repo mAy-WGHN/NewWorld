@@ -40,6 +40,8 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'news-write': () => import('./features/news/news-write.page').then((m) => m.NewsWritePage),
   trainings: () => import('./features/trainings/trainings.page').then((m) => m.TrainingsPage),
   'trainings-manage': () => import('./features/trainings/trainings-manage.page').then((m) => m.TrainingsManagePage),
+  'it-check': () => import('./features/it-check/it-check.page').then((m) => m.ItCheckPage),
+  'it-check/manage': () => import('./features/it-check/it-check-manage.page').then((m) => m.ItCheckManagePage),
   'admin/office-hours': () => import('./features/office-hours/office-hours-admin.page').then((m) => m.OfficeHoursAdminPage),
   quiz: () => import('./features/quiz/quiz.page').then((m) => m.QuizPage),
   'quiz-manage': () => import('./features/quiz/quiz-manage.page').then((m) => m.QuizManagePage),

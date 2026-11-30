@@ -56,6 +56,9 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
     /// <summary>Where the files attached to FAQ entries are stored.</summary>
     public string AttachmentFolder => ImageFolder + "-files";
 
+    /// <summary>Where the screenshots of the IT check are stored.</summary>
+    public string ItCheckFolder => ImageFolder + "-itchecks";
+
     /// <summary>Where the PDF files of the trainings are stored.</summary>
     public string TrainingFolder => ImageFolder + "-trainings";
 
@@ -78,6 +81,7 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
         builder.UseSetting("Portal:Faq:AttachmentPath", AttachmentFolder);
         builder.UseSetting("Portal:CashRegisters:PhotoPath", PhotoFolder);
         builder.UseSetting("Portal:Trainings:DocumentPath", TrainingFolder);
+        builder.UseSetting("Portal:ItChecks:ImagePath", ItCheckFolder);
         // The tests of one class share the client address; the limits have their own tests.
         builder.UseSetting("Portal:RateLimiting:RequestsPerMinute", "100000");
         foreach (var (key, value) in _settings)
@@ -91,6 +95,11 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
             services.UseFakeTimeProvider(Start);
             services.RemoveAll<Shared.Infrastructure.Persistence.IDistributedLock>();
             services.AddSingleton<Shared.Infrastructure.Persistence.IDistributedLock, InProcessLock>();
+            // the tests of the IT check run its rounds themselves; a timer of the fake clock must not run them at the same time
+            foreach (var hosted in services.Where(d => d.ServiceType == typeof(Microsoft.Extensions.Hosting.IHostedService) && d.ImplementationType == typeof(Portal.Infrastructure.ItChecks.ItCheckBackgroundService)).ToList())
+            {
+                services.Remove(hosted);
+            }
         });
     }
 
@@ -224,6 +233,11 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
             if (Directory.Exists(TrainingFolder))
             {
                 Directory.Delete(TrainingFolder, recursive: true);
+            }
+
+            if (Directory.Exists(ItCheckFolder))
+            {
+                Directory.Delete(ItCheckFolder, recursive: true);
             }
         }
 

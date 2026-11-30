@@ -577,6 +577,169 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("faqs", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.ItChecks.ItCheckImageRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("extension");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.Property<DateTimeOffset?>("UsedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("used_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_it_check_images");
+
+                    b.HasIndex("UploadedBy")
+                        .HasDatabaseName("ix_it_check_images_uploaded_by");
+
+                    b.ToTable("it_check_images", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.ItChecks.ItCheckRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<string>("Review")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("review");
+
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("review_note");
+
+                    b.Property<DateTimeOffset?>("ReviewedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("reviewed_at");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("reviewed_by");
+
+                    b.Property<string>("Scan")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("scan");
+
+                    b.Property<Guid>("ScanImageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("scan_image_id");
+
+                    b.Property<DateTimeOffset>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<string>("Updates")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("updates");
+
+                    b.Property<Guid>("UpdatesImageId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("updates_image_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_it_checks");
+
+                    b.HasIndex("Month")
+                        .HasDatabaseName("ix_it_checks_month");
+
+                    b.HasIndex("EmployeeId", "Month")
+                        .IsUnique()
+                        .HasDatabaseName("ix_it_checks_employee_id_month");
+
+                    b.ToTable("it_checks", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.ItChecks.ItCheckReminderRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<int>("Key")
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    b.Property<DateOnly>("Month")
+                        .HasColumnType("date")
+                        .HasColumnName("month");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_it_check_reminders");
+
+                    b.HasIndex("EmployeeId", "Month")
+                        .HasDatabaseName("ix_it_check_reminders_employee_id_month");
+
+                    b.ToTable("it_check_reminders", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.ItChecks.ItCheckSettingsRecord", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    b.Property<int>("DueDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_day");
+
+                    b.Property<bool>("Enabled")
+                        .HasColumnType("boolean")
+                        .HasColumnName("enabled");
+
+                    b.Property<int>("ReminderDay")
+                        .HasColumnType("integer")
+                        .HasColumnName("reminder_day");
+
+                    b.HasKey("Id")
+                        .HasName("pk_it_check_settings");
+
+                    b.ToTable("it_check_settings", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Logbook.LogbookCommentRecord", b =>
                 {
                     b.Property<Guid>("Id")

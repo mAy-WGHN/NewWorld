@@ -30,6 +30,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
       { label: 'Aufgaben', path: '/tasks' },
       { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
+      { label: 'Sicherheitscheck', path: '/it-check', requires: ['itcheck:submit'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
@@ -82,6 +83,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
       { label: 'Kurier schreiben', path: '/news-write', requires: ['news:write', 'news:manage'] },
+      { label: 'Sicherheitscheck verwalten', path: '/it-check/manage', requires: ['itcheck:manage'] },
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
       { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },

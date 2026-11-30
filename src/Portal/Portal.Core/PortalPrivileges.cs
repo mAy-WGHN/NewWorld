@@ -72,6 +72,11 @@ public static class PortalPrivileges
     public const string TrainingCreate = "training:create";
     public const string TrainingManageAll = "training:manage-all";
 
+    /// <summary>Monthly IT security check of the Head Office (decision 57): the people who take part confirm once a month; the IT sees everybody, handles what needs attention and exports the report.</summary>
+    public const string ItCheckSubmit = "itcheck:submit";
+
+    public const string ItCheckManage = "itcheck:manage";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -115,6 +120,8 @@ public static class PortalPrivileges
         (TrainingTake, false, "Die eigenen Schulungen ansehen, die Unterlage (PDF) als gelesen bestätigen und das Quiz der Schulung machen."),
         (TrainingCreate, false, "Schulungen (zusätzliche Quizze mit PDF) anlegen und die Schulungen der eigenen verantwortlichen Rolle pflegen: Fragen, Unterlage, Einstellungen, Zuweisung und Ergebnisse."),
         (TrainingManageAll, false, "Alle Schulungen pflegen, auch die anderer Rollen (Verwaltung)."),
+        (ItCheckSubmit, false, "Den monatlichen IT-Sicherheitscheck bestätigen (Virenscan und Updates durchgeführt, ob etwas aufgefallen ist), zwei Screenshots hochladen und den eigenen Verlauf sehen. Für die Rollen des Head Office."),
+        (ItCheckManage, false, "Den IT-Sicherheitscheck verwalten: alle Bestätigungen und Screenshots sehen, Meldungen mit Aufmerksamkeit bearbeiten, Erinnerungen einstellen und den Monatsbericht als PDF exportieren (IT)."),
         (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),

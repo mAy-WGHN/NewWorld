@@ -12,6 +12,7 @@ import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
 import { FaqContentView } from '../faq/faq-content-view';
+import { ItCheckApi, MyItCheck } from '../it-check/it-check.api';
 import { docToText } from '../faq/faq-models';
 import { NewsApi, NewsPost, NewsScope, NewsUnreadService, formatDay, scopeLabel } from '../news/news.api';
 import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
@@ -46,6 +47,8 @@ export class HomePage {
   private readonly officeHours = signal<Upcoming[]>([]);
   private readonly officeHoursApi = inject(OfficeHoursApi);
   private readonly newsApi = inject(NewsApi);
+  private readonly itCheckApi = inject(ItCheckApi);
+  private readonly itCheck = signal<MyItCheck | null>(null);
   private readonly newsUnread = inject(NewsUnreadService);
   /** The running posts of the courier (today, this week, this month); null until loaded. */
   private readonly newsPosts = signal<NewsPost[] | null>(null);
@@ -85,6 +88,7 @@ export class HomePage {
       missingCertificates: this.absences().filter((a) => a.type === 'Sickness' && a.status === 'Reported' && a.certificateStatus === 'Missing').length,
       unread: this.notifications.unread(),
       openTasks: this.openTasks(),
+      itCheck: this.itCheck() ? { status: this.itCheck()!.status, monthName: this.itCheck()!.monthName } : null,
       openQuiz: this.quiz()?.open ?? null,
       overdueQuiz: this.quiz()?.overdue ?? null,
     }),
@@ -132,6 +136,9 @@ export class HomePage {
       void this.absencesApi.list().then((list) => this.absences.set(list), () => undefined);
     }
     // Confirmed office hours: the ones asked for and the ones confirmed (needs no right: it only lists the own).
+    if (privileges.has('itcheck:submit')) {
+      void this.itCheckApi.mine().then((info) => this.itCheck.set(info), () => undefined);
+    }
     if (privileges.has('news:read-own')) {
       const today = todayIso();
       void Promise.all([this.newsApi.period('day', today), this.newsApi.period('week', today), this.newsApi.period('month', today)]).then(

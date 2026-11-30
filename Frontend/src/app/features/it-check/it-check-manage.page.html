@@ -1,0 +1,105 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Team und Personal</p>
+<wghn-page-head title="Sicherheitscheck verwalten">
+  <button mat-flat-button type="button" data-action="report" [disabled]="busy()" (click)="downloadReport()">Monatsbericht (PDF)</button>
+</wghn-page-head>
+<p class="m-0 mb-4 text-on-surface-variant">
+  Der monatliche Sicherheitscheck des Head Office: Virenscan, Updates und zwei Screenshots. Hier siehst du, wer bestätigt hat und wo etwas Aufmerksamkeit braucht.
+</p>
+
+<div class="mb-4 flex items-center justify-between gap-2">
+  <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1" data-action="previous" aria-label="Vorheriger Monat" (click)="go(-1)">‹</button>
+  <h2 class="m-0 text-base font-semibold" data-testid="month-title" aria-live="polite">{{ title() }}</h2>
+  <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1" data-action="next" aria-label="Nächster Monat" [disabled]="isCurrent()" (click)="go(1)">›</button>
+</div>
+
+<wghn-action-messages [state]="action" />
+
+@if (overview(); as o) {
+  <div class="mb-5 grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="counts">
+    <wghn-stat-card label="Teilnehmende" [value]="o.counts.participants" />
+    <wghn-stat-card label="Bestätigt" [value]="o.counts.done" />
+    <wghn-stat-card label="Noch offen" [value]="o.counts.open" />
+    <wghn-stat-card label="Braucht Aufmerksamkeit" [value]="o.counts.attention" />
+  </div>
+
+  <nav class="mb-3 flex flex-wrap gap-2" aria-label="Filter">
+    <button mat-stroked-button type="button" data-filter="all" [attr.aria-pressed]="filter() === 'all'" (click)="filter.set('all')">Alle</button>
+    <button mat-stroked-button type="button" data-filter="attention" [attr.aria-pressed]="filter() === 'attention'" (click)="filter.set('attention')">Braucht Aufmerksamkeit</button>
+    <button mat-stroked-button type="button" data-filter="open" [attr.aria-pressed]="filter() === 'open'" (click)="filter.set('open')">Noch offen</button>
+  </nav>
+
+  @if (rows().length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-rows">{{ o.rows.length === 0 ? 'Niemand nimmt am Sicherheitscheck teil. Das Recht „itcheck:submit“ gehört in Access an die Rollen des Head Office.' : 'Keine Einträge in dieser Ansicht.' }}</p>
+  }
+  <div class="flex flex-col gap-2" role="list">
+    @for (r of rows(); track r.employeeId) {
+      <wghn-row-card [attention]="r.state === 'attention' || r.state === 'overdue'" data-testid="row" [attr.data-state]="r.state" [attr.data-id]="r.employeeId">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button type="button" class="min-w-0 bg-transparent p-0 text-left" data-action="select" (click)="select(r)">
+            <strong>{{ r.name }}</strong> <small class="text-on-surface-variant">{{ r.personnelNumber }}</small>
+            <small class="block text-on-surface-variant">
+              @if (r.checkId) {
+                Bestätigt am {{ formatDate(r.submittedAt) }} · Virenscan: {{ scanLabel(r.scan) }} · Updates: {{ updateLabel(r.updates) }}
+              } @else {
+                Noch nicht bestätigt
+              }
+            </small>
+          </button>
+          <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="r.state === 'attention' || r.state === 'overdue'" data-testid="row-state">{{ stateLabels[r.state] }}</span>
+        </div>
+
+        @if (selected()?.employeeId === r.employeeId && r.checkId) {
+          <div class="mt-3 border-t border-outline-variant pt-3" data-testid="detail">
+            @if (r.note) {
+              <p class="m-0 mb-2" data-testid="detail-note"><strong>Notiz:</strong> {{ r.note }}</p>
+            } @else {
+              <p class="m-0 mb-2 text-on-surface-variant">Keine Notiz.</p>
+            }
+            <div class="mb-3 flex flex-wrap gap-2">
+              <button mat-stroked-button type="button" data-action="view-scan" [disabled]="busy()" (click)="openScreenshot(r.scanImageId!)">Screenshot Virenscan</button>
+              <button mat-stroked-button type="button" data-action="view-updates" [disabled]="busy()" (click)="openScreenshot(r.updatesImageId!)">Screenshot Updates</button>
+            </div>
+            @if (r.review === 'open') {
+              <label class="mb-2 block font-medium">
+                Notiz zur Bearbeitung (freiwillig)
+                <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="review-note" [value]="reviewNote()" (input)="setNote($event)"></textarea>
+              </label>
+              <button mat-flat-button type="button" data-action="resolve" [disabled]="busy()" (click)="resolve(r)">Als erledigt markieren</button>
+            } @else if (r.review === 'resolved') {
+              <p class="m-0 font-semibold text-ok" data-testid="resolved-info">✓ Erledigt{{ r.reviewNote ? ': ' + r.reviewNote : '' }}</p>
+            }
+          </div>
+        }
+      </wghn-row-card>
+    }
+  </div>
+
+  <section class="mt-8 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" aria-labelledby="settings-title" data-testid="settings">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <h2 id="settings-title" class="m-0 text-lg font-medium">Erinnerungen</h2>
+      <button mat-stroked-button type="button" data-action="toggle-settings" [attr.aria-expanded]="showSettings()" (click)="showSettings.set(!showSettings())">{{ showSettings() ? 'Schließen' : 'Einstellen' }}</button>
+    </div>
+    @if (settings(); as s) {
+      <p class="m-0 mt-1 text-sm text-on-surface-variant" data-testid="settings-summary">
+        {{ s.enabled ? 'Eingeschaltet: Erinnerung ab dem ' + s.reminderDay + '. des Monats, fällig am ' + s.dueDay + '., danach alle 3 Tage.' : 'Ausgeschaltet: Es gibt keine automatischen Erinnerungen.' }}
+      </p>
+      @if (showSettings()) {
+        <form class="mt-3 flex flex-wrap items-end gap-4" data-testid="settings-form" (submit)="$event.preventDefault(); saveSettings()">
+          <label class="flex items-center gap-2"><input type="checkbox" data-testid="enabled" [checked]="s.enabled" (change)="toggleEnabled($event)" /> Erinnerungen einschalten</label>
+          <label class="flex flex-col gap-1 font-medium">
+            Erinnerung ab Tag
+            <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="28" data-testid="reminder-day" [value]="s.reminderDay" (input)="edit('reminderDay', $event)" />
+          </label>
+          <label class="flex flex-col gap-1 font-medium">
+            Fällig am Tag
+            <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="28" data-testid="due-day" [value]="s.dueDay" (input)="edit('dueDay', $event)" />
+          </label>
+          <button mat-flat-button type="submit" data-testid="save-settings" [disabled]="busy()">Speichern</button>
+        </form>
+        <p class="m-0 mt-2 text-sm text-on-surface-variant">Erinnert wird nur, wer noch nicht bestätigt hat, nie vor 08:00 Uhr. Das Recht „itcheck:submit“ in Access bestimmt, wer teilnimmt.</p>
+      }
+    }
+  </section>
+} @else if (!action.error()) {
+  <wghn-loading />
+}

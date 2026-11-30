@@ -69,7 +69,8 @@
         "checklist:read-all",
         "news:write",
         "news:manage",
-        "training:create"
+        "training:create",
+        "itcheck:submit"
       ]
     },
     {
@@ -137,7 +138,8 @@
         "checklist:manage-templates",
         "checklist:read-all",
         "news:write",
-        "training:create"
+        "training:create",
+        "itcheck:submit"
       ]
     },
     {
@@ -147,6 +149,15 @@
         "logbook:manage-reminders",
         "logbook:manage-structure",
         "logbook:manage-template"
+      ]
+    },
+    {
+      "name": "IT",
+      "privileges": [
+        "itcheck:submit",
+        "itcheck:manage",
+        "news:write",
+        "training:create"
       ]
     }
   ]

@@ -109,7 +109,7 @@ public sealed class StoreChangedHandler(PortalDbContext db) : IMessageHandler<St
 }
 
 /// <summary>Deletes the copy of the person and their permission copy.</summary>
-public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, PermissionsChangedHandler permissions) : IMessageHandler<EmployeeDataErasureRequested>
+public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, PermissionsChangedHandler permissions, Portal.Infrastructure.ItChecks.IItCheckImageStorage itImageStorage) : IMessageHandler<EmployeeDataErasureRequested>
 {
     public async Task HandleAsync(EmployeeDataErasureRequested message, CancellationToken cancellationToken)
     {
@@ -131,6 +131,17 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         // which posts of the courier the person has seen goes with the person; the posts themselves stay
         await db.NewsReads.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         // assignments and runs of the trainings (answers are class 2) go with the person; the trainings and their questions stay
+        // the IT check: confirmations, screenshots (files too) and reminder marks of the person (class 2)
+        var itImages = await db.ItCheckImages.Where(i => i.UploadedBy == message.EmployeeId).ToListAsync(cancellationToken);
+        db.ItCheckImages.RemoveRange(itImages);
+        await db.ItChecks.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.ItCheckReminders.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        foreach (var image in itImages)
+        {
+            itImageStorage.Delete(image.Id, image.Extension);
+        }
+
         await db.TrainingRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.TrainingAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
