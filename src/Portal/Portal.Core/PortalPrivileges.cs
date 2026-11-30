@@ -56,6 +56,10 @@ public static class PortalPrivileges
     public const string ChecklistManageTemplates = "checklist:manage-templates";
     public const string ChecklistReadAll = "checklist:read-all";
 
+    /// <summary>Office hours (decision 54): everybody may ask for an appointment; the department administration (departments, roles, topics) is a privilege of its own. Who offers and answers follows the role of the department.</summary>
+    public const string OfficeHoursRequestOwn = "officehours:request-own";
+    public const string OfficeHoursManage = "officehours:manage";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -92,6 +96,8 @@ public static class PortalPrivileges
         (StoreFolderManage, true, "Die Links zu den Filialordnern pflegen (eintragen, ändern, entfernen), begrenzt auf die Filialen, für die das Recht gilt. Wer den Ordner dann bearbeiten darf, bestimmt die Freigabe in OneDrive."),
         (ChecklistManageTemplates, false, "Die Vorlagen für das Onboarding und das Offboarding pflegen (Punkte, Fristen, Verantwortliche), die Gruppen der Verantwortlichen und den Start der automatischen Listen einstellen."),
         (ChecklistReadAll, true, "Die Onboarding- und Offboarding-Listen der Mitarbeitenden ansehen, Listen von Hand starten und Punkte abhaken oder wieder öffnen, begrenzt auf die Filialen, für die das Recht gilt."),
+        (OfficeHoursRequestOwn, false, "Bei Abteilungen des Head Office einen Sprechstundentermin anfragen (telefonisch), die eigenen Anfragen ansehen und bis 24 Stunden vorher stornieren."),
+        (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),
         (AuditReadValues, false, "Im Änderungsprotokoll des Portals zusätzlich die geänderten Werte ansehen (nur zusammen mit dem Recht, das Protokoll zu lesen)."),

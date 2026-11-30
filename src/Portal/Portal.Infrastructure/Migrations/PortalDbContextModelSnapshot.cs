@@ -1110,6 +1110,312 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("hidden_areas", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourAwayRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateOnly>("From")
+                        .HasColumnType("date")
+                        .HasColumnName("from");
+
+                    b.Property<DateOnly>("To")
+                        .HasColumnType("date")
+                        .HasColumnName("to");
+
+                    b.Property<Guid?>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_oh_away");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_oh_away_employee_id");
+
+                    b.ToTable("oh_away", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourCancelledRecord", b =>
+                {
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateOnly>("Date")
+                        .HasColumnType("date")
+                        .HasColumnName("date");
+
+                    b.HasKey("RuleId", "Date")
+                        .HasName("pk_oh_cancelled");
+
+                    b.ToTable("oh_cancelled", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourDepartmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("RoleName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("role_name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_oh_departments");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_oh_departments_name");
+
+                    b.ToTable("oh_departments", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourRequestRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("CallbackNumber")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("callback_number");
+
+                    b.Property<Guid?>("ConfirmedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("confirmed_by");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateTimeOffset?>("DayReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("day_reminder_sent_at");
+
+                    b.Property<DateTimeOffset?>("DecidedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("decided_at");
+
+                    b.Property<string>("DecisionReason")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("decision_reason");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<string>("Note")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("note");
+
+                    b.Property<Guid>("RequesterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("requester_id");
+
+                    b.Property<Guid>("RuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("rule_id");
+
+                    b.Property<DateTimeOffset>("SlotEnd")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("slot_end");
+
+                    b.Property<DateTimeOffset>("SlotStart")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("slot_start");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("status");
+
+                    b.Property<DateTimeOffset?>("TeamReminderSentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("team_reminder_sent_at");
+
+                    b.Property<Guid>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_oh_requests");
+
+                    b.HasIndex("RequesterId", "SlotStart")
+                        .HasDatabaseName("ix_oh_requests_requester_id_slot_start");
+
+                    b.HasIndex("RuleId", "SlotStart")
+                        .IsUnique()
+                        .HasDatabaseName("ix_oh_requests_rule_id_slot_start")
+                        .HasFilter("status = 'Confirmed'");
+
+                    b.HasIndex("DepartmentId", "Status", "SlotStart")
+                        .HasDatabaseName("ix_oh_requests_department_id_status_slot_start");
+
+                    b.ToTable("oh_requests", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourRuleRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int?>("Count")
+                        .HasColumnType("integer")
+                        .HasColumnName("count");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<int>("Day")
+                        .HasColumnType("integer")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<TimeOnly>("EndTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("end_time");
+
+                    b.Property<string>("Frequency")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("frequency");
+
+                    b.Property<int>("Interval")
+                        .HasColumnType("integer")
+                        .HasColumnName("interval");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Mode")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("mode");
+
+                    b.Property<int>("Nth")
+                        .HasColumnType("integer")
+                        .HasColumnName("nth");
+
+                    b.Property<int>("SlotMinutes")
+                        .HasColumnType("integer")
+                        .HasColumnName("slot_minutes");
+
+                    b.Property<DateOnly>("StartDate")
+                        .HasColumnType("date")
+                        .HasColumnName("start_date");
+
+                    b.Property<TimeOnly>("StartTime")
+                        .HasColumnType("time without time zone")
+                        .HasColumnName("start_time");
+
+                    b.Property<Guid>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.Property<DateOnly?>("Until")
+                        .HasColumnType("date")
+                        .HasColumnName("until");
+
+                    b.Property<int>("Weekday")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekday");
+
+                    b.Property<int>("WeekdayMask")
+                        .HasColumnType("integer")
+                        .HasColumnName("weekday_mask");
+
+                    b.HasKey("Id")
+                        .HasName("pk_oh_rules");
+
+                    b.HasIndex("DepartmentId", "TopicId")
+                        .HasDatabaseName("ix_oh_rules_department_id_topic_id");
+
+                    b.ToTable("oh_rules", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourTopicPersonRecord", b =>
+                {
+                    b.Property<Guid>("TopicId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("topic_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.HasKey("TopicId", "EmployeeId")
+                        .HasName("pk_oh_topic_persons");
+
+                    b.ToTable("oh_topic_persons", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourTopicRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("DepartmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("department_id");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.HasKey("Id")
+                        .HasName("pk_oh_topics");
+
+                    b.HasIndex("DepartmentId", "Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_oh_topics_department_id_name");
+
+                    b.ToTable("oh_topics", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAppealRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2016,6 +2322,16 @@ namespace Portal.Infrastructure.Migrations
                         .HasConstraintName("fk_logbook_regions_logbook_districts_district_id");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourTopicPersonRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.OfficeHours.OfficeHourTopicRecord", null)
+                        .WithMany("Persons")
+                        .HasForeignKey("TopicId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_oh_topic_persons_oh_topics_topic_id");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizAppealRecord", b =>
                 {
                     b.HasOne("Portal.Infrastructure.Quiz.QuizRunRecord", null)
@@ -2094,6 +2410,11 @@ namespace Portal.Infrastructure.Migrations
             modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistRecord", b =>
                 {
                     b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.OfficeHours.OfficeHourTopicRecord", b =>
+                {
+                    b.Navigation("Persons");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Quiz.QuizQuestionRecord", b =>

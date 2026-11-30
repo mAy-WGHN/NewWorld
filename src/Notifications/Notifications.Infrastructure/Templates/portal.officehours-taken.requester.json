@@ -1,0 +1,17 @@
+{
+  "key": "portal.officehours-taken.requester",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Termin vergeben",
+    "body": "Der angefragte Termin ist inzwischen vergeben. Bitte im Portal einen anderen Termin anfragen."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

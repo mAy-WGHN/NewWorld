@@ -1,0 +1,17 @@
+{
+  "key": "portal.officehours-unanswered.team",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Terminanfrage unbeantwortet",
+    "body": "Eine Terminanfrage ist noch nicht beantwortet, der Termin liegt in weniger als zwei Tagen. Bitte im Portal bestätigen oder ablehnen."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "key": "portal.officehours-declined.requester",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Terminanfrage abgelehnt",
+    "body": "Ihre Terminanfrage wurde leider nicht angenommen. Die Begründung finden Sie unter Sprechstunden im Portal."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

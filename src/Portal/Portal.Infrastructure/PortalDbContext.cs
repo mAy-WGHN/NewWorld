@@ -7,6 +7,7 @@ using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
 using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
+using Portal.Infrastructure.OfficeHours;
 using Portal.Infrastructure.StoreFolders;
 using Portal.Infrastructure.Quiz;
 using Portal.Infrastructure.Reports;
@@ -64,6 +65,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<ChecklistItemRecord> ChecklistItems => Set<ChecklistItemRecord>();
     public DbSet<ChecklistSettingsRecord> ChecklistSettings => Set<ChecklistSettingsRecord>();
     public DbSet<PersonRolesRecord> PersonRoles => Set<PersonRolesRecord>();
+    public DbSet<OfficeHourDepartmentRecord> OfficeHourDepartments => Set<OfficeHourDepartmentRecord>();
+    public DbSet<OfficeHourTopicRecord> OfficeHourTopics => Set<OfficeHourTopicRecord>();
+    public DbSet<OfficeHourTopicPersonRecord> OfficeHourTopicPersons => Set<OfficeHourTopicPersonRecord>();
+    public DbSet<OfficeHourRuleRecord> OfficeHourRules => Set<OfficeHourRuleRecord>();
+    public DbSet<OfficeHourCancelledRecord> OfficeHourCancelled => Set<OfficeHourCancelledRecord>();
+    public DbSet<OfficeHourAwayRecord> OfficeHourAway => Set<OfficeHourAwayRecord>();
+    public DbSet<OfficeHourRequestRecord> OfficeHourRequests => Set<OfficeHourRequestRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -270,6 +278,65 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(g => g.RoleName).HasMaxLength(100);
             b.HasIndex(g => g.Name).IsUnique();
             b.HasMany(g => g.Members).WithOne().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OfficeHourDepartmentRecord>(b =>
+        {
+            b.ToTable("oh_departments");
+            b.HasKey(d => d.Id);
+            b.Property(d => d.Id).ValueGeneratedNever();
+            b.Property(d => d.Name).HasMaxLength(100);
+            b.Property(d => d.RoleName).HasMaxLength(100);
+            b.HasIndex(d => d.Name).IsUnique();
+        });
+        modelBuilder.Entity<OfficeHourTopicRecord>(b =>
+        {
+            b.ToTable("oh_topics");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Id).ValueGeneratedNever();
+            b.Property(t => t.Name).HasMaxLength(100);
+            b.HasIndex(t => new { t.DepartmentId, t.Name }).IsUnique();
+            b.HasMany(t => t.Persons).WithOne().HasForeignKey(p => p.TopicId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<OfficeHourTopicPersonRecord>(b =>
+        {
+            b.ToTable("oh_topic_persons");
+            b.HasKey(p => new { p.TopicId, p.EmployeeId });
+        });
+        modelBuilder.Entity<OfficeHourRuleRecord>(b =>
+        {
+            b.ToTable("oh_rules");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.Frequency).HasConversion<string>().HasMaxLength(20);
+            b.Property(r => r.Mode).HasConversion<string>().HasMaxLength(20);
+            b.Property(r => r.Weekday).HasConversion<int>();
+            b.HasIndex(r => new { r.DepartmentId, r.TopicId });
+        });
+        modelBuilder.Entity<OfficeHourCancelledRecord>(b =>
+        {
+            b.ToTable("oh_cancelled");
+            b.HasKey(c => new { c.RuleId, c.Date });
+        });
+        modelBuilder.Entity<OfficeHourAwayRecord>(b =>
+        {
+            b.ToTable("oh_away");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.HasIndex(a => a.EmployeeId);
+        });
+        modelBuilder.Entity<OfficeHourRequestRecord>(b =>
+        {
+            b.ToTable("oh_requests");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.Note).HasMaxLength(1000);
+            b.Property(r => r.CallbackNumber).HasMaxLength(40);
+            b.Property(r => r.DecisionReason).HasMaxLength(500);
+            b.Property(r => r.Status).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(r => new { r.DepartmentId, r.Status, r.SlotStart });
+            b.HasIndex(r => new { r.RequesterId, r.SlotStart });
+            // one confirmed request per slot: parallel confirmations cannot both win
+            b.HasIndex(r => new { r.RuleId, r.SlotStart }).IsUnique().HasFilter("status = 'Confirmed'");
         });
         modelBuilder.Entity<PersonRolesRecord>(b =>
         {

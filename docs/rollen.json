@@ -16,7 +16,8 @@
         "notification:update-own",
         "preference:read-own",
         "preference:update-own",
-        "quiz:take-own"
+        "quiz:take-own",
+        "officehours:request-own"
       ]
     },
     {

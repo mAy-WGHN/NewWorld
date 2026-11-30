@@ -15,12 +15,15 @@ Stand 2026-11-30. Konzept mit dem Projektverantwortlichen abgestimmt (Gespräch 
 - **Regelwerk wie im Google Kalender** (eigene kleine Umsetzung, kein neues Paket): einmalig, täglich, wöchentlich (jede n-te Woche, Wochentage), monatlich (am n-ten Tag, am n-ten Wochentag, am letzten Tag), Ende nie / bis Datum / nach n Terminen; Zeit in Berlin.
 - **Außer Haus** (Person, Zeitraum, optional **je Themenbereich**) nimmt die Person aus der Zuständigkeit; sind alle Zuständigen außer Haus, entfallen die Termine in dem Zeitraum, die Regel bleibt. Einzelne Termine lassen sich zusätzlich absagen. Das Team sieht „Außer Haus“.
 - **Kalenderübernahme** per Knopf: Link zu Outlook im Web (Teams-Kalender) und Datei (.ics); keine Anmeldung des Portals bei Microsoft. Direkter Eintrag über Microsoft Graph wäre ein neuer Entra-Zugriff (Entscheidung 18) und ist **nicht** beschlossen.
+- **Das ganze Team sieht den Teamkalender**, auch wer welchen Termin bestätigt hat. Die **Rückrufnummer geben die Anfragenden selbst an** (Pflicht).
+- **Spätestens 48 Stunden vor dem Termin** geht eine Mitteilung ans Team, wenn eine Anfrage noch nicht beantwortet ist. Anfragende bekommen eine **Info bei Bestätigung und bei Ablehnung** (und wenn der Termin vergeben ist oder entfällt).
+- **Kein Gegenvorschlag** (auch nicht später).
 - Erinnerung am Vortag (ohne Inhalt) an Anfragende und Bestätigende; Aufbewahrung 90 Tage nach dem Termin (einstellbar später); Löschung bei `EmployeeDataErasureRequested`.
 
 ## Phasen
 
 1. **Kern** (dieses Dokument, Stand unten).
-2. Automatik über Abwesenheiten (neutralisiertes `EmployeeAvailabilityChanged`), Gegenvorschlag, Auswertung.
+2. Automatik über Abwesenheiten (neutralisiertes `EmployeeAvailabilityChanged`), Auswertung.
 3. Direkter Teams-Eintrag per Graph (nur nach Entscheidung).
 
 ## Stand

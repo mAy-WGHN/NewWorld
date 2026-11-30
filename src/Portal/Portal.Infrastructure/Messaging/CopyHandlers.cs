@@ -124,6 +124,10 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         await db.QuizFailureShares.Where(s => s.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.Checklists.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken); // the points go with the list
         await db.PersonRoles.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        // requests of the office hours (note and callback number are class 2) go with the person; as a topic person or in time off they disappear, too
+        await db.OfficeHourRequests.Where(r => r.RequesterId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.OfficeHourTopicPersons.Where(p => p.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.OfficeHourAway.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);
     }
