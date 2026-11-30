@@ -39,6 +39,8 @@ public sealed class Recalculator(
                 .ToDictionary(g => g.Key, g => g.StoreIds.Select(s => "s" + s).Concat(g.EmployeeIds.Select(e => "e" + e)).Append(g.Unrestricted ? "*" : "").ToArray())
                 .Append(new KeyValuePair<string, string[]>("#roles", effective.Roles.ToArray()))
                 .Append(new KeyValuePair<string, string[]>("#main", [person.HomeStoreId?.ToString() ?? ""]))
+                // Changing this value republishes everybody once (new versions): done when consumers started to keep the role names (Portal, decision 53)
+                .Append(new KeyValuePair<string, string[]>("#republish", ["2026-11-30"]))
                 .ToDictionary());
             if (await PublishIfChanged(person.EmployeeId, PublicationKind.Permissions, permissionPrint, published, cancellationToken) is { } permissionVersion)
             {
