@@ -12,6 +12,7 @@ import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, upcomingAppointments } from './home-logic';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
+import { ChecklistApi } from '../checklists/checklist.api';
 import { QuizApi } from '../quiz/quiz.api';
 import { HomeApi } from './home.api';
 
@@ -41,6 +42,8 @@ export class HomePage {
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
+  private readonly checklistApi = inject(ChecklistApi);
+  private readonly openTasks = signal<number | null>(null);
   private readonly hiddenAreas = inject(HiddenAreas);
 
   protected readonly tone = TONE;
@@ -56,6 +59,7 @@ export class HomePage {
       pendingApprovals: this.pendingApprovals(),
       missingCertificates: this.absences().filter((a) => a.type === 'Sickness' && a.status === 'Reported' && a.certificateStatus === 'Missing').length,
       unread: this.notifications.unread(),
+      openTasks: this.openTasks(),
       openQuiz: this.quiz()?.open ?? null,
       overdueQuiz: this.quiz()?.overdue ?? null,
     }),
@@ -68,6 +72,7 @@ export class HomePage {
     if (privileges.has('absence:read-own')) {
       void this.absencesApi.list().then((list) => this.absences.set(list), () => undefined);
     }
+    void this.checklistApi.myTasks().then((list) => this.openTasks.set(list.length), () => undefined);
     if (privileges.has('quiz:take-own')) {
       void this.quizApi.mine().then(
         (items) => this.quiz.set({ open: items.filter((a) => a.state === 'open').length, overdue: items.filter((a) => a.state === 'open' && a.overdue).length }),

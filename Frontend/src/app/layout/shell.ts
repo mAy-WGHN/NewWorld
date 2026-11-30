@@ -20,6 +20,7 @@ import { HiddenAreas } from '../core/nav/hidden-areas.service';
 import { FavoritesService } from '../core/favorites.service';
 import { GROUP_ICONS, NavGroup, areaIcon, visibleItems, visibleNav } from '../core/nav/nav-items';
 import { HomeApi } from '../features/home/home.api';
+import { ChecklistApi } from '../features/checklists/checklist.api';
 import { QuizApi } from '../features/quiz/quiz.api';
 import { NavigationState, PageReloader } from '../core/navigation-state.service';
 import { NotificationsService } from '../core/notifications.service';
@@ -130,6 +131,7 @@ export class Shell {
   private readonly favorites = inject(FavoritesService);
   private readonly homeApi = inject(HomeApi);
   private readonly quizApi = inject(QuizApi);
+  private readonly checklistApi = inject(ChecklistApi);
 
   /** The areas the person pinned, above the groups. */
   protected readonly favoriteItems = computed(() => {
@@ -152,6 +154,7 @@ export class Shell {
   /** Numbers at the areas that wait for something: decisions and a quiz (unread messages come from the bell). */
   private readonly pendingApprovals = signal(0);
   private readonly openQuiz = signal(0);
+  private readonly openTasks = signal(0);
 
   private readonly activeGroup = computed(() => {
     const url = this.url();
@@ -185,7 +188,7 @@ export class Shell {
     if (path === 'notifications') {
       return this.unread() ?? 0;
     }
-    return path === 'approvals' ? this.pendingApprovals() : path === 'quiz' ? this.openQuiz() : 0;
+    return path === 'approvals' ? this.pendingApprovals() : path === 'quiz' ? this.openQuiz() : path === 'tasks' ? this.openTasks() : 0;
   }
 
   protected groupBadge(group: NavGroup): number {
@@ -197,6 +200,7 @@ export class Shell {
     if (privileges.has('absence:approve')) {
       void this.homeApi.pendingApprovals().then((n) => this.pendingApprovals.set(n), () => undefined);
     }
+    void this.checklistApi.myTasks().then((tasks) => this.openTasks.set(tasks.length), () => undefined);
     if (privileges.has('quiz:take-own')) {
       void this.quizApi.mine().then((items) => this.openQuiz.set(items.filter((a) => a.state === 'open').length), () => undefined);
     }

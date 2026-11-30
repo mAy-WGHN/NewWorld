@@ -1,6 +1,6 @@
 # On- und Offboarding-Listen – Stand und nächste Schritte
 
-Stand 2026-11-27 (Pause). Konzept von Claude vorgeschlagen, vom Projektverantwortlichen freigegeben mit der Änderung: **Vorlagen pflegen dürfen Personalleitung, Revision und Bezirksleitung.**
+Stand 2026-11-30 (fertig gebaut). Konzept von Claude vorgeschlagen, vom Projektverantwortlichen freigegeben mit der Änderung: **Vorlagen pflegen dürfen Personalleitung, Revision und Bezirksleitung.**
 
 ## Entschieden
 
@@ -20,18 +20,11 @@ Backend (`src/Portal`, Tests grün: Core 14 Regeltests, API 17 Tests):
 - Endpunkte (`Portal.Api/Checklists/ChecklistEndpoints.cs`): Gruppen, Vorlagen, Einstellungen (alle `manage-templates`); `overview`, `{id}`, `start`, `items/{id}/reopen` (`read-all`); `people?query=` (`read-all` in Reichweite oder `manage-templates` alle); `my-tasks` und `items/{id}/complete` (jede angemeldete Person, Zuständigkeit wird geprüft).
 - Rechte `checklist:manage-templates`, `checklist:read-all` im Katalog (mit Beschreibung), `docs/rollen.json` ergänzt.
 
-## Offen (Frontend, noch nicht fertig)
+## Frontend (gebaut 2026-11-30)
 
-Angefangen, **nicht verdrahtet und nicht getestet** (Ordner `Frontend/src/app/features/checklists/`): `checklist.api.ts` (alle Aufrufe, Hilfsfunktionen) und `tasks.page.ts` („Aufgaben“, eigene Aufgaben abhaken).
-
-Noch zu tun:
-1. `tasks.page.ts` prüfen, Spec dazu (Liste, Abhaken mit Notiz, leerer Zustand, Fehlertext).
-2. Seite **„On-/Offboarding“** (`checklists.page.ts`) mit Reitern: *Übersicht* (Listen mit Fortschritt x/y und Überfällig-Zahl, Filter, Detail mit Punkten, Wieder öffnen, Liste von Hand starten über Personensuche – `wghn-person-picker` mit Quelle `ChecklistApi.people`), *Vorlagen* (Punkte je Art anlegen, ändern, entfernen), *Gruppen* (Name, Mitglieder über Personensuche, aktiv), *Einstellungen* (Startdatum der Automatik). Reiter nach Rechten ein- und ausblenden. Spec dazu.
-3. Verdrahten: Routen `tasks` und `checklists` in `app.routes.ts` (`builtAreas`), Einträge in `core/nav/nav-items.ts` (`tasks` in Gruppe „Erledigen“ ohne Recht, Symbol zum Beispiel `assignment`; `checklists` in „Team und Personal“, Recht `checklist:read-all` oder `checklist:manage-templates`, Symbol zum Beispiel `person_add`), Symbole in `AREA_ICONS`.
-4. Zahlenmarke an „Aufgaben“ in der Seitenleiste (`layout/shell.ts`, `badgeOf`) und Hinweis auf der Startseite (`home-logic.ts` `buildTasks`, wie beim Quiz); Dashboard-Chip „Aufgaben“ in der Karte „Erledigen“.
-5. `ng test` und `ng build`, danach `dotnet test` für die gesamte Solution, `CLAUDE.md` Entscheidung 53 schreiben (diese Notiz zusammenfassen) und committen.
+`Frontend/src/app/features/checklists/`: `checklist.api.ts`, `tasks.page.ts` („Aufgaben“, jede angemeldete Person), `checklists.page.ts/.html` („On-/Offboarding“ mit den Reitern Übersicht, Vorlagen, Gruppen, Einstellungen nach Rechten), Spec `checklists.spec.ts`. Navigation (Gruppen „Erledigen“ und „Team und Personal“), Dashboard-Chips, Zahlenmarke an „Aufgaben“ und Hinweis auf der Startseite sind verdrahtet.
 
 ## Hinweise
 
 - Vor dem Bauen den AppHost stoppen (DLL-Sperren), danach wieder starten.
-- Offene Punkte für später: Absender „System“ bei Mitteilungen, mehrere Listen je Funktion oder Filiale, Eskalation bei Überfälligkeit, Anzeige für die Person selbst.
+- Offen für später: Absender „System“ bei Mitteilungen, mehrere Listen je Funktion oder Filiale, Eskalation bei Überfälligkeit, Anzeige für die Person selbst.

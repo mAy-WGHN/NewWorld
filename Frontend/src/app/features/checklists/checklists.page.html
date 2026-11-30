@@ -1,0 +1,277 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Team und Personal</p>
+<wghn-page-head title="On-/Offboarding" />
+
+<nav class="mb-5 flex flex-wrap gap-2" aria-label="Bereiche">
+  @for (t of tabs(); track t.id) {
+    <button mat-stroked-button type="button" [attr.aria-pressed]="tab() === t.id" [attr.data-tab]="t.id" (click)="open(t.id)">{{ t.label }}</button>
+  }
+</nav>
+
+<wghn-action-messages [state]="action" />
+
+@if (tab() === 'overview') {
+  <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" aria-labelledby="start-title" data-testid="start">
+    <h2 id="start-title" class="m-0 mb-1 text-lg font-medium">Liste von Hand starten</h2>
+    <p class="m-0 mb-3 text-sm text-on-surface-variant">
+      Für die Person muss ein Eintritts- beziehungsweise Austrittsdatum bekannt sein. Automatisch entstehen Listen erst, wenn unter „Einstellungen“ ein Startdatum steht.
+    </p>
+    <div class="flex flex-wrap items-end gap-3">
+      <wghn-person-picker class="min-w-72" label="Person" inputId="start-person" [source]="people" [selectedId]="startPerson()?.employeeId ?? null" (picked)="startPerson.set($event)" />
+      <label class="flex flex-col gap-1 font-medium">
+        Art
+        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="start-kind" (change)="setKind($event)">
+          @for (k of kinds; track k) {
+            <option [value]="k" [selected]="startKind() === k">{{ kindLabel(k) }}</option>
+          }
+        </select>
+      </label>
+      <button mat-flat-button type="button" data-testid="start-button" [disabled]="busy()" (click)="start()">Liste anlegen</button>
+    </div>
+  </section>
+
+  <section class="rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="lists-title">
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="lists-title" class="m-0 text-xl font-semibold">Listen</h2>
+      <label class="flex items-center gap-2 font-medium">
+        Anzeigen
+        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="filter" (change)="filter.set($any($event.target).value)">
+          <option value="all">Alle</option>
+          <option value="open">Noch offen</option>
+          <option value="overdue">Mit überfälligen Punkten</option>
+        </select>
+      </label>
+    </div>
+    @if (lists() !== null) {
+      @if (shown().length === 0) {
+        <p class="m-0 text-on-surface-variant" data-testid="no-lists">Keine Listen.</p>
+      }
+      <div class="flex flex-col gap-2.5" role="list">
+        @for (l of shown(); track l.id) {
+          <wghn-row-card [attention]="l.overdue > 0" data-testid="list-row">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <strong>{{ l.personName }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ kindLabel(l.kind) }} · {{ l.kind === 'offboarding' ? 'Austritt' : 'Eintritt' }} am {{ formatDate(l.referenceDate) }}
+                </small>
+              </div>
+              <div class="flex flex-wrap items-center gap-3">
+                <span data-testid="progress">{{ l.done }} von {{ l.total }} erledigt</span>
+                @if (l.overdue > 0) {
+                  <span class="font-semibold text-error" data-testid="overdue">{{ l.overdue }} überfällig</span>
+                }
+                <button mat-stroked-button type="button" data-action="detail" (click)="showDetail(l)">Ansehen</button>
+              </div>
+            </div>
+          </wghn-row-card>
+        }
+      </div>
+    } @else {
+      <wghn-loading />
+    }
+  </section>
+
+  @if (detail(); as d) {
+    <section class="mt-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="detail-title" data-testid="detail">
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h2 id="detail-title" class="m-0 text-xl font-semibold">{{ kindLabel(d.kind) }}: {{ d.personName }}</h2>
+        <button mat-stroked-button type="button" (click)="detail.set(null)">Schließen</button>
+      </div>
+      <ol class="m-0 flex list-none flex-col gap-2 p-0">
+        @for (i of d.items; track i.id) {
+          <li class="rounded-xl border border-outline-variant px-4 py-3" data-testid="item">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <strong [class.line-through]="i.state === 'done'">{{ i.title }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ i.responsibleName }} · fällig am {{ formatDate(i.dueOn) }}
+                  @if (i.overdue) {
+                    · <span class="font-semibold text-error" data-testid="item-overdue">überfällig</span>
+                  }
+                  @if (i.state === 'done') {
+                    · erledigt{{ i.doneByName ? ' von ' + i.doneByName : '' }}
+                  }
+                </small>
+                @if (i.description) {
+                  <small class="mt-1 block">{{ i.description }}</small>
+                }
+                @if (i.note) {
+                  <small class="mt-1 block text-on-surface-variant" data-testid="note">Notiz: {{ i.note }}</small>
+                }
+              </div>
+              @if (i.state === 'open') {
+                <button mat-stroked-button type="button" data-action="complete" [disabled]="busy()" (click)="complete(i.id)">Erledigt</button>
+              } @else {
+                <button mat-stroked-button type="button" data-action="reopen" [disabled]="busy()" (click)="reopen(i.id)">Wieder öffnen</button>
+              }
+            </div>
+          </li>
+        }
+      </ol>
+    </section>
+  }
+}
+
+@if (tab() === 'template') {
+  <p class="m-0 mb-4 text-sm text-on-surface-variant">
+    Die Vorlage bestimmt, welche Punkte eine neue Liste bekommt. Bestehende Listen ändern sich nicht, wenn hier etwas geändert wird.
+  </p>
+
+  @if (draft(); as f) {
+    <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="point-form" (submit)="$event.preventDefault(); savePoint()">
+      <h2 class="m-0 mb-3 text-lg font-medium">{{ f.id ? 'Punkt bearbeiten' : 'Punkt anlegen' }} ({{ kindLabel(f.kind) }})</h2>
+      <div class="flex flex-wrap items-end gap-3">
+        <label class="flex min-w-72 flex-1 flex-col gap-1 font-medium">
+          Titel
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="200" data-testid="point-title" [value]="f.title" (input)="setDraft('title', $event)" />
+        </label>
+        <label class="flex min-w-72 flex-1 flex-col gap-1 font-medium">
+          Beschreibung (freiwillig)
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="1000" data-testid="point-description" [value]="f.description" (input)="setDraft('description', $event)" />
+        </label>
+      </div>
+      <div class="mt-3 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 font-medium">
+          Zuständig
+          <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="point-responsible" (change)="setResponsible($event)">
+            <option value="storemanager" [selected]="f.responsible === 'storemanager'">Filialleitung der Filiale</option>
+            <option value="group" [selected]="f.responsible === 'group'">Eine Gruppe</option>
+          </select>
+        </label>
+        @if (f.responsible === 'group') {
+          <label class="flex flex-col gap-1 font-medium">
+            Gruppe
+            <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="point-group" (change)="setGroup($event)">
+              <option value="" [selected]="!f.groupId">Gruppe wählen</option>
+              @for (g of groups() ?? []; track g.id) {
+                @if (g.isActive) {
+                  <option [value]="g.id" [selected]="f.groupId === g.id">{{ g.name }}</option>
+                }
+              }
+            </select>
+          </label>
+        }
+        <label class="flex flex-col gap-1 font-medium">
+          Frist in Tagen ({{ offsetText(f.dueOffsetDays, f.kind) }})
+          <input class="w-32 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="-120" max="365" data-testid="point-offset" [value]="f.dueOffsetDays" (input)="setOffset($event)" />
+        </label>
+        <button mat-flat-button type="submit" data-testid="point-save" [disabled]="busy()">Speichern</button>
+        <button mat-stroked-button type="button" (click)="draft.set(null)">Abbrechen</button>
+      </div>
+    </form>
+  }
+
+  @if (template() !== null) {
+    @for (k of kinds; track k) {
+      <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" [attr.data-kind]="k">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+          <h2 class="m-0 text-xl font-semibold">{{ kindLabel(k) }}</h2>
+          <button mat-flat-button type="button" data-action="new-point" [disabled]="busy()" (click)="newPoint(k)">+ Punkt</button>
+        </div>
+        @if (pointsOf(k).length === 0) {
+          <p class="m-0 text-on-surface-variant" data-testid="no-points">Noch keine Punkte.</p>
+        }
+        <div class="flex flex-col gap-2.5" role="list">
+          @for (p of pointsOf(k); track p.id) {
+            <wghn-row-card data-testid="point">
+              <div class="flex flex-wrap items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <strong>{{ p.title }}</strong>
+                  <small class="block text-on-surface-variant">
+                    {{ p.responsible === 'group' ? (p.groupName ?? 'Gruppe') : 'Filialleitung' }} · {{ offsetText(p.dueOffsetDays, p.kind) }}
+                  </small>
+                </div>
+                <div class="flex gap-2">
+                  <button mat-stroked-button type="button" data-action="edit-point" [disabled]="busy()" (click)="editPoint(p)">Bearbeiten</button>
+                  <button mat-stroked-button type="button" data-action="remove-point" [disabled]="busy()" (click)="removePoint(p)">{{ confirmDelete() === p.id ? 'Wirklich entfernen?' : 'Entfernen' }}</button>
+                </div>
+              </div>
+            </wghn-row-card>
+          }
+        </div>
+      </section>
+    }
+  } @else {
+    <wghn-loading />
+  }
+}
+
+@if (tab() === 'groups') {
+  <p class="m-0 mb-4 text-sm text-on-surface-variant">
+    Gruppen fassen die Personen zusammen, die Punkte der Listen erledigen (zum Beispiel HR, IT, Einkauf). Sie bekommen die Aufgaben und die Mitteilungen dazu.
+  </p>
+  <div class="mb-4"><button mat-flat-button type="button" data-action="new-group" [disabled]="busy()" (click)="newGroup()">+ Gruppe</button></div>
+
+  @if (groupDraft(); as g) {
+    <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="group-form" (submit)="$event.preventDefault(); saveGroup()">
+      <h2 class="m-0 mb-3 text-lg font-medium">{{ g.id ? 'Gruppe bearbeiten' : 'Gruppe anlegen' }}</h2>
+      <div class="mb-3 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 font-medium">
+          Name
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="100" data-testid="group-name" [value]="g.name" (input)="setGroupName($event)" />
+        </label>
+        <label class="mb-2 flex items-center gap-2">
+          <input type="checkbox" data-testid="group-active" [checked]="g.isActive" (change)="setGroupActive($event)" />
+          Aktiv
+        </label>
+      </div>
+      <div class="mb-3">
+        <span class="font-medium">Mitglieder</span>
+        <div class="my-2 flex flex-wrap gap-2" data-testid="members">
+          @for (m of g.members; track m.id) {
+            <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-3 py-1" data-testid="member">
+              {{ m.name }}
+              <button type="button" class="bg-transparent px-1" [attr.aria-label]="m.name + ' entfernen'" data-action="remove-member" (click)="removeMember(m.id)">✕</button>
+            </span>
+          }
+          @if (g.members.length === 0) {
+            <span class="text-on-surface-variant">Noch niemand.</span>
+          }
+        </div>
+        <wghn-person-picker label="Person hinzufügen" inputId="group-member" [source]="people" [selectedId]="null" (picked)="addMember($event)" />
+      </div>
+      <div class="flex gap-2">
+        <button mat-flat-button type="submit" data-testid="group-save" [disabled]="busy()">Speichern</button>
+        <button mat-stroked-button type="button" (click)="groupDraft.set(null)">Abbrechen</button>
+      </div>
+    </form>
+  }
+
+  @if (groups() !== null) {
+    @if ((groups() ?? []).length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="no-groups">Noch keine Gruppen.</p>
+    }
+    <div class="flex flex-col gap-2.5" role="list">
+      @for (g of groups(); track g.id) {
+        <wghn-row-card data-testid="group-row">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <strong [class.opacity-60]="!g.isActive">{{ g.name }}</strong>
+              <small class="block text-on-surface-variant">{{ g.members.length }} Mitglieder{{ g.isActive ? '' : ' · nicht aktiv' }}</small>
+            </div>
+            <button mat-stroked-button type="button" data-action="edit-group" [disabled]="busy()" (click)="editGroup(g)">Bearbeiten</button>
+          </div>
+        </wghn-row-card>
+      }
+    </div>
+  } @else {
+    <wghn-loading />
+  }
+}
+
+@if (tab() === 'settings') {
+  <section class="rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" aria-labelledby="settings-title" data-testid="settings">
+    <h2 id="settings-title" class="m-0 mb-1 text-lg font-medium">Automatische Listen</h2>
+    <p class="m-0 mb-3 text-sm text-on-surface-variant">
+      Ab diesem Datum entstehen die Listen automatisch: für alle, deren Eintritts- (Onboarding) oder Austrittsdatum (Offboarding) auf oder nach diesem Tag liegt. Ohne Datum entstehen keine
+      Listen von allein, damit beim Start nicht für jede bestehende Person eine Liste angelegt wird.
+    </p>
+    <form class="flex flex-wrap items-end gap-3" (submit)="$event.preventDefault(); saveSettings()">
+      <label class="flex flex-col gap-1 font-medium">
+        Start der Automatik
+        <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" data-testid="auto-from" [value]="autoFrom()" (input)="setAutoFrom($event)" />
+      </label>
+      <button mat-flat-button type="submit" data-testid="settings-save" [disabled]="busy()">Speichern</button>
+    </form>
+  </section>
+}

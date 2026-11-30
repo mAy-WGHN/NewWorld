@@ -33,6 +33,8 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'report-issue': () => import('./features/report-issue/report-issue.page').then((m) => m.ReportIssuePage),
   logbook: () => import('./features/logbook/logbook.page').then((m) => m.LogbookPage),
   'store-folders': () => import('./features/store-folders/store-folders.page').then((m) => m.StoreFoldersPage),
+  tasks: () => import('./features/checklists/tasks.page').then((m) => m.TasksPage),
+  checklists: () => import('./features/checklists/checklists.page').then((m) => m.ChecklistsPage),
   quiz: () => import('./features/quiz/quiz.page').then((m) => m.QuizPage),
   'quiz-manage': () => import('./features/quiz/quiz-manage.page').then((m) => m.QuizManagePage),
   'cash-registers': () => import('./features/cash-registers/cash-registers.page').then((m) => m.CashRegistersPage),

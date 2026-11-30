@@ -33,6 +33,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Störung melden', path: 'report-issue', about: 'Fehler, Virus, Diebstahl, sonstige Verstöße oder einen Verbesserungsvorschlag melden.', keywords: ['störung', 'fehler', 'virus', 'diebstahl', 'verstoß', 'vorschlag', 'verbesserung', 'problem', 'melden', 'etwas ist vorgefallen'] },
       { label: 'Mitteilungen', path: 'notifications', requires: ['notification:read-own'], about: 'Deine Mitteilungen und was du erhalten möchtest.', keywords: ['benachrichtigungen', 'nachrichten', 'glocke'] },
+      { label: 'Aufgaben', path: 'tasks', about: 'Aufgaben zu Eintritt und Austritt von Kolleginnen und Kollegen, für die du zuständig bist.', keywords: ['aufgaben', 'onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'todo'] },
     ],
   },
   {
@@ -50,6 +51,7 @@ export const NAV: NavGroup[] = [
       { label: 'Genehmigungen', path: 'approvals', requires: ['absence:approve'], about: 'Offene Urlaubsanträge entscheiden.', keywords: ['genehmigen', 'antrag', 'urlaubsantrag', 'freigeben'] },
       { label: 'Krankmeldungen und AU', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
       { label: 'Mitarbeitende', path: 'employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'], about: 'Mitarbeiterkarten ansehen und anlegen.', keywords: ['personal', 'mitarbeiter', 'anlegen', 'neue mitarbeiter'] },
+      { label: 'On-/Offboarding', path: 'checklists', requires: ['checklist:read-all', 'checklist:manage-templates'], about: 'Listen zu Eintritt und Austritt, Vorlagen, Gruppen der Zuständigen und die automatische Anlage.', keywords: ['onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'neue mitarbeiter', 'vorlage'] },
       { label: 'Quiz verwalten', path: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
     ],
   },
@@ -108,6 +110,8 @@ export const AREA_ICONS: Record<string, string> = {
   'working-time': 'schedule',
   'employee-card': 'badge',
   notifications: 'notifications',
+  tasks: 'assignment',
+  checklists: 'person_add',
   'report-issue': 'report_problem',
   quiz: 'quiz',
   faq: 'help_outline',

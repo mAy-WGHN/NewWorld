@@ -28,6 +28,7 @@ export const HOME_CARDS: HomeCard[] = [
     icon: 'checklist',
     chips: [
       { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
+      { label: 'Aufgaben', path: '/tasks' },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
@@ -78,6 +79,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
       { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
+      { label: 'On-/Offboarding', path: '/checklists', requires: ['checklist:read-all', 'checklist:manage-templates'] },
       { label: 'Quiz verwalten', path: '/quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'] },
     ],
   },
