@@ -86,7 +86,8 @@ export class OfficeHoursPage {
   protected readonly tab = signal<Tab>('ask');
   protected readonly tabs = computed(() => [
     ...(this.canAsk() ? [{ id: 'ask' as Tab, label: 'Termin anfragen' }, { id: 'mine' as Tab, label: 'Meine Anfragen' }] : []),
-    ...(this.teams().length > 0
+    // In the preview of a role the team views are left out: the team is found by the real roles of the person, not by the previewed one.
+    ...(this.teams().length > 0 && !this.auth.previewRole()
       ? [
           { id: 'team-requests' as Tab, label: 'Anfragen an mein Team' },
           { id: 'team-calendar' as Tab, label: 'Teamkalender' },

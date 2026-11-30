@@ -57,51 +57,41 @@
   </mat-card-content>
 </mat-card>
 
-<mat-button-toggle-group class="mb-4" aria-label="Ansicht" hideSingleSelectionIndicator [value]="view()" (change)="view.set($event.value)" data-testid="view-toggle">
-  <mat-button-toggle value="list"><mat-icon>list</mat-icon> Liste</mat-button-toggle>
-  <mat-button-toggle value="calendar"><mat-icon>calendar_month</mat-icon> Kalender</mat-button-toggle>
-</mat-button-toggle-group>
-
 @if (listError(); as message) {
   <wghn-alert class="mb-3">{{ message }}</wghn-alert>
 }
 
-@if (view() === 'calendar') {
-  <app-vacation-calendar [absences]="absences()" [selectable]="canCreate()" [holidays]="holidays()" (shown)="showDays($event)" [busy]="busy()" [error]="error()" (requested)="requestRange($event)" />
-} @else {
-@if (split().pending.length) {
-  <wghn-attention-block data-testid="attention" title="Wartet auf Genehmigung" hint="Diese Urlaubsanträge sind noch nicht entschieden.">
-    @for (a of split().pending; track a.id) {
-      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: a, attention: true }" />
-    }
-  </wghn-attention-block>
-}
+<app-vacation-calendar
+  [absences]="absences()"
+  [selectable]="canCreate()"
+  [holidays]="holidays()"
+  (shown)="showDays($event)"
+  (monthShown)="month.set($event)"
+  [busy]="busy()"
+  [error]="error()"
+  (requested)="requestRange($event)"
+/>
 
-<section aria-labelledby="list-title">
-  <h2 id="list-title" class="m-0 mb-2 text-lg font-medium">{{ split().pending.length ? 'Weiterer Urlaub' : 'Übersicht' }}</h2>
-  @if (loaded() && total() === 0 && !listError()) {
-    <p class="m-0 mb-2 text-sm text-on-surface-variant">Noch kein Urlaub beantragt.</p>
+<section class="mt-6" aria-labelledby="list-title" data-testid="month-requests">
+  <h2 id="list-title" class="m-0 mb-2 text-lg font-medium">Urlaub in diesem Monat</h2>
+  @if (monthRequests().length === 0 && loaded() && !listError()) {
+    <p class="m-0 text-sm text-on-surface-variant" data-testid="no-requests">In diesem Monat hast du keinen Urlaub beantragt.</p>
   }
   <div class="flex flex-col gap-2.5" role="list">
-    @for (a of split().others; track a.id) {
-      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: a, attention: false }" />
+    @for (a of monthRequests(); track a.id) {
+      <wghn-row-card [attention]="a.status === 'Requested'" data-testid="vacation-row" [attr.data-id]="a.id">
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          <strong>{{ formatPeriod(a.from, a.to) }}</strong>
+          <mat-chip-set aria-label="Stand">
+            <mat-chip [class.text-error!]="a.status === 'Rejected'">{{ a.status === 'Requested' ? 'Wartet auf Genehmigung' : statusLabel(a.status) }}</mat-chip>
+          </mat-chip-set>
+          <div class="flex flex-wrap items-center gap-2">
+            @if (canUpdate() && canWithdraw(a)) {
+              <button mat-stroked-button type="button" data-action="withdraw" [disabled]="busy()" (click)="withdraw(a)">Zurückziehen</button>
+            }
+          </div>
+        </div>
+      </wghn-row-card>
     }
   </div>
 </section>
-}
-
-<ng-template #row let-a let-attention="attention">
-  <wghn-row-card [attention]="attention" data-testid="vacation-row" [attr.data-id]="a.id">
-    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-      <strong>{{ formatPeriod(a.from, a.to) }}</strong>
-      <mat-chip-set aria-label="Stand">
-        <mat-chip [class.text-error!]="a.status === 'Rejected'">{{ statusLabel(a.status) }}</mat-chip>
-      </mat-chip-set>
-      <div class="flex flex-wrap items-center gap-2">
-        @if (canUpdate() && canWithdraw(a)) {
-          <button mat-stroked-button type="button" data-action="withdraw" [disabled]="busy()" (click)="withdraw(a)">Zurückziehen</button>
-        }
-      </div>
-    </div>
-  </wghn-row-card>
-</ng-template>

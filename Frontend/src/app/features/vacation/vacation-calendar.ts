@@ -1,19 +1,20 @@
 import { WghnAlert } from '../../shared/wghn/wghn-alert';
 import { Component, ElementRef, Injector, afterNextRender, computed, effect, inject, input, output, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { MatIconModule } from '@angular/material/icon';
 import { Absence, formatPeriod, statusLabel } from '../absences/absence-models';
-import { MONTH_NAMES, YearMonth, monthLabel, monthOf, shiftMonth, todayIso } from '../team-absences/team-absences-models';
+import { MONTH_NAMES, YearMonth, daysInMonth, isoDate, monthLabel, monthOf, shiftMonth, todayIso } from '../team-absences/team-absences-models';
 import { CalendarDay, Holiday, VacationShown, calendarWeeks, inRange, keyTarget, selectionRange } from './vacation-calendar-models';
 
 const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
 
-/** What a day looks like, by the status of the request that covers it. */
+/** What the mark on a day looks like, by the status of the request that covers it (the same marks as in the month view of the office hours). */
 const LOOK: Record<VacationShown, string> = {
-  approved: 'bg-primary-container text-on-primary-container',
-  requested: 'bg-attention text-on-attention border-attention-border',
+  approved: 'border-transparent bg-primary-container text-on-primary-container',
+  requested: 'border-attention-border bg-attention text-on-attention',
   rejected: 'border-error text-error line-through',
 };
+
+const CHIP_TEXT: Record<VacationShown, string> = { approved: 'Urlaub', requested: 'Beantragt', rejected: 'Abgelehnt' };
 
 /**
  * Month calendar of the own vacation requests. Approved, still open and rejected requests have their own look; withdrawn and cancelled ones
@@ -22,23 +23,23 @@ const LOOK: Record<VacationShown, string> = {
 @Component({
   selector: 'app-vacation-calendar',
   host: { '(document:pointerup)': 'finish()', '(document:pointercancel)': 'cancelDrag()', '(document:keydown.escape)': 'clear()' },
-  imports: [WghnAlert, MatButtonModule, MatIconModule],
+  imports: [WghnAlert, MatButtonModule],
   template: `
-    <section class="rounded-xl border border-outline-variant p-3" data-testid="calendar" aria-labelledby="cal-title">
-      <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-        <h2 id="cal-title" class="m-0 text-lg font-medium" aria-live="polite">{{ title() }}</h2>
-        <div class="flex items-center gap-1">
-          <button mat-icon-button type="button" data-action="prev-month" aria-label="Vorheriger Monat" (click)="shift(-1)"><mat-icon>chevron_left</mat-icon></button>
-          <button mat-stroked-button type="button" data-action="today" (click)="goToday()">Heute</button>
-          <button mat-icon-button type="button" data-action="next-month" aria-label="Nächster Monat" (click)="shift(1)"><mat-icon>chevron_right</mat-icon></button>
+    <section data-testid="calendar" aria-labelledby="cal-title">
+      <div class="mb-2 flex items-center justify-between gap-2">
+        <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1" data-action="prev-month" aria-label="Vorheriger Monat" (click)="shift(-1)">‹</button>
+        <div class="flex items-center gap-3">
+          <h2 id="cal-title" class="m-0 text-base font-semibold" aria-live="polite">{{ title() }}</h2>
+          <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1 text-sm" data-action="today" (click)="goToday()">Heute</button>
         </div>
+        <button type="button" class="rounded-full border border-outline-variant bg-transparent px-3 py-1" data-action="next-month" aria-label="Nächster Monat" (click)="shift(1)">›</button>
       </div>
 
       @if (selectable()) {
         <p class="m-0 mb-2 text-sm text-on-surface-variant">Tag anklicken oder über mehrere Tage ziehen, um Urlaub zu beantragen. Mit der Tastatur: Pfeiltasten wechseln den Tag, Enter beginnt die Auswahl, die Pfeiltasten dehnen sie aus, Enter beendet sie, Esc bricht ab.</p>
       }
       <div
-        class="grid grid-cols-7 gap-1 text-center text-sm select-none"
+        class="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-outline-variant bg-outline-variant text-sm select-none"
         [class.touch-none]="selectable()"
         role="grid"
         [attr.aria-label]="'Urlaub im ' + title()"
@@ -47,19 +48,16 @@ const LOOK: Record<VacationShown, string> = {
         (keydown)="key($event)"
       >
         @for (w of weekdays; track w) {
-          <div class="py-1 text-[13px] text-on-surface-variant" role="columnheader">{{ w }}</div>
+          <div class="bg-surface-container px-1 py-1 text-center text-xs font-semibold uppercase text-on-surface-variant" role="columnheader">{{ w }}</div>
         }
         @for (week of weeks(); track $index) {
           @for (d of week; track d.iso) {
             <div
               role="gridcell"
-              class="flex min-h-11 flex-col items-center justify-center rounded-lg border border-transparent px-1 py-1.5"
+              class="flex min-h-20 flex-col items-stretch gap-0.5 px-1 py-1 text-left"
               [class.opacity-40]="!d.inMonth"
-              [class.bg-surface-container-high]="d.weekend && !d.vacation"
-              [class.text-tertiary]="!!d.holiday && !d.vacation"
-              [class.border-tertiary]="!!d.holiday && !d.vacation"
-              [class.ring-2]="d.today"
-              [class.ring-primary]="d.today"
+              [class.bg-surface]="!d.weekend && !picked(d)"
+              [class.bg-surface-container-low]="d.weekend && !picked(d)"
               [class.cursor-pointer]="selectable()"
               [class.!bg-secondary-container]="picked(d)"
               [class.!text-on-secondary-container]="picked(d)"
@@ -72,11 +70,13 @@ const LOOK: Record<VacationShown, string> = {
               [attr.title]="titleOf(d)"
               [attr.data-holiday]="d.holiday?.name ?? null"
               [attr.aria-label]="labelOf(d)"
-              [class]="d.vacation ? look(d) : ''"
             >
-              <span [class.font-semibold]="d.today">{{ d.day }}</span>
+              <span class="self-start text-xs font-semibold" [class.rounded-full]="d.today" [class.bg-primary]="d.today" [class.text-on-primary]="d.today" [class.px-1.5]="d.today">{{ d.day }}</span>
+              @if (d.vacation; as v) {
+                <span class="truncate rounded border px-1 text-[11px] leading-4" [class]="chipLook(v.shown)" data-testid="day-mark">{{ chipText(v.shown) }}</span>
+              }
               @if (d.holiday; as h) {
-                <span class="hidden max-w-full truncate text-[10px] leading-tight sm:block" [class.underline]="h.storeOpens">{{ h.name }}</span>
+                <span class="truncate rounded bg-surface-container px-1 text-[11px] leading-4 text-tertiary" [class.underline]="h.storeOpens" data-testid="holiday-mark">{{ h.name }}</span>
               }
             </div>
           }
@@ -113,6 +113,8 @@ export class VacationCalendar {
   readonly holidays = input<readonly Holiday[]>([]);
   /** The days on show (first and last day of the grid): the page loads the holidays for them. */
   readonly shown = output<{ from: string; to: string }>();
+  /** First and last day of the month on show: the page lists the requests of this month under the calendar. */
+  readonly monthShown = output<{ from: string; to: string }>();
   readonly busy = input(false);
   readonly error = input<string | null>(null);
   /** The person confirmed a period. */
@@ -146,6 +148,8 @@ export class VacationCalendar {
     effect(() => {
       const weeks = this.weeks();
       this.shown.emit({ from: weeks[0][0].iso, to: weeks.at(-1)![6].iso });
+      const month = this.month();
+      this.monthShown.emit({ from: isoDate(month.year, month.month, 1), to: isoDate(month.year, month.month, daysInMonth(month)) });
     });
   }
   /** The one day in the tab order: the focused one if it is on show, else the first of the month. */
@@ -261,8 +265,12 @@ export class VacationCalendar {
     this.month.set(monthOf(todayIso()));
   }
 
-  protected look(day: CalendarDay): string {
-    return day.vacation ? `border ${LOOK[day.vacation.shown]}` : '';
+  protected chipLook(shown: VacationShown): string {
+    return LOOK[shown];
+  }
+
+  protected chipText(shown: VacationShown): string {
+    return CHIP_TEXT[shown];
   }
 
   protected titleOf(day: CalendarDay): string | null {

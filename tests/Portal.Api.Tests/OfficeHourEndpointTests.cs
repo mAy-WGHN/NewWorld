@@ -105,6 +105,20 @@ public sealed class OfficeHourEndpointTests(PostgresFixture postgres) : IClassFi
     }
 
     [Fact]
+    public async Task A_role_everybody_has_cannot_be_the_team_of_a_department()
+    {
+        var api = await StartAsync(postgres);
+        await HasRoleAsync(api, Ben, "Public User");
+        await HasRoleAsync(api, It, "Former Employee");
+        await HasRoleAsync(api, Revisor, "Personalabteilung");
+
+        await SendAsync(api, HttpMethod.Post, "/api/office-hours/admin/departments", Hanna, new { name = "Alle", roleName = "Public User" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, "/api/office-hours/admin/departments", Hanna, new { name = "Ehemalige", roleName = "Former Employee" }, HttpStatusCode.UnprocessableEntity);
+        var roles = await SendAsync(api, HttpMethod.Get, "/api/office-hours/admin/roles", Hanna, expected: HttpStatusCode.OK);
+        roles.EnumerateArray().Select(r => r.GetProperty("name").GetString()).ShouldBe(["Personalabteilung"]); // the list does not even offer them
+    }
+
+    [Fact]
     public async Task A_topic_has_a_unique_name_known_persons_and_can_be_changed()
     {
         var s = await StartUpAsync(withRule: false);

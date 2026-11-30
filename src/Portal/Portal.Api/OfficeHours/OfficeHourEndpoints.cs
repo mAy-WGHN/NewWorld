@@ -96,7 +96,7 @@ public static partial class OfficeHourEndpoints
     private static void MapAdministration(WebApplication app, string manage)
     {
         app.MapGet("/api/office-hours/admin/roles", async (PortalDbContext db, CancellationToken ct) =>
-                Answer.Ok((await db.PersonRoles.AsNoTracking().ToListAsync(ct)).SelectMany(r => r.Roles).GroupBy(r => r, StringComparer.Ordinal)
+                Answer.Ok((await db.PersonRoles.AsNoTracking().ToListAsync(ct)).SelectMany(r => r.Roles).Where(r => !EveryoneRoles.Contains(r)).GroupBy(r => r, StringComparer.Ordinal)
                     .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => new OfficeHourRoleDto(g.Key, g.Count()))))
             .RequireAuthorization(manage);
 
@@ -751,6 +751,9 @@ public static partial class OfficeHourEndpoints
         return result;
     }
 
+    /// <summary>Roles that fit (almost) everybody: a department of such a role would make all employees its team. Names as in Access (<c>Role.PublicUserName</c>, <c>Role.FormerEmployeeName</c>).</summary>
+    private static readonly string[] EveryoneRoles = ["Public User", "Former Employee"];
+
     private static async Task<(string Name, string Role)> ValidDepartmentAsync(SaveOfficeHourDepartmentRequest request, Guid? except, PortalDbContext db, CancellationToken ct)
     {
         var validator = new Validator();
@@ -759,6 +762,12 @@ public static partial class OfficeHourEndpoints
         validator.ThrowIfInvalid();
         var name = request.Name!.Trim();
         var role = request.RoleName!.Trim();
+        if (EveryoneRoles.Contains(role))
+        {
+            // Everybody (or nobody who works here any more) has these roles: the "team" would be all employees.
+            throw ApiException.Validation("roleName", "Diese Rolle haben alle Mitarbeitenden. Bitte eine Rolle des Teams wählen.");
+        }
+
         if (!(await db.PersonRoles.AsNoTracking().ToListAsync(ct)).Any(r => r.Roles.Contains(role, StringComparer.Ordinal)))
         {
             throw ApiException.Validation("roleName", "Diese Rolle gibt es nicht oder niemand hat sie.");

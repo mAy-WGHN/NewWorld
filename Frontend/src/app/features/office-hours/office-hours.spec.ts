@@ -85,6 +85,7 @@ describe('OfficeHoursPage', () => {
     ReturnType<typeof vi.fn>
   >;
   let api: Api;
+  const previewRole = signal<string | null>(null);
   let fixture: ComponentFixture<OfficeHoursPage>;
   let root: HTMLElement;
 
@@ -138,7 +139,7 @@ describe('OfficeHoursPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: OfficeHoursApi, useValue: api },
-        { provide: AuthService, useValue: { privileges: signal(grant('officehours:request-own')) } },
+        { provide: AuthService, useValue: { privileges: signal(grant('officehours:request-own')), previewRole } },
       ],
     });
     fixture = TestBed.createComponent(OfficeHoursPage);
@@ -160,6 +161,7 @@ describe('OfficeHoursPage', () => {
   };
 
   beforeEach(() => {
+    previewRole.set(null);
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-12-01T10:00:00'));
     api = {
@@ -327,6 +329,13 @@ describe('OfficeHoursPage', () => {
     await click(all('[data-testid="team-request"]')[0].querySelector<HTMLElement>('[data-action="confirm"]'));
     expect(api.confirm).toHaveBeenCalledWith('q1');
     expect(q('[data-testid="status"]')!.textContent).toContain('Der Termin ist jetzt deiner');
+  });
+
+  it('leaves the team views out in the preview of a role, whatever the person really is', async () => {
+    previewRole.set('Public User');
+    await create([team]);
+
+    expect(all('[data-tab]').map((t) => t.dataset['tab'])).toEqual(['ask', 'mine']);
   });
 
   it('shows the team calendar as a month: confirmed and open requests and who is away, and the details of a picked day', async () => {

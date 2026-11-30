@@ -1,6 +1,4 @@
-import { NgTemplateOutlet } from '@angular/common';
 import { Component, computed, inject, signal } from '@angular/core';
-import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
 import {
@@ -11,21 +9,20 @@ import {
   errorMessage,
   formatPeriod,
   problemTitle,
-  splitVacation,
   statusLabel,
   validatePeriod,
 } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { VacationCalendar } from './vacation-calendar';
-import { Holiday } from './vacation-calendar-models';
+import { Holiday, vacationStatusOf } from './vacation-calendar-models';
 
 /**
- * "Mein Urlaub": the vacation account and the own vacation requests; "Urlaub beantragen" at the top right opens the request form.
- * Requests that still wait for a decision are listed first, apart and marked yellow.
+ * "Mein Urlaub": the vacation account and the calendar of the own vacation requests (the only view); "Urlaub beantragen" at the top right opens the request form.
+ * Under the calendar the requests of the month on show are listed with their state; ones that still wait for a decision come first, marked yellow, and can be withdrawn there.
  */
 @Component({
   selector: 'app-vacation',
-  imports: [NgTemplateOutlet, MatButtonToggleModule, VacationCalendar, ...PAGE_UI],
+  imports: [VacationCalendar, ...PAGE_UI],
   templateUrl: './vacation.page.html',
 })
 export class VacationPage {
@@ -41,14 +38,18 @@ export class VacationPage {
   protected readonly holidays = signal<Holiday[]>([]);
   private readonly holidayYears = new Set<number>();
 
-  /** List (default) or calendar of the requests. */
-  protected readonly view = signal<'list' | 'calendar'>('list');
   protected readonly loaded = signal(false);
   protected readonly listError = signal<string | null>(null);
 
-  /** Requests that wait for a decision (first, yellow) and the others. */
-  protected readonly split = computed(() => splitVacation(this.absences()));
-  protected readonly total = computed(() => this.split().pending.length + this.split().others.length);
+  /** The month the calendar shows (first and last day); the list under it holds the requests that touch it. */
+  protected readonly month = signal<{ from: string; to: string } | null>(null);
+  /** Requests of the month on show that count (not withdrawn or cancelled): the ones waiting for a decision first, then by date. */
+  protected readonly monthRequests = computed(() => {
+    const month = this.month();
+    return this.absences()
+      .filter((a) => a.type === 'Vacation' && vacationStatusOf(a.status) !== null && (month === null || (a.from <= month.to && (a.to ?? a.from) >= month.from)))
+      .sort((a, b) => Number(b.status === 'Requested') - Number(a.status === 'Requested') || a.from.localeCompare(b.from));
+  });
 
   protected readonly year = signal(new Date().getFullYear());
   protected readonly balance = signal<VacationBalance | null>(null);
