@@ -66,6 +66,12 @@ public static class PortalPrivileges
     public const string NewsWrite = "news:write";
     public const string NewsManage = "news:manage";
 
+    /// <summary>Trainings (decision 56): additional quizzes of the Head Office with a PDF. Everybody takes their own; the roles of the Head Office create trainings and maintain those of their own role; the administrator maintains all.</summary>
+    public const string TrainingTake = "training:take-own";
+
+    public const string TrainingCreate = "training:create";
+    public const string TrainingManageAll = "training:manage-all";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -106,6 +112,9 @@ public static class PortalPrivileges
         (NewsReadOwn, false, "Den Kurier lesen: die freigegebenen Beiträge des Tages, der Woche und des Monats, und sie als gelesen markieren."),
         (NewsWrite, false, "Beiträge für den Kurier schreiben, die eigenen ändern, an alle freigeben, zurückziehen und löschen."),
         (NewsManage, false, "Alle Beiträge des Kurier ändern, zurückziehen und löschen, auch die von anderen."),
+        (TrainingTake, false, "Die eigenen Schulungen ansehen, die Unterlage (PDF) als gelesen bestätigen und das Quiz der Schulung machen."),
+        (TrainingCreate, false, "Schulungen (zusätzliche Quizze mit PDF) anlegen und die Schulungen der eigenen verantwortlichen Rolle pflegen: Fragen, Unterlage, Einstellungen, Zuweisung und Ergebnisse."),
+        (TrainingManageAll, false, "Alle Schulungen pflegen, auch die anderer Rollen (Verwaltung)."),
         (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),

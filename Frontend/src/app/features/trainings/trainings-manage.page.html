@@ -1,0 +1,256 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Team und Personal</p>
+<wghn-page-head title="Schulungen verwalten">
+  <button mat-flat-button type="button" data-action="new-course" [disabled]="busy()" (click)="newCourse()">Neue Schulung</button>
+</wghn-page-head>
+<p class="m-0 mb-4 text-on-surface-variant">
+  Zusätzliche Quizze mit einer PDF-Unterlage, zum Beispiel Gesundheitsbelehrung oder Jugendschutz. <strong>Die Rolle, die eine Schulung anlegt, pflegt sie.</strong>
+  Neue Mitarbeitende bekommen sie zum Eintritt, die Wiederholung stellst du hier ein, und du kannst sie von Hand zuweisen.
+</p>
+
+<wghn-action-messages [state]="action" />
+
+@if (form(); as f) {
+  <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="course-form" (submit)="$event.preventDefault(); saveCourse()">
+    <h2 class="m-0 mb-3 text-lg font-medium">{{ f.id ? 'Einstellungen der Schulung' : 'Neue Schulung' }}</h2>
+    <div class="mb-3 flex flex-wrap items-end gap-3">
+      <label class="flex min-w-60 flex-col gap-1 font-medium">
+        Name
+        <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="80" data-testid="course-name" [value]="f.draft.name" (input)="setText('name', $event)" />
+      </label>
+      <label class="flex flex-col gap-1 font-medium">
+        Verantwortliche Rolle
+        <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="course-role" (change)="setText('ownerRole', $event)">
+          @if (f.draft.ownerRole && !roles().includes(f.draft.ownerRole)) {
+            <option [value]="f.draft.ownerRole" selected>{{ f.draft.ownerRole }}</option>
+          }
+          @for (r of roles(); track r) {
+            <option [value]="r" [selected]="r === f.draft.ownerRole">{{ r }}</option>
+          }
+        </select>
+      </label>
+    </div>
+    <label class="mb-3 flex flex-col gap-1 font-medium">
+      Beschreibung (was ist das, für wen)
+      <textarea class="rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="course-description" [value]="f.draft.description" (input)="setText('description', $event)"></textarea>
+    </label>
+    <div class="mb-3 flex flex-wrap items-end gap-3">
+      <label class="flex flex-col gap-1 font-medium">
+        Frist (Tage)
+        <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="365" data-testid="course-due" [value]="f.draft.dueDays" (input)="setNumber('dueDays', $event)" />
+      </label>
+      <label class="flex flex-col gap-1 font-medium">
+        Wiederholung nach (Monate, 0 = nie)
+        <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" max="120" data-testid="course-refresh" [value]="f.draft.refreshMonths" (input)="setNumber('refreshMonths', $event)" />
+      </label>
+      @if (f.id) {
+        <label class="flex flex-col gap-1 font-medium">
+          Fragen je Quiz (0 = kein Quiz)
+          <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" data-testid="course-n" [value]="f.draft.questionsPerRun" (input)="setNumber('questionsPerRun', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Davon richtig
+          <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="0" data-testid="course-k" [value]="f.draft.passThreshold" (input)="setNumber('passThreshold', $event)" />
+        </label>
+      }
+    </div>
+    <div class="mb-3 flex flex-wrap gap-5">
+      <label class="flex items-center gap-2"><input type="checkbox" data-testid="course-on-hire" [checked]="f.draft.assignOnHire" (change)="setFlag('assignOnHire', $event)" /> Neue Mitarbeitende bekommen sie zum Eintritt</label>
+      <label class="flex items-center gap-2"><input type="checkbox" data-testid="course-active" [checked]="f.draft.isActive" (change)="setFlag('isActive', $event)" /> Aktiv</label>
+    </div>
+    <p class="m-0 mb-3 text-sm text-on-surface-variant">
+      Automatisch zugewiesen wird erst, wenn bei den Quiz-Einstellungen ein Startdatum für neue Mitarbeitende eingetragen ist (damit beim Start nicht alle Bestehenden die Schulung bekommen).
+      Bestehende Personen weist du von Hand zu.
+    </p>
+    <div class="flex gap-2">
+      <button mat-flat-button type="submit" data-testid="course-save" [disabled]="busy()">Speichern</button>
+      <button mat-stroked-button type="button" data-action="cancel-form" (click)="form.set(null)">Abbrechen</button>
+    </div>
+  </form>
+}
+
+@if (courses(); as list) {
+  @if (list.length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-courses">Noch keine Schulung. Mit „Neue Schulung“ legst du die erste an.</p>
+  }
+  <div class="flex flex-col gap-2.5" role="list">
+    @for (c of list; track c.id) {
+      <wghn-row-card [attention]="!c.hasContent" data-testid="course" [attr.data-id]="c.id">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="text-lg" [class.opacity-60]="!c.isActive">{{ c.name }}</strong>
+            <small class="block text-on-surface-variant">
+              Rolle „{{ c.ownerRole }}“ · {{ c.hasDocument ? 'PDF: ' + c.documentName : 'keine Unterlage' }} ·
+              {{ c.questionsPerRun > 0 ? c.questionsPerRun + ' Fragen, ' + c.passThreshold + ' richtig' : 'kein Quiz' }} ({{ c.activeQuestions }} aktive Fragen){{ c.isActive ? '' : ' · nicht aktiv' }}
+            </small>
+            <small class="block" data-testid="course-counts">
+              {{ c.participants.assigned }} zugewiesen · {{ c.participants.open }} offen · <span [class.text-error]="c.participants.overdue > 0">{{ c.participants.overdue }} überfällig</span> · {{ c.participants.done }} erledigt
+            </small>
+            @if (!c.hasContent) {
+              <small class="block text-on-attention" data-testid="no-content">Noch ohne Inhalt: bitte eine PDF-Unterlage hochladen oder Fragen anlegen, sonst kann niemand zugewiesen werden.</small>
+            }
+            @if (c.bankIsSmall) {
+              <small class="block text-on-attention" data-testid="small-bank">Wenige Fragen im Verhältnis zum Quiz: Die Rotation schützt kaum vor Wiederholungen.</small>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button mat-flat-button type="button" data-action="manage" [disabled]="busy()" (click)="manage(c.id)">Verwalten</button>
+            <button mat-stroked-button type="button" data-action="edit-course" [disabled]="busy()" (click)="edit(c)">Einstellungen</button>
+          </div>
+        </div>
+      </wghn-row-card>
+    }
+  </div>
+} @else if (!action.error()) {
+  <wghn-loading />
+}
+
+@if (selected(); as c) {
+  <section class="mt-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" data-testid="detail" aria-labelledby="detail-title">
+    <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+      <h2 id="detail-title" class="m-0 text-xl font-semibold">{{ c.name }}</h2>
+      <button mat-button type="button" data-action="close-detail" (click)="closeDetail()">Schließen</button>
+    </div>
+    <nav class="mb-4 flex flex-wrap gap-2" aria-label="Bereiche der Schulung">
+      <button mat-stroked-button type="button" data-tab="document" [attr.aria-pressed]="tab() === 'document'" (click)="openTab('document')">Unterlage (PDF)</button>
+      <button mat-stroked-button type="button" data-tab="questions" [attr.aria-pressed]="tab() === 'questions'" (click)="openTab('questions')">Fragen</button>
+      <button mat-stroked-button type="button" data-tab="participants" [attr.aria-pressed]="tab() === 'participants'" (click)="openTab('participants')">Teilnehmende</button>
+    </nav>
+
+    <!-- ============================================================ document -->
+    @if (tab() === 'document') {
+      @if (c.hasDocument) {
+        <p class="m-0 mb-2" data-testid="document-info">Aktuelle Unterlage: <strong>{{ c.documentName }}</strong></p>
+        <div class="mb-4 flex flex-wrap items-center gap-2">
+          <button mat-stroked-button type="button" data-action="view-document" [disabled]="busy()" (click)="viewDocument()">PDF ansehen</button>
+          <button mat-stroked-button type="button" data-action="remove-document" [disabled]="busy()" (click)="confirmRemoveDocument.set(true)">Entfernen</button>
+        </div>
+        @if (confirmRemoveDocument()) {
+          <wghn-confirm-bar variant="box" class="mb-4" confirmLabel="Ja, entfernen" confirmAction="confirm-remove-document" cancelAction="cancel-remove-document" [busy]="busy()" (confirmed)="removeDocument()" (cancelled)="confirmRemoveDocument.set(false)">
+            Die Unterlage wird entfernt. Wirklich entfernen?
+          </wghn-confirm-bar>
+        }
+      } @else {
+        <p class="m-0 mb-3 text-on-surface-variant" data-testid="no-document">Noch keine Unterlage. Ohne PDF startet das Quiz sofort.</p>
+      }
+      <p class="m-0 mb-2 text-sm text-on-surface-variant">Eine PDF-Datei bis 10 MB. {{ c.hasDocument ? 'Eine neue Datei ersetzt die alte: Wer die Schulung noch nicht abgeschlossen hat, muss die neue Fassung wieder als gelesen bestätigen.' : '' }}</p>
+      <wghn-file-drop accept=".pdf,application/pdf" label="PDF-Datei" [file]="file()" [disabled]="busy()" (chosen)="file.set($event)" (cleared)="file.set(null)" />
+      @if (file()) {
+        <button mat-flat-button type="button" class="mt-3" data-action="upload" [disabled]="busy()" (click)="upload()">Hochladen</button>
+      }
+    }
+
+    <!-- ============================================================ questions -->
+    @if (tab() === 'questions') {
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p class="m-0 text-sm text-on-surface-variant">
+          Je Quiz werden {{ c.questionsPerRun }} der {{ c.activeQuestions }} aktiven Fragen gezogen (einzustellen unter „Einstellungen“), mindestens {{ c.passThreshold }} müssen richtig sein.
+        </p>
+        <button mat-flat-button type="button" data-action="new-question" [disabled]="busy()" (click)="newQuestion()">Neue Frage</button>
+      </div>
+
+      @if (questionDraft(); as d) {
+        <form class="mb-5 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="question-form" (submit)="$event.preventDefault(); saveQuestion()">
+          <h3 class="m-0 mb-3 text-lg font-medium">{{ d.id ? 'Frage bearbeiten' : 'Neue Frage' }}</h3>
+          <label class="mb-3 flex flex-col gap-1 font-medium">
+            Frage
+            <textarea class="rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="question-text" [value]="d.text" (input)="setQuestionText($event)"></textarea>
+          </label>
+          <label class="mb-3 flex max-w-72 flex-col gap-1 font-medium">
+            Art
+            <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="question-kind" (change)="setKind($event)">
+              <option value="singlechoice" [selected]="d.kind === 'singlechoice'">Einzelauswahl (eine richtige Antwort)</option>
+              <option value="multiplechoice" [selected]="d.kind === 'multiplechoice'">Mehrfachauswahl (mindestens eine richtige)</option>
+            </select>
+          </label>
+          <span class="mb-1 block font-medium">Antworten (die richtigen ankreuzen)</span>
+          <div class="mb-3 flex flex-col gap-2" role="group">
+            @for (o of d.options; track $index) {
+              <div class="flex items-center gap-2" data-testid="option-row">
+                <input
+                  [type]="d.kind === 'multiplechoice' ? 'checkbox' : 'radio'"
+                  name="correct"
+                  [attr.aria-label]="'Antwort ' + ($index + 1) + ' ist richtig'"
+                  data-testid="option-correct"
+                  [checked]="o.correct"
+                  (change)="setCorrect($index, $event)"
+                />
+                <input class="min-w-0 flex-1 rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="500" [attr.aria-label]="'Antwort ' + ($index + 1)" data-testid="option-text" [value]="o.text" (input)="setOptionText($index, $event)" />
+                <button mat-button type="button" [attr.aria-label]="'Antwort ' + ($index + 1) + ' entfernen'" data-action="remove-option" [disabled]="d.options.length <= 2" (click)="removeOption($index)">✕</button>
+              </div>
+            }
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button mat-stroked-button type="button" data-action="add-option" [disabled]="d.options.length >= 10" (click)="addOption()">+ Antwort</button>
+            <button mat-flat-button type="submit" data-testid="question-save" [disabled]="busy()">Frage speichern</button>
+            <button mat-stroked-button type="button" data-action="cancel-question" (click)="questionDraft.set(null)">Abbrechen</button>
+          </div>
+        </form>
+      }
+
+      @if (questions().length === 0) {
+        <p class="m-0 text-on-surface-variant" data-testid="no-questions">Noch keine Fragen.</p>
+      }
+      <div class="flex flex-col gap-2" role="list">
+        @for (q of questions(); track q.id) {
+          <wghn-row-card data-testid="question-row" [attr.data-active]="q.isActive">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <strong [class.opacity-60]="!q.isActive">{{ q.text }}</strong>
+                <small class="block text-on-surface-variant">{{ q.kind === 'multiplechoice' ? 'Mehrfachauswahl' : 'Einzelauswahl' }}{{ q.isActive ? '' : ' · herausgenommen' }}</small>
+                <ul class="m-0 mt-1 list-none p-0 text-sm">
+                  @for (o of q.options; track $index) {
+                    <li [class.font-semibold]="o.correct">{{ o.correct ? '✓' : '○' }} {{ o.text }}</li>
+                  }
+                </ul>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <button mat-stroked-button type="button" data-action="edit-question" [disabled]="busy()" (click)="editQuestion(q)">Bearbeiten</button>
+                <button mat-stroked-button type="button" data-action="toggle-question" [disabled]="busy()" (click)="toggleQuestion(q)">{{ q.isActive ? 'Herausnehmen' : 'Wieder dazu' }}</button>
+              </div>
+            </div>
+          </wghn-row-card>
+        }
+      </div>
+    }
+
+    <!-- ============================================================ participants -->
+    @if (tab() === 'participants') {
+      <div class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-4 py-3" data-testid="assign-box">
+        <h3 class="m-0 mb-2 text-base font-medium">Von Hand zuweisen</h3>
+        <wghn-person-picker label="Person suchen" inputId="assign-person" [source]="people" [selectedId]="null" (picked)="pick($event)" />
+        <div class="my-2 flex flex-wrap gap-2" data-testid="to-assign">
+          @for (p of toAssign(); track p.employeeId) {
+            <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-3 py-1" data-testid="to-assign-person">
+              {{ p.name }}
+              <button type="button" class="bg-transparent px-1" [attr.aria-label]="p.name + ' entfernen'" data-action="unpick" (click)="unpick(p.employeeId)">✕</button>
+            </span>
+          }
+        </div>
+        <button mat-flat-button type="button" data-action="assign" [disabled]="busy() || toAssign().length === 0 || !c.hasContent" (click)="assign()">Zuweisen</button>
+      </div>
+
+      <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <h3 class="m-0 text-base font-medium">Teilnehmende</h3>
+        <button mat-stroked-button type="button" data-action="csv" [disabled]="busy()" (click)="downloadCsv()">Nachweis als CSV</button>
+      </div>
+      @if (participants().length === 0) {
+        <p class="m-0 text-on-surface-variant" data-testid="no-participants">Noch niemand zugewiesen.</p>
+      }
+      <div class="flex flex-col gap-2" role="list">
+        @for (p of participants(); track p.assignmentId) {
+          <wghn-row-card [attention]="p.state === 'overdue'" data-testid="participant" [attr.data-state]="p.state">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div class="min-w-0">
+                <strong>{{ p.name }}</strong> <small class="text-on-surface-variant">{{ p.personnelNumber }} · {{ reasonLabels[p.reason] ?? p.reason }}</small>
+                <small class="block text-on-surface-variant">
+                  Zugewiesen {{ formatDate(p.assignedAt) }} · fällig {{ formatDate(p.dueOn) }}{{ p.readAt ? ' · gelesen ' + formatDate(p.readAt) : '' }}{{ p.completedAt ? ' · erledigt ' + formatDate(p.completedAt) : '' }}{{ p.lastAsked !== null ? ' · Ergebnis ' + p.lastCorrect + '/' + p.lastAsked : '' }}
+                </small>
+              </div>
+              <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="p.state === 'overdue'" data-testid="participant-state">{{ stateLabels[p.state] }}</span>
+            </div>
+          </wghn-row-card>
+        }
+      </div>
+    }
+  </section>
+}

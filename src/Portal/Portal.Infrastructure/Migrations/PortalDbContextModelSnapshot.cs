@@ -2168,6 +2168,324 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("store_folders", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingAssignmentRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid?>("AssignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assigned_by");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("course_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<DateOnly>("DueOn")
+                        .HasColumnType("date")
+                        .HasColumnName("due_on");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset?>("ReadAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("read_at");
+
+                    b.Property<int?>("ReadVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("read_version");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("reason");
+
+                    b.Property<string>("State")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("state");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_assignments");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_training_assignments_employee_id");
+
+                    b.HasIndex("CourseId", "EmployeeId")
+                        .HasDatabaseName("ix_training_assignments_course_id_employee_id");
+
+                    b.ToTable("training_assignments", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingCourseRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("AssignOnHire")
+                        .HasColumnType("boolean")
+                        .HasColumnName("assign_on_hire");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("description");
+
+                    b.Property<Guid?>("DocumentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("document_id");
+
+                    b.Property<long?>("DocumentLength")
+                        .HasColumnType("bigint")
+                        .HasColumnName("document_length");
+
+                    b.Property<string>("DocumentName")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("document_name");
+
+                    b.Property<int>("DocumentVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_version");
+
+                    b.Property<int>("DueDays")
+                        .HasColumnType("integer")
+                        .HasColumnName("due_days");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("OwnerRole")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("owner_role");
+
+                    b.Property<int>("PassThreshold")
+                        .HasColumnType("integer")
+                        .HasColumnName("pass_threshold");
+
+                    b.Property<int>("QuestionsPerRun")
+                        .HasColumnType("integer")
+                        .HasColumnName("questions_per_run");
+
+                    b.Property<int>("RefreshMonths")
+                        .HasColumnType("integer")
+                        .HasColumnName("refresh_months");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("updated_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_courses");
+
+                    b.HasIndex("Name")
+                        .IsUnique()
+                        .HasDatabaseName("ix_training_courses_name");
+
+                    b.HasIndex("OwnerRole")
+                        .HasDatabaseName("ix_training_courses_owner_role");
+
+                    b.ToTable("training_courses", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingOptionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<bool>("IsCorrect")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_correct");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<Guid>("QuestionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("question_id");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_options");
+
+                    b.HasIndex("QuestionId")
+                        .HasDatabaseName("ix_training_options_question_id");
+
+                    b.ToTable("training_options", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingQuestionRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("ChangedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("changed_at");
+
+                    b.Property<Guid?>("ChangedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("changed_by");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("course_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_active");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Text")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)")
+                        .HasColumnName("text");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_questions");
+
+                    b.HasIndex("CourseId")
+                        .HasDatabaseName("ix_training_questions_course_id");
+
+                    b.ToTable("training_questions", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingReminderRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<int>("Key")
+                        .HasColumnType("integer")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("SentAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("sent_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_reminders");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_training_reminders_assignment_id");
+
+                    b.ToTable("training_reminders", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingRunRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<int>("Asked")
+                        .HasColumnType("integer")
+                        .HasColumnName("asked");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<int?>("Correct")
+                        .HasColumnType("integer")
+                        .HasColumnName("correct");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("course_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<bool?>("Passed")
+                        .HasColumnType("boolean")
+                        .HasColumnName("passed");
+
+                    b.Property<string>("Snapshot")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<DateTimeOffset?>("SubmittedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("submitted_at");
+
+                    b.Property<int>("Threshold")
+                        .HasColumnType("integer")
+                        .HasColumnName("threshold");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_runs");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_training_runs_assignment_id");
+
+                    b.HasIndex("EmployeeId", "CourseId")
+                        .HasDatabaseName("ix_training_runs_employee_id_course_id");
+
+                    b.ToTable("training_runs", "portal");
+                });
+
             modelBuilder.Entity("Shared.Infrastructure.Audit.AuditEntryRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2494,6 +2812,16 @@ namespace Portal.Infrastructure.Migrations
                         .HasConstraintName("fk_report_locations_reports_report_id");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingOptionRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Trainings.TrainingQuestionRecord", null)
+                        .WithMany("Options")
+                        .HasForeignKey("QuestionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_training_options_training_questions_question_id");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupRecord", b =>
                 {
                     b.Navigation("Members");
@@ -2529,6 +2857,11 @@ namespace Portal.Infrastructure.Migrations
             modelBuilder.Entity("Portal.Infrastructure.Reports.ReportRecord", b =>
                 {
                     b.Navigation("Locations");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingQuestionRecord", b =>
+                {
+                    b.Navigation("Options");
                 });
 #pragma warning restore 612, 618
         }

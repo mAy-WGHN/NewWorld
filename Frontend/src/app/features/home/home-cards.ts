@@ -66,7 +66,10 @@ export const HOME_CARDS: HomeCard[] = [
     about: 'Schulungen, Zertifikate und Wissenschecks.',
     tone: 'purple',
     icon: 'school',
-    chips: [{ label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] }],
+    chips: [
+      { label: 'Schulungen', path: '/trainings', requires: ['training:take-own'] },
+      { label: 'Quiz', path: '/quiz', requires: ['quiz:take-own'] },
+    ],
     soon: 'Schulungen und Zertifikate folgen.',
   },
   {

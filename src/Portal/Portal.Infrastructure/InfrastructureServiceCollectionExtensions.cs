@@ -52,6 +52,9 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton<Portal.Core.Quiz.IQuizRandom, Quiz.CryptoQuizRandom>();
         services.AddScoped<OfficeHours.OfficeHourNotifier>();
         services.AddScoped<News.NewsNotifier>();
+        services.AddScoped<Trainings.TrainingNotifier>();
+        services.AddScoped<Trainings.TrainingService>();
+        services.AddHostedService<Trainings.TrainingBackgroundService>();
         services.AddScoped<OfficeHours.OfficeHourService>();
         services.AddHostedService<OfficeHours.OfficeHourBackgroundService>();
         services.AddScoped<Checklists.ChecklistNotifier>();
@@ -77,6 +80,9 @@ public static class InfrastructureServiceCollectionExtensions
         // Photos of the seals of the cash registers: files outside the application folder, only reachable through the API.
         var photoPath = configuration["Portal:CashRegisters:PhotoPath"] is { Length: > 0 } photos ? photos : Path.Combine("var", "uploads", "cash-registers");
         services.AddSingleton<Portal.Core.CashRegisters.ICashRegisterPhotoStorage>(_ => new CashRegisters.FileSystemCashRegisterPhotoStorage(Path.GetFullPath(photoPath, environment.ContentRootPath)));
+        // PDF files of the trainings: outside the application folder, only reachable through the API.
+        var trainingPath = configuration["Portal:Trainings:DocumentPath"] is { Length: > 0 } trainings ? trainings : Path.Combine("var", "uploads", "trainings");
+        services.AddSingleton<Portal.Core.Trainings.ITrainingDocumentStorage>(_ => new Trainings.FileSystemTrainingDocumentStorage(Path.GetFullPath(trainingPath, environment.ContentRootPath)));
         var attachmentPath = configuration["Portal:Faq:AttachmentPath"] is { Length: > 0 } attachments ? attachments : Path.Combine("var", "uploads", "faq-files");
         services.AddSingleton<IFaqAttachmentStorage>(_ => new FileSystemFaqAttachmentStorage(Path.GetFullPath(attachmentPath, environment.ContentRootPath)));
 

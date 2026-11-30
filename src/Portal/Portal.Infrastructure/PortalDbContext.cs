@@ -9,6 +9,7 @@ using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
 using Portal.Infrastructure.News;
 using Portal.Infrastructure.OfficeHours;
+using Portal.Infrastructure.Trainings;
 using Portal.Infrastructure.StoreFolders;
 using Portal.Infrastructure.Quiz;
 using Portal.Infrastructure.Reports;
@@ -75,6 +76,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<OfficeHourRequestRecord> OfficeHourRequests => Set<OfficeHourRequestRecord>();
     public DbSet<NewsPostRecord> NewsPosts => Set<NewsPostRecord>();
     public DbSet<NewsReadRecord> NewsReads => Set<NewsReadRecord>();
+    public DbSet<TrainingCourseRecord> TrainingCourses => Set<TrainingCourseRecord>();
+    public DbSet<TrainingQuestionRecord> TrainingQuestions => Set<TrainingQuestionRecord>();
+    public DbSet<TrainingOptionRecord> TrainingOptions => Set<TrainingOptionRecord>();
+    public DbSet<TrainingAssignmentRecord> TrainingAssignments => Set<TrainingAssignmentRecord>();
+    public DbSet<TrainingRunRecord> TrainingRuns => Set<TrainingRunRecord>();
+    public DbSet<TrainingReminderRecord> TrainingReminders => Set<TrainingReminderRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -340,6 +347,62 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasIndex(r => new { r.RequesterId, r.SlotStart });
             // one confirmed request per slot: parallel confirmations cannot both win
             b.HasIndex(r => new { r.RuleId, r.SlotStart }).IsUnique().HasFilter("status = 'Confirmed'");
+        });
+        modelBuilder.Entity<TrainingCourseRecord>(b =>
+        {
+            b.ToTable("training_courses");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.Name).HasMaxLength(80);
+            b.Property(c => c.Description).HasMaxLength(1000);
+            b.Property(c => c.OwnerRole).HasMaxLength(100);
+            b.Property(c => c.DocumentName).HasMaxLength(200);
+            b.Ignore(c => c.HasDocument);
+            b.HasIndex(c => c.Name).IsUnique();
+            b.HasIndex(c => c.OwnerRole);
+        });
+        modelBuilder.Entity<TrainingQuestionRecord>(b =>
+        {
+            b.ToTable("training_questions");
+            b.HasKey(q => q.Id);
+            b.Property(q => q.Id).ValueGeneratedNever();
+            b.Property(q => q.Text).HasMaxLength(1000);
+            b.Property(q => q.Kind).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(q => q.CourseId);
+            b.HasMany(q => q.Options).WithOne().HasForeignKey(o => o.QuestionId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TrainingOptionRecord>(b =>
+        {
+            b.ToTable("training_options");
+            b.HasKey(o => o.Id);
+            b.Property(o => o.Id).ValueGeneratedNever();
+            b.Property(o => o.Text).HasMaxLength(500);
+        });
+        modelBuilder.Entity<TrainingAssignmentRecord>(b =>
+        {
+            b.ToTable("training_assignments");
+            b.HasKey(a => a.Id);
+            b.Property(a => a.Id).ValueGeneratedNever();
+            b.Property(a => a.Reason).HasConversion<string>().HasMaxLength(20);
+            b.Property(a => a.State).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(a => new { a.CourseId, a.EmployeeId });
+            b.HasIndex(a => a.EmployeeId);
+        });
+        modelBuilder.Entity<TrainingRunRecord>(b =>
+        {
+            b.ToTable("training_runs");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.Snapshot).HasColumnType("jsonb");
+            b.HasIndex(r => r.AssignmentId);
+            b.HasIndex(r => new { r.EmployeeId, r.CourseId });
+        });
+        modelBuilder.Entity<TrainingReminderRecord>(b =>
+        {
+            b.ToTable("training_reminders");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.HasIndex(r => r.AssignmentId);
         });
         modelBuilder.Entity<NewsPostRecord>(b =>
         {

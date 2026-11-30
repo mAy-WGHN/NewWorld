@@ -18,7 +18,8 @@
         "preference:update-own",
         "quiz:take-own",
         "officehours:request-own",
-        "news:read-own"
+        "news:read-own",
+        "training:take-own"
       ]
     },
     {
@@ -67,7 +68,8 @@
         "checklist:manage-templates",
         "checklist:read-all",
         "news:write",
-        "news:manage"
+        "news:manage",
+        "training:create"
       ]
     },
     {
@@ -134,7 +136,8 @@
         "storefolder:manage",
         "checklist:manage-templates",
         "checklist:read-all",
-        "news:write"
+        "news:write",
+        "training:create"
       ]
     },
     {

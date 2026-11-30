@@ -1,0 +1,129 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Finden und Lernen</p>
+<wghn-page-head title="Schulungen" />
+<p class="m-0 mb-4 text-on-surface-variant">Schulungen aus der Zentrale: erst die Unterlage lesen und bestätigen, dann das Quiz machen.</p>
+
+<wghn-action-messages [state]="action" />
+
+@if (run(); as r) {
+  <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" data-testid="run" aria-labelledby="run-title">
+    <h2 id="run-title" class="m-0 mb-1 text-xl font-semibold">{{ r.courseName }}</h2>
+    @if (!submitted()) {
+      <p class="m-0 mb-4 text-sm text-on-surface-variant" data-testid="run-hint">
+        {{ r.asked }} Fragen, mindestens {{ r.threshold }} richtig. Beantwortet: {{ answered() }} von {{ r.asked }}. Bei Mehrfachauswahl müssen genau die richtigen Antworten angekreuzt sein.
+      </p>
+    } @else {
+      <div
+        class="mb-4 rounded-xl border-2 px-4 py-3"
+        [class.border-ok]="r.passed"
+        [class.border-error]="!r.passed"
+        [class.bg-error-container]="!r.passed"
+        data-testid="result"
+        [attr.data-passed]="r.passed"
+      >
+        <strong class="text-lg">{{ r.passed ? 'Bestanden' : 'Nicht bestanden' }}</strong>
+        <span class="ml-2">{{ r.correct }} von {{ r.asked }} richtig (nötig: {{ r.threshold }})</span>
+        @if (!r.passed) {
+          <p class="m-0 mt-1 text-sm">Du kannst das Quiz wiederholen, die Fragen werden neu gezogen.</p>
+        }
+      </div>
+    }
+
+    <ol class="m-0 flex list-none flex-col gap-4 p-0">
+      @for (q of r.questions; track q.id; let i = $index) {
+        <li class="rounded-xl border px-4 py-3" [class.border-outline-variant]="!gradeOf(q)" [class.border-ok]="gradeOf(q) === 'correct'" [class.border-error]="gradeOf(q) === 'wrong'" data-testid="question" [attr.data-grade]="q.grade">
+          <p class="m-0 mb-2 font-medium">{{ i + 1 }}. {{ q.text }} <small class="font-normal text-on-surface-variant">({{ q.kind === 'multiplechoice' ? 'Mehrfachauswahl' : 'Einzelauswahl' }})</small></p>
+          <div class="flex flex-col gap-1.5" role="group" [attr.aria-label]="q.text">
+            @for (o of q.options; track o.id) {
+              <label class="flex items-start gap-2 rounded-lg px-2 py-1" [class.bg-primary-container]="submitted() && o.correct" data-testid="option">
+                <input
+                  class="mt-1"
+                  [type]="q.kind === 'multiplechoice' ? 'checkbox' : 'radio'"
+                  [name]="'q-' + q.id"
+                  [checked]="isChosen(q, o.id)"
+                  [disabled]="submitted() || busy()"
+                  (change)="onChoose(q, o.id, $event)"
+                />
+                <span>
+                  {{ o.text }}
+                  @if (submitted() && o.correct) {
+                    <small class="ml-1 font-semibold text-ok" data-testid="right-mark">✓ richtig</small>
+                  }
+                  @if (submitted() && isChosen(q, o.id) && !o.correct) {
+                    <small class="ml-1 font-semibold text-error">✗ deine Wahl</small>
+                  }
+                </span>
+              </label>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+
+    <div class="mt-4 flex flex-wrap gap-2">
+      @if (!submitted()) {
+        <button mat-flat-button type="button" data-action="submit" [disabled]="busy()" (click)="submit()">Abgeben</button>
+        <button mat-stroked-button type="button" data-action="leave" (click)="close()">Später weitermachen</button>
+      } @else {
+        @if (!r.passed) {
+          <button mat-flat-button type="button" data-action="again" [disabled]="busy()" (click)="again()">Quiz wiederholen</button>
+        }
+        <button mat-stroked-button type="button" data-action="close" (click)="close()">Schließen</button>
+      }
+    </div>
+  </section>
+} @else if (items(); as all) {
+  @if (all.length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-trainings">Dir ist im Moment keine Schulung zugewiesen.</p>
+  }
+  <div class="flex flex-col gap-3" role="list">
+    @for (t of openItems(); track t.assignmentId) {
+      <wghn-row-card [attention]="t.overdue" data-testid="training" [attr.data-id]="t.assignmentId">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong class="text-lg">{{ t.name }}</strong>
+            @if (t.description) {
+              <p class="m-0 text-sm text-on-surface-variant">{{ t.description }}</p>
+            }
+            <small class="block" [class.text-error]="t.overdue" data-testid="due">{{ dueText(t) }}</small>
+          </div>
+        </div>
+        <ol class="m-0 mt-3 flex list-none flex-col gap-3 p-0">
+          @if (t.hasDocument) {
+            <li class="flex flex-wrap items-center gap-2" data-testid="step-read">
+              <span class="font-medium">1. Unterlage lesen</span>
+              <button mat-stroked-button type="button" data-action="open-document" [disabled]="busy()" (click)="openDocument(t)">PDF öffnen</button>
+              @if (t.needsReading) {
+                <button mat-flat-button type="button" data-action="mark-read" [disabled]="busy()" (click)="markRead(t)">Ich habe die Unterlage gelesen</button>
+              } @else {
+                <small class="font-semibold text-ok" data-testid="read-mark">✓ gelesen am {{ formatDate(t.readAt) }}</small>
+              }
+            </li>
+          }
+          @if (t.hasQuiz) {
+            <li class="flex flex-wrap items-center gap-2" data-testid="step-quiz">
+              <span class="font-medium">{{ t.hasDocument ? '2. ' : '' }}Quiz ({{ t.questionsPerRun }} Fragen, mindestens {{ t.passThreshold }} richtig)</span>
+              <button mat-flat-button type="button" data-action="start" [disabled]="busy() || t.needsReading" (click)="start(t)">{{ t.openRunId ? 'Quiz fortsetzen' : 'Quiz starten' }}</button>
+              @if (t.needsReading) {
+                <small class="text-on-surface-variant">Bitte zuerst die Unterlage lesen und bestätigen.</small>
+              }
+              @if (t.lastAsked !== null && t.lastPassed === false) {
+                <small class="text-error" data-testid="last-result">Letzter Versuch: {{ t.lastCorrect }} von {{ t.lastAsked }} richtig, nicht bestanden.</small>
+              }
+            </li>
+          }
+        </ol>
+      </wghn-row-card>
+    }
+    @if (doneItems().length > 0) {
+      <h2 class="m-0 mt-3 text-lg font-medium">Erledigt</h2>
+      @for (t of doneItems(); track t.assignmentId) {
+        <wghn-row-card data-testid="training-done" [attr.data-id]="t.assignmentId">
+          <strong>{{ t.name }}</strong>
+          <small class="block text-on-surface-variant">{{ dueText(t) }}@if (t.lastAsked !== null) { · Ergebnis {{ t.lastCorrect }} von {{ t.lastAsked }} }</small>
+        </wghn-row-card>
+      }
+    }
+  </div>
+} @else if (!action.error()) {
+  <wghn-loading />
+}

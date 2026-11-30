@@ -130,6 +130,9 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         await db.OfficeHourAway.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         // which posts of the courier the person has seen goes with the person; the posts themselves stay
         await db.NewsReads.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        // assignments and runs of the trainings (answers are class 2) go with the person; the trainings and their questions stay
+        await db.TrainingRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.TrainingAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);
     }

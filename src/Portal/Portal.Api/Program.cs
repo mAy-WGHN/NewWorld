@@ -10,6 +10,7 @@ using Portal.Api.Navigation;
 using Portal.Api.Checklists;
 using Portal.Api.News;
 using Portal.Api.OfficeHours;
+using Portal.Api.Trainings;
 using Portal.Api.Quiz;
 using Portal.Api.StoreFolders;
 using Portal.Api.Faqs;
@@ -103,6 +104,7 @@ app.MapStoreFolderEndpoints();
 app.MapChecklistEndpoints();
 app.MapOfficeHourEndpoints();
 app.MapNewsEndpoints();
+app.MapTrainingEndpoints();
 app.MapStatisticsEndpoints();
 app.MapAuditEndpoints<PortalDbContext>("portal", PortalPrivileges.AuditRead, PortalPrivileges.AuditReadValues);
 

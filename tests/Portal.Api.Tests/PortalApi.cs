@@ -56,6 +56,9 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
     /// <summary>Where the files attached to FAQ entries are stored.</summary>
     public string AttachmentFolder => ImageFolder + "-files";
 
+    /// <summary>Where the PDF files of the trainings are stored.</summary>
+    public string TrainingFolder => ImageFolder + "-trainings";
+
     /// <summary>Where the photos of the seals of the cash registers are stored.</summary>
     public string PhotoFolder => ImageFolder + "-photos";
 
@@ -74,6 +77,7 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
         builder.UseSetting("Portal:Faq:ImagePath", ImageFolder);
         builder.UseSetting("Portal:Faq:AttachmentPath", AttachmentFolder);
         builder.UseSetting("Portal:CashRegisters:PhotoPath", PhotoFolder);
+        builder.UseSetting("Portal:Trainings:DocumentPath", TrainingFolder);
         // The tests of one class share the client address; the limits have their own tests.
         builder.UseSetting("Portal:RateLimiting:RequestsPerMinute", "100000");
         foreach (var (key, value) in _settings)
@@ -154,6 +158,19 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
         return await Http.SendAsync(request);
     }
 
+    /// <summary>Uploads a file as the form field "file" to any URL.</summary>
+    public async Task<HttpResponseMessage> UploadFileAsync(string url, Guid? person, byte[] content, string fileName)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, url);
+        if (person is { } p)
+        {
+            request.AsUser(p);
+        }
+
+        request.Content = new MultipartFormDataContent { { new ByteArrayContent(content), "file", fileName } };
+        return await Http.SendAsync(request);
+    }
+
     public async Task<HttpResponseMessage> UploadImageAsync(Guid? person, byte[] content, string fileName = "bild.png", string url = "/api/admin/faq/images")
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, url);
@@ -202,6 +219,11 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
             if (Directory.Exists(PhotoFolder))
             {
                 Directory.Delete(PhotoFolder, recursive: true);
+            }
+
+            if (Directory.Exists(TrainingFolder))
+            {
+                Directory.Delete(TrainingFolder, recursive: true);
             }
         }
 

@@ -22,6 +22,7 @@ import { GROUP_ICONS, NavGroup, areaIcon, visibleItems, visibleNav } from '../co
 import { HomeApi } from '../features/home/home.api';
 import { ChecklistApi } from '../features/checklists/checklist.api';
 import { NewsUnreadService } from '../features/news/news.api';
+import { OpenTrainingsService } from '../features/trainings/trainings.api';
 import { QuizApi } from '../features/quiz/quiz.api';
 import { NavigationState, PageReloader } from '../core/navigation-state.service';
 import { NotificationsService } from '../core/notifications.service';
@@ -134,6 +135,7 @@ export class Shell {
   private readonly quizApi = inject(QuizApi);
   private readonly checklistApi = inject(ChecklistApi);
   private readonly newsUnread = inject(NewsUnreadService);
+  private readonly openTrainings = inject(OpenTrainingsService);
 
   /** The areas the person pinned, above the groups. */
   protected readonly favoriteItems = computed(() => {
@@ -193,6 +195,9 @@ export class Shell {
     if (path === 'news') {
       return this.newsUnread.counts().total;
     }
+    if (path === 'trainings') {
+      return this.openTrainings.open();
+    }
     return path === 'approvals' ? this.pendingApprovals() : path === 'quiz' ? this.openQuiz() : path === 'tasks' ? this.openTasks() : 0;
   }
 
@@ -208,6 +213,9 @@ export class Shell {
     void this.checklistApi.myTasks().then((tasks) => this.openTasks.set(tasks.length), () => undefined);
     if (privileges.has('news:read-own')) {
       void this.newsUnread.refresh();
+    }
+    if (privileges.has('training:take-own')) {
+      void this.openTrainings.refresh();
     }
     if (privileges.has('quiz:take-own')) {
       void this.quizApi.mine().then((items) => this.openQuiz.set(items.filter((a) => a.state === 'open').length), () => undefined);
