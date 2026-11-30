@@ -53,38 +53,40 @@
 
       @if (topicId()) {
         <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="slots-title">
-          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 id="slots-title" class="m-0 text-xl font-semibold">Freie Termine</h2>
-            <div class="flex gap-2">
-              <button mat-stroked-button type="button" data-action="earlier" (click)="shiftWeek(-14)">Früher</button>
-              <button mat-stroked-button type="button" data-action="later" (click)="shiftWeek(14)">Später</button>
-            </div>
-          </div>
-          @if (slots() !== null) {
-            @if (days().length === 0) {
-              <p class="m-0 text-on-surface-variant" data-testid="no-slots">In diesem Zeitraum gibt es keine freien Termine.</p>
-            }
-            @for (d of days(); track d.date) {
-              <div class="mb-3" data-testid="day">
-                <strong>{{ dayLabel(d.date) }}</strong>
-                <div class="mt-1 flex flex-wrap gap-2">
-                  @for (s of d.slots; track s.start) {
-                    <button
-                      mat-stroked-button
-                      type="button"
-                      data-testid="slot"
-                      [attr.aria-pressed]="chosen()?.start === s.start"
-                      [disabled]="s.requestedByMe"
-                      (click)="choose(s)"
-                    >
-                      {{ timeLabel(s.start) }}{{ s.requestedByMe ? ' (angefragt)' : '' }}
-                    </button>
-                  }
-                </div>
-              </div>
-            }
-          } @else {
+          <h2 id="slots-title" class="m-0 mb-3 text-xl font-semibold">Freie Termine</h2>
+          <app-month-grid
+            data-testid="booking-calendar"
+            [month]="month()"
+            [today]="today()"
+            [marks]="slotMarks()"
+            [selected]="selectedDay()"
+            [minMonth]="today().slice(0, 8) + '01'"
+            [maxMonth]="lastMonth()"
+            [disablePast]="true"
+            (monthChange)="changeMonth($event)"
+            (pick)="pickDay($event)"
+          />
+          @if (slots() === null) {
             <wghn-loading />
+          } @else if (slots()!.length === 0) {
+            <p class="mt-3 mb-0 text-on-surface-variant" data-testid="no-slots">In diesem Monat gibt es keine freien Termine.</p>
+          }
+          @if (selectedDay(); as day) {
+            <div class="mt-4" data-testid="day">
+              <strong>{{ dayLabel(day) }}</strong>
+              @if (daySlots().length === 0) {
+                <p class="m-0 mt-1 text-sm text-on-surface-variant" data-testid="no-day-slots">An diesem Tag gibt es keine freien Termine.</p>
+              }
+              <div class="mt-1 flex flex-wrap gap-2">
+                @for (s of daySlots(); track s.start) {
+                  <button mat-stroked-button type="button" data-testid="slot" [attr.aria-pressed]="chosen()?.start === s.start" [disabled]="s.requestedByMe" (click)="choose(s)">
+                    {{ timeLabel(s.start) }}{{ s.requestedByMe ? ' (angefragt)' : '' }}
+                  </button>
+                }
+              </div>
+            </div>
+          } @else if ((slots()?.length ?? 0) > 0) {
+            <p class="mt-3 mb-0 text-sm text-on-surface-variant">Wähle einen Tag mit freien Terminen.</p>
           }
         </section>
       }
@@ -361,6 +363,41 @@
       </div>
     </form>
   }
+
+  <section class="mb-6" aria-label="Kalender der Sprechstunden">
+    <app-month-grid data-testid="rules-calendar" [month]="ruleMonth()" [today]="today()" [marks]="occurrenceMarks()" [selected]="ruleDay()" (monthChange)="changeRuleMonth($event)" (pick)="pickRuleDay($event)" />
+    <p class="m-0 mt-2 text-xs text-on-surface-variant">Grün: Sprechstunde, rot: offene Anfragen, durchgestrichen: entfällt. Tippe auf einen Tag, um dort etwas anzulegen oder zu ändern.</p>
+    @if (ruleDay(); as day) {
+      <div class="mt-3 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-4" data-testid="rule-day">
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-3">
+          <strong>{{ dayLabel(day) }}</strong>
+          <button mat-stroked-button type="button" data-action="new-rule-on" [disabled]="busy()" (click)="newRuleOn(day)">+ Sprechstunde an diesem Tag</button>
+        </div>
+        @if (dayOccurrences().length === 0) {
+          <p class="m-0 text-sm text-on-surface-variant" data-testid="no-day-rules">An diesem Tag gibt es keine Sprechstunde.</p>
+        }
+        @for (o of dayOccurrences(); track o.ruleId) {
+          <div class="flex flex-wrap items-center justify-between gap-3 border-t border-outline-variant py-2 first:border-t-0" data-testid="day-occurrence">
+            <div class="min-w-0">
+              <strong [class.line-through]="o.cancelled">{{ o.startTime.slice(0, 5) }} bis {{ o.endTime.slice(0, 5) }} Uhr · {{ o.topicName }}</strong>
+              <small class="block text-on-surface-variant" data-testid="occurrence-counts">
+                {{ o.cancelled ? 'Entfällt an diesem Tag' : o.requested + ' offene Anfragen, ' + o.confirmed + ' bestätigt' }}
+              </small>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (o.cancelled) {
+                <button mat-stroked-button type="button" data-action="restore-occurrence" [disabled]="busy()" (click)="restoreOccurrence(o)">Wieder anbieten</button>
+              } @else {
+                <button mat-stroked-button type="button" data-action="cancel-occurrence" [disabled]="busy()" (click)="cancelOccurrence(o)">Diesen Tag absagen</button>
+              }
+              <button mat-stroked-button type="button" data-action="edit-occurrence-rule" [disabled]="busy()" (click)="editRuleOf(o)">Wiederholung bearbeiten</button>
+              <button mat-stroked-button type="button" data-action="delete-occurrence-rule" [disabled]="busy()" (click)="deleteRuleOf(o)">Wiederholung entfernen</button>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
 
   @if (rules().length === 0) {
     <p class="m-0 text-on-surface-variant" data-testid="no-rules">Noch keine Sprechstunden.</p>

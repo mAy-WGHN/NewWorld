@@ -40,6 +40,13 @@ public sealed record OfficeHourRequestDto(
     Guid Id, Guid DepartmentId, string DepartmentName, Guid TopicId, string TopicName, DateTimeOffset Start, DateTimeOffset End, string Status,
     string? ConfirmedByName, string? DecisionReason, string Note, string CallbackNumber, bool CanCancel, string OutlookLink);
 
+/// <summary>A confirmed appointment on the start page: <c>Role</c> is <c>requester</c> (asked for it) or <c>confirmer</c> (confirmed it); <c>OtherName</c> is the other person.</summary>
+public sealed record OfficeHourUpcomingDto(
+    Guid Id, DateTimeOffset Start, DateTimeOffset End, string DepartmentName, string TopicName, string Role, string OtherName, string CallbackNumber, string OutlookLink);
+
+/// <summary>One day of one rule in the month view of the team: <c>Cancelled</c> when the day was taken out, with the open (<c>Requested</c>) and confirmed requests for it.</summary>
+public sealed record OfficeHourOccurrenceDto(Guid RuleId, Guid TopicId, string TopicName, DateOnly Date, TimeOnly StartTime, TimeOnly EndTime, bool Cancelled, int Requested, int Confirmed);
+
 public sealed record OfficeHourTeamRequestDto(
     Guid Id, Guid TopicId, string TopicName, DateTimeOffset Start, DateTimeOffset End, string Status, Guid RequesterId, string RequesterName, string Note, string CallbackNumber,
     Guid? ConfirmedBy, string? ConfirmedByName, string? DecisionReason, bool CanAnswer);
@@ -264,6 +271,31 @@ public static partial class OfficeHourEndpoints
             })
             .RequireAuthorization(ask);
 
+        // The next confirmed appointments of the person: the ones asked for and the ones confirmed (for the start page). No right needed: it only lists the person's own.
+        app.MapGet("/api/office-hours/upcoming", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var me = Me(user);
+                var now = clock.GetUtcNow();
+                var rows = await db.OfficeHourRequests.AsNoTracking()
+                    .Where(r => r.Status == OfficeHourRequestStatus.Confirmed && r.SlotEnd >= now && (r.RequesterId == me || r.ConfirmedBy == me))
+                    .OrderBy(r => r.SlotStart).Take(10).ToListAsync(ct);
+                var departments = await db.OfficeHourDepartments.AsNoTracking().ToDictionaryAsync(d => d.Id, d => d.Name, ct);
+                var topics = await db.OfficeHourTopics.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+                var ids = rows.Select(r => r.RequesterId).Concat(rows.Select(r => r.ConfirmedBy ?? Guid.Empty)).Distinct().ToList();
+                var names = await db.People.AsNoTracking().Where(p => ids.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, p => p.Name, ct);
+                return Answer.Ok(rows.Select(r =>
+                {
+                    var confirmer = r.ConfirmedBy == me;
+                    var department = departments.GetValueOrDefault(r.DepartmentId, string.Empty);
+                    var topic = topics.GetValueOrDefault(r.TopicId, string.Empty);
+                    return new OfficeHourUpcomingDto(
+                        r.Id, r.SlotStart, r.SlotEnd, department, topic, confirmer ? "confirmer" : "requester",
+                        confirmer ? names.GetValueOrDefault(r.RequesterId, string.Empty) : names.GetValueOrDefault(r.ConfirmedBy ?? Guid.Empty, string.Empty),
+                        r.CallbackNumber, OfficeHourCalendar.OutlookLink($"Sprechstunde {department}: {topic}", "Telefonischer Termin.", r.SlotStart, r.SlotEnd));
+                }).ToList());
+            })
+            .RequireAuthorization();
+
         // The calendar file of an appointment (the person who asked, or the team).
         app.MapGet("/api/office-hours/requests/{id:guid}/ics", async (Guid id, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
@@ -436,6 +468,37 @@ public static partial class OfficeHourEndpoints
                 await EnsureTeamAsync(departmentId, user, service, db, ct);
                 await db.OfficeHourCancelled.Where(c => c.RuleId == id && c.Date == date).ExecuteDeleteAsync(ct);
                 return Answer.NoContent();
+            })
+            .RequireAuthorization();
+
+        // The days the office hours of the department take place in a period (for the month view where the team maintains them): every day of every rule, cancelled ones marked.
+        app.MapGet("/api/office-hours/team/{departmentId:guid}/occurrences", async (Guid departmentId, DateOnly from, DateOnly to, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, CancellationToken ct) =>
+            {
+                await EnsureTeamAsync(departmentId, user, service, db, ct);
+                if (to < from || to > from.AddDays(100))
+                {
+                    throw ApiException.Validation("to", "Der Zeitraum darf höchstens 100 Tage umfassen.");
+                }
+
+                var rules = await db.OfficeHourRules.AsNoTracking().Where(r => r.DepartmentId == departmentId && r.IsActive).ToListAsync(ct);
+                var ids = rules.Select(r => r.Id).ToList();
+                var cancelled = (await db.OfficeHourCancelled.AsNoTracking().Where(c => ids.Contains(c.RuleId)).ToListAsync(ct)).Select(c => (c.RuleId, c.Date)).ToHashSet();
+                var topics = await db.OfficeHourTopics.AsNoTracking().Where(t => t.DepartmentId == departmentId).ToDictionaryAsync(t => t.Id, t => t.Name, ct);
+                var open = (await db.OfficeHourRequests.AsNoTracking().Where(r => ids.Contains(r.RuleId) && (r.Status == OfficeHourRequestStatus.Requested || r.Status == OfficeHourRequestStatus.Confirmed)).ToListAsync(ct))
+                    .GroupBy(r => (r.RuleId, Date: service.LocalDate(r.SlotStart))).ToDictionary(g => g.Key, g => g.ToList());
+                var result = new List<OfficeHourOccurrenceDto>();
+                foreach (var rule in rules)
+                {
+                    foreach (var date in OfficeHourDates.Dates(rule.StartDate, rule.ToRecurrence(), from, to))
+                    {
+                        var requests = open.GetValueOrDefault((rule.Id, date)) ?? [];
+                        result.Add(new OfficeHourOccurrenceDto(
+                            rule.Id, rule.TopicId, topics.GetValueOrDefault(rule.TopicId, string.Empty), date, rule.StartTime, rule.EndTime, cancelled.Contains((rule.Id, date)),
+                            requests.Count(r => r.Status == OfficeHourRequestStatus.Requested), requests.Count(r => r.Status == OfficeHourRequestStatus.Confirmed)));
+                    }
+                }
+
+                return Answer.Ok(result.OrderBy(o => o.Date).ThenBy(o => o.StartTime).ToList());
             })
             .RequireAuthorization();
 

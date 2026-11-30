@@ -222,6 +222,41 @@ public sealed class OfficeHourEndpointTests(PostgresFixture postgres) : IClassFi
     }
 
     [Fact]
+    public async Task The_team_sees_the_days_of_its_office_hours_with_cancelled_days_and_requests_and_others_are_refused()
+    {
+        var s = await StartUpAsync();
+        await AskAsync(s, FirstSlot);
+
+        var days = await SendAsync(s.Api, HttpMethod.Get, $"/api/office-hours/team/{s.Department}/occurrences?from=2026-10-26&to=2026-11-30", Ben, expected: HttpStatusCode.OK);
+
+        var list = days.EnumerateArray().ToList();
+        list.ShouldNotBeEmpty();
+        list.Select(o => o.GetProperty("date").GetString()).ShouldBe(list.Select(o => o.GetProperty("date").GetString()).Order().ToList()); // sorted
+        list.Single(o => o.GetProperty("date").GetString() == "2026-10-27").GetProperty("requested").GetInt32().ShouldBe(1);
+        await SendAsync(s.Api, HttpMethod.Get, $"/api/office-hours/team/{s.Department}/occurrences?from=2026-10-26&to=2027-06-30", Ben, expected: HttpStatusCode.UnprocessableEntity);
+        await SendAsync(s.Api, HttpMethod.Get, $"/api/office-hours/team/{s.Department}/occurrences?from=2026-10-26&to=2026-11-30", Erika, expected: HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task A_confirmed_appointment_is_listed_for_the_requester_and_for_the_person_who_confirmed_it_only()
+    {
+        var s = await StartUpAsync();
+        var first = await AskAsync(s, FirstSlot);
+
+        (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/upcoming", Erika, expected: HttpStatusCode.OK)).EnumerateArray().ShouldBeEmpty(); // only a request so far
+        await SendAsync(s.Api, HttpMethod.Post, $"/api/office-hours/team/requests/{first}/confirm", It, expected: HttpStatusCode.NoContent);
+
+        var asked = (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/upcoming", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        asked.GetProperty("id").GetGuid().ShouldBe(first);
+        asked.GetProperty("role").GetString().ShouldBe("requester");
+        asked.GetProperty("otherName").GetString().ShouldBe("Ingo IT");
+        var confirmed = (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/upcoming", It, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        confirmed.GetProperty("role").GetString().ShouldBe("confirmer");
+        confirmed.GetProperty("otherName").GetString().ShouldBe("Erika Mustermann");
+        (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/upcoming", Ben, expected: HttpStatusCode.OK)).EnumerateArray().ShouldBeEmpty(); // a colleague of the team who did not confirm it
+    }
+
+    [Fact]
     public async Task A_topic_with_persons_is_answered_by_them_only()
     {
         var s = await StartUpAsync();

@@ -10,7 +10,8 @@ import { ProfileService } from '../../core/profile.service';
 import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
-import { buildTasks, upcomingAppointments } from './home-logic';
+import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
+import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { ChecklistApi } from '../checklists/checklist.api';
 import { QuizApi } from '../quiz/quiz.api';
@@ -39,6 +40,8 @@ export class HomePage {
   protected readonly firstName = inject(ProfileService).firstName;
 
   private readonly absences = signal<Absence[]>([]);
+  private readonly officeHours = signal<Upcoming[]>([]);
+  private readonly officeHoursApi = inject(OfficeHoursApi);
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
@@ -65,13 +68,15 @@ export class HomePage {
     }),
   );
 
-  protected readonly appointments = computed(() => upcomingAppointments(this.absences(), todayIso()));
+  protected readonly appointments = computed(() => nextAppointments(upcomingAppointments(this.absences(), todayIso()), officeHourAppointments(this.officeHours(), new Date())));
 
   constructor() {
     const privileges = this.auth.privileges();
     if (privileges.has('absence:read-own')) {
       void this.absencesApi.list().then((list) => this.absences.set(list), () => undefined);
     }
+    // Confirmed office hours: the ones asked for and the ones confirmed (needs no right: it only lists the own).
+    void this.officeHoursApi.upcoming().then((list) => this.officeHours.set(list), () => undefined);
     void this.checklistApi.myTasks().then((list) => this.openTasks.set(list.length), () => undefined);
     if (privileges.has('quiz:take-own')) {
       void this.quizApi.mine().then(

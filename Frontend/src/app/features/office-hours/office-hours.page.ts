@@ -1,10 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { todayIso } from '../../core/dates';
 import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
 import {
   Away,
   MyRequest,
+  Occurrence,
   Offer,
   OfficeHoursApi,
   Rule,
@@ -23,8 +25,16 @@ import {
   statusLabel,
   timeLabel,
 } from './office-hours.api';
+import { DayMark, MonthGrid, shiftMonth } from './month-grid';
 
 type Tab = 'ask' | 'mine' | 'team-requests' | 'team-calendar' | 'team-rules' | 'team-away';
+
+/** A calendar date (ISO) some days later or earlier; counts calendar days, so a change of the clock does not shift it. */
+const shiftDays = (iso: string, days: number): string => {
+  const d = new Date(iso + 'T00:00:00');
+  d.setDate(d.getDate() + days);
+  return localDate(d);
+};
 
 const emptyRule = (topicId: string): RuleDraft => ({
   id: null,
@@ -52,7 +62,7 @@ const emptyRule = (topicId: string): RuleDraft => ({
  */
 @Component({
   selector: 'app-office-hours',
-  imports: [...PAGE_UI],
+  imports: [...PAGE_UI, MonthGrid],
   templateUrl: './office-hours.page.html',
 })
 export class OfficeHoursPage {
@@ -82,16 +92,33 @@ export class OfficeHoursPage {
   protected readonly departmentId = signal('');
   protected readonly topicId = signal('');
   protected readonly topics = computed(() => this.offers()?.find((o) => o.id === this.departmentId())?.topics ?? []);
-  protected readonly from = signal(localDate(new Date()));
+  protected readonly today = signal(todayIso());
+  /** First day of the month the booking calendar shows. */
+  protected readonly month = signal(todayIso().slice(0, 8) + '01');
+  /** The service shows at most this many days ahead; the calendar stops at the month this day is in. */
+  protected readonly lastMonth = computed(() => shiftDays(this.today(), 60).slice(0, 8) + '01');
   protected readonly slots = signal<Slot[] | null>(null);
-  protected readonly days = computed(() => {
+  protected readonly selectedDay = signal<string | null>(null);
+  protected readonly slotsByDay = computed(() => {
     const byDay = new Map<string, Slot[]>();
     for (const slot of this.slots() ?? []) {
       const key = localDate(slot.start);
       byDay.set(key, [...(byDay.get(key) ?? []), slot]);
     }
-    return [...byDay.entries()].map(([date, list]) => ({ date, slots: list }));
+    return byDay;
   });
+  protected readonly slotMarks = computed(() => {
+    const marks: Record<string, DayMark[]> = {};
+    for (const [date, list] of this.slotsByDay()) {
+      const free = list.filter((s) => !s.requestedByMe).length;
+      marks[date] = [
+        ...(free > 0 ? [{ text: free + (free === 1 ? ' Termin frei' : ' Termine frei'), tone: 'free' as const }] : []),
+        ...(list.some((s) => s.requestedByMe) ? [{ text: 'angefragt', tone: 'info' as const }] : []),
+      ];
+    }
+    return marks;
+  });
+  protected readonly daySlots = computed(() => (this.selectedDay() ? (this.slotsByDay().get(this.selectedDay()!) ?? []) : []));
   protected readonly chosen = signal<Slot | null>(null);
   protected readonly note = signal('');
   protected readonly callback = signal('');
@@ -106,6 +133,19 @@ export class OfficeHoursPage {
   protected readonly deciding = signal<{ id: string; reason: string } | null>(null);
   protected readonly calendar = signal<TeamCalendar | null>(null);
   protected readonly rules = signal<Rule[]>([]);
+  /** The month view where the team maintains its office hours: first day of the month, the days of the rules in it and the picked day. */
+  protected readonly ruleMonth = signal(todayIso().slice(0, 8) + '01');
+  protected readonly occurrences = signal<Occurrence[]>([]);
+  protected readonly ruleDay = signal<string | null>(null);
+  protected readonly occurrenceMarks = computed(() => {
+    const marks: Record<string, DayMark[]> = {};
+    for (const o of this.occurrences()) {
+      const tone: DayMark['tone'] = o.cancelled ? 'off' : o.requested > 0 ? 'busy' : 'free';
+      marks[o.date] = [...(marks[o.date] ?? []), { text: `${o.startTime.slice(0, 5)} ${o.topicName}`, tone }];
+    }
+    return marks;
+  });
+  protected readonly dayOccurrences = computed(() => this.occurrences().filter((o) => o.date === this.ruleDay()));
   protected readonly ruleDraft = signal<RuleDraft | null>(null);
   protected readonly away = signal<Away[]>([]);
   protected readonly awayDraft = signal({ from: localDate(new Date()), to: localDate(new Date()), topicId: '' });
@@ -153,7 +193,7 @@ export class OfficeHoursPage {
           break;
         }
         case 'team-rules':
-          this.rules.set(await this.api.rules(this.teamId()));
+          await this.reloadRules();
           break;
         case 'team-away':
           this.away.set(await this.api.myAway());
@@ -174,29 +214,55 @@ export class OfficeHoursPage {
     this.topicId.set('');
     this.slots.set(null);
     this.chosen.set(null);
+    this.selectedDay.set(null);
   }
 
   protected selectTopic(event: Event): void {
     this.topicId.set((event.target as HTMLSelectElement).value);
     this.chosen.set(null);
-    void this.loadSlots();
+    this.selectedDay.set(null);
+    this.month.set(this.today().slice(0, 8) + '01');
+    void this.loadSlots(true);
   }
 
-  protected shiftWeek(days: number): void {
-    const date = new Date(this.from() + 'T00:00:00');
-    date.setDate(date.getDate() + days);
-    this.from.set(localDate(date));
-    void this.loadSlots();
+  protected changeMonth(month: string): void {
+    this.month.set(month);
+    this.chosen.set(null);
+    this.selectedDay.set(null);
+    void this.loadSlots(false);
   }
 
-  protected async loadSlots(): Promise<void> {
+  protected pickDay(date: string): void {
+    this.selectedDay.set(date);
+    this.chosen.set(null);
+  }
+
+  /** Loads the free slots of the shown month (from today on, at most 60 days ahead); with `jump` the first day with a free slot is selected. */
+  protected async loadSlots(jump: boolean): Promise<void> {
     if (!this.departmentId() || !this.topicId()) {
       return;
     }
-    const first = new Date(this.from() + 'T00:00:00');
-    const last = new Date(first);
-    last.setDate(last.getDate() + 13);
-    await this.action.run(async () => this.slots.set(await this.api.slots(this.departmentId(), this.topicId(), localDate(first), localDate(last))));
+    await this.action.run(async () => {
+      this.slots.set(await this.fetchMonth());
+      if (jump) {
+        this.selectFirstDay();
+      }
+    });
+  }
+
+  private async fetchMonth(): Promise<Slot[]> {
+    const monthStart = this.month();
+    const monthEnd = shiftMonth(monthStart, 1);
+    const first = monthStart > this.today() ? monthStart : this.today();
+    const limit = shiftDays(this.today(), 60);
+    const last = shiftDays(monthEnd, -1);
+    const to = last < limit ? last : limit;
+    return first > to ? [] : this.api.slots(this.departmentId(), this.topicId(), first, to);
+  }
+
+  private selectFirstDay(): void {
+    const first = [...this.slotsByDay().keys()].sort()[0];
+    this.selectedDay.set(first ?? null);
   }
 
   protected choose(slot: Slot): void {
@@ -233,10 +299,7 @@ export class OfficeHoursPage {
   }
 
   private async loadSlotsQuietly(): Promise<void> {
-    const first = new Date(this.from() + 'T00:00:00');
-    const last = new Date(first);
-    last.setDate(last.getDate() + 13);
-    this.slots.set(await this.api.slots(this.departmentId(), this.topicId(), localDate(first), localDate(last)));
+    this.slots.set(await this.fetchMonth());
   }
 
   protected async cancel(request: MyRequest): Promise<void> {
@@ -304,6 +367,61 @@ export class OfficeHoursPage {
   }
 
   // ---- rules
+  /** Rules and the days they take place in the shown month (a week more at both ends: the grid shows the days next to the month). */
+  private async reloadRules(): Promise<void> {
+    this.rules.set(await this.api.rules(this.teamId()));
+    const start = this.ruleMonth();
+    const from = shiftDays(start, -7);
+    const to = shiftDays(shiftMonth(start, 1), 6);
+    this.occurrences.set(await this.api.occurrences(this.teamId(), from, to));
+  }
+
+  protected async changeRuleMonth(month: string): Promise<void> {
+    this.ruleMonth.set(month);
+    this.ruleDay.set(null);
+    await this.action.run(() => this.reloadRules());
+  }
+
+  protected pickRuleDay(date: string): void {
+    this.ruleDay.set(date);
+  }
+
+  /** A new office hour on the picked day: the day is the first date and sets the weekday, the day of the month and "n-th weekday" of the repetition. */
+  protected newRuleOn(date: string): void {
+    const [y, m, d] = date.split('-').map(Number);
+    const weekday = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+    this.newRule();
+    this.ruleDraft.update((draft) => (draft ? { ...draft, startDate: date, weekdays: [weekday], weekday, day: d, nth: Math.ceil(d / 7) } : draft));
+  }
+
+  protected editRuleOf(o: Occurrence): void {
+    const rule = this.rules().find((r) => r.id === o.ruleId);
+    if (rule) {
+      this.editRule(rule);
+    }
+  }
+
+  protected async cancelOccurrence(o: Occurrence): Promise<void> {
+    await this.action.run(async () => {
+      await this.api.cancelDate(this.teamId(), o.ruleId, o.date);
+      await this.reloadRules();
+    }, `Der Termin am ${formatDate(o.date)} entfällt. Anfragen dafür werden abgesagt.`);
+  }
+
+  protected async restoreOccurrence(o: Occurrence): Promise<void> {
+    await this.action.run(async () => {
+      await this.api.restoreDate(this.teamId(), o.ruleId, o.date);
+      await this.reloadRules();
+    }, `Der Termin am ${formatDate(o.date)} wird wieder angeboten.`);
+  }
+
+  protected async deleteRuleOf(o: Occurrence): Promise<void> {
+    const rule = this.rules().find((r) => r.id === o.ruleId);
+    if (rule) {
+      await this.deleteRule(rule);
+    }
+  }
+
   protected newRule(): void {
     this.ruleDraft.set(emptyRule(this.team()?.topics.find((t) => t.isActive)?.id ?? ''));
   }
@@ -352,7 +470,7 @@ export class OfficeHoursPage {
     }
     const done = await this.action.run(async () => {
       await this.api.saveRule(this.teamId(), draft);
-      this.rules.set(await this.api.rules(this.teamId()));
+      await this.reloadRules();
     }, 'Die Sprechstunde ist gespeichert.');
     if (done) {
       this.ruleDraft.set(null);
@@ -362,7 +480,7 @@ export class OfficeHoursPage {
   protected async deleteRule(rule: Rule): Promise<void> {
     await this.action.run(async () => {
       await this.api.deleteRule(this.teamId(), rule.id);
-      this.rules.set(await this.api.rules(this.teamId()));
+      await this.reloadRules();
     }, 'Die Sprechstunde ist entfernt. Offene Anfragen dafür werden abgesagt.');
   }
 
@@ -375,14 +493,14 @@ export class OfficeHoursPage {
     }
     await this.action.run(async () => {
       await this.api.cancelDate(this.teamId(), rule.id, date);
-      this.rules.set(await this.api.rules(this.teamId()));
+      await this.reloadRules();
     }, `Der Termin am ${formatDate(date)} entfällt. Anfragen dafür werden abgesagt.`);
   }
 
   protected async restoreDate(rule: Rule, date: string): Promise<void> {
     await this.action.run(async () => {
       await this.api.restoreDate(this.teamId(), rule.id, date);
-      this.rules.set(await this.api.rules(this.teamId()));
+      await this.reloadRules();
     });
   }
 

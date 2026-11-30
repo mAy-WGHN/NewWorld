@@ -7,6 +7,7 @@ import { OfficeHoursAdminPage } from './office-hours-admin.page';
 import {
   AdminDepartment,
   MyRequest,
+  Occurrence,
   Offer,
   OfficeHoursApi,
   Rule,
@@ -80,7 +81,7 @@ describe('office hour helpers', () => {
 describe('OfficeHoursPage', () => {
   type Api = Record<
     | 'teams' | 'offers' | 'slots' | 'ask' | 'myRequests' | 'cancel' | 'ics' | 'calendar' | 'teamRequests' | 'confirm' | 'decline' | 'rules' | 'saveRule' | 'deleteRule'
-    | 'cancelDate' | 'restoreDate' | 'myAway' | 'addAway' | 'deleteAway',
+    | 'occurrences' | 'cancelDate' | 'restoreDate' | 'myAway' | 'addAway' | 'deleteAway',
     ReturnType<typeof vi.fn>
   >;
   let api: Api;
@@ -159,6 +160,8 @@ describe('OfficeHoursPage', () => {
   };
 
   beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-12-01T10:00:00'));
     api = {
       teams: vi.fn().mockResolvedValue([]),
       offers: vi.fn().mockResolvedValue(offers),
@@ -175,6 +178,10 @@ describe('OfficeHoursPage', () => {
       confirm: vi.fn().mockResolvedValue(undefined),
       decline: vi.fn().mockResolvedValue(undefined),
       rules: vi.fn().mockResolvedValue([rule({ cancelledDates: ['2026-12-15'] })]),
+      occurrences: vi.fn().mockResolvedValue([
+        { ruleId: 'r1', topicId: 't1', topicName: 'Datenschutz', date: '2026-12-08', startTime: '13:00:00', endTime: '14:00:00', cancelled: false, requested: 2, confirmed: 1 },
+        { ruleId: 'r1', topicId: 't1', topicName: 'Datenschutz', date: '2026-12-22', startTime: '13:00:00', endTime: '14:00:00', cancelled: true, requested: 0, confirmed: 0 },
+      ] satisfies Occurrence[]),
       saveRule: vi.fn().mockResolvedValue(undefined),
       deleteRule: vi.fn().mockResolvedValue(undefined),
       cancelDate: vi.fn().mockResolvedValue(undefined),
@@ -184,6 +191,8 @@ describe('OfficeHoursPage', () => {
       deleteAway: vi.fn().mockResolvedValue(undefined),
     };
   });
+
+  afterEach(() => vi.useRealTimers());
 
   it('tells that the appointment is by phone and that a request is no promise, and offers only the tabs for asking to a person without a team', async () => {
     await create();
@@ -200,11 +209,42 @@ describe('OfficeHoursPage', () => {
     await type('[data-testid="topic"]', 't2', 'change');
 
     expect(api.slots).toHaveBeenCalledWith('d1', 't2', expect.any(String), expect.any(String));
-    expect(all('[data-testid="day"]')).toHaveLength(2);
+    expect(q('[data-testid="booking-calendar"]')).not.toBeNull();
+    // the calendar marks the days with free slots and the first of them is open
+    expect(q('[data-date="2026-12-08"]')!.textContent).toContain('1 Termin frei');
+    expect(q('[data-date="2026-12-08"]')!.textContent).toContain('angefragt');
+    expect(q('[data-date="2026-12-15"]')!.textContent).toContain('1 Termin frei');
     const slots = all('[data-testid="slot"]');
-    expect(slots).toHaveLength(3);
+    expect(slots).toHaveLength(2);
     expect(slots[1].textContent).toContain('angefragt');
     expect((slots[1] as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it('shows the free slots of another month after switching the month and of the day that was picked', async () => {
+    api.slots.mockImplementation(async (_d: string, _t: string, from: string) => (from.startsWith('2027-01') ? [slot('2027-01-12T12:00:00Z')] : [slot('2026-12-08T12:00:00Z')]));
+    await create();
+    await type('[data-testid="department"]', 'd1', 'change');
+    await type('[data-testid="topic"]', 't2', 'change');
+    expect(q('[data-testid="month-title"]')!.textContent).toBe('Dezember 2026');
+    expect(q<HTMLButtonElement>('[data-action="previous-month"]')!.disabled).toBe(true); // nothing before today
+
+    await click(q('[data-action="next-month"]'));
+
+    expect(q('[data-testid="month-title"]')!.textContent).toBe('Januar 2027');
+    expect(api.slots).toHaveBeenLastCalledWith('d1', 't2', '2027-01-01', '2027-01-30');
+    expect(all('[data-testid="slot"]')).toHaveLength(0); // nothing picked in the new month yet
+    await click(q('[data-date="2027-01-12"]'));
+    expect(all('[data-testid="slot"]')).toHaveLength(1);
+    expect(q('[data-testid="day"]')!.textContent).toContain('12.01.2027');
+  });
+
+  it('does not offer months beyond what the service shows (60 days)', async () => {
+    await create();
+    await type('[data-testid="department"]', 'd1', 'change');
+    await type('[data-testid="topic"]', 't2', 'change');
+    await click(q('[data-action="next-month"]'));
+
+    expect(q<HTMLButtonElement>('[data-action="next-month"]')!.disabled).toBe(true);
   });
 
   it('asks only with a note and a callback number and says "Anfrage", not "gebucht"', async () => {
@@ -371,6 +411,55 @@ describe('OfficeHoursPage', () => {
 
     await click(q('[data-action="remove-away"]'));
     expect(api.deleteAway).toHaveBeenCalledWith('a1');
+  });
+
+  it('maintains the office hours in a month view: days with marks, cancel and restore one day, change or remove the repetition', async () => {
+    await create([team]);
+    await click(q('[data-tab="team-rules"]'));
+
+    expect(api.occurrences).toHaveBeenCalledWith('d1', '2026-11-24', '2027-01-07');
+    expect(q('[data-date="2026-12-08"]')!.textContent).toContain('13:00 Datenschutz');
+    expect(q('[data-date="2026-12-22"]')!.textContent).toContain('13:00 Datenschutz');
+
+    await click(q('[data-date="2026-12-08"]'));
+    expect(q('[data-testid="occurrence-counts"]')!.textContent).toContain('2 offene Anfragen, 1 bestätigt');
+    await click(q('[data-action="cancel-occurrence"]'));
+    expect(api.cancelDate).toHaveBeenCalledWith('d1', 'r1', '2026-12-08');
+
+    await click(q('[data-date="2026-12-22"]'));
+    expect(q('[data-testid="occurrence-counts"]')!.textContent).toContain('Entfällt an diesem Tag');
+    await click(q('[data-action="restore-occurrence"]'));
+    expect(api.restoreDate).toHaveBeenCalledWith('d1', 'r1', '2026-12-22');
+
+    await click(q('[data-action="edit-occurrence-rule"]'));
+    expect(q<HTMLInputElement>('[data-testid="rule-date"]')!.value).toBe('2026-12-01');
+    await click(q('[data-action="delete-occurrence-rule"]'));
+    expect(api.deleteRule).toHaveBeenCalledWith('d1', 'r1');
+  });
+
+  it('starts a new office hour on the picked day with its weekday, day of the month and n-th weekday', async () => {
+    await create([team]);
+    await click(q('[data-tab="team-rules"]'));
+
+    await click(q('[data-date="2026-12-17"]')); // a Thursday, the third of the month
+    expect(q('[data-testid="no-day-rules"]')).not.toBeNull();
+    await click(q('[data-action="new-rule-on"]'));
+
+    expect(q<HTMLInputElement>('[data-testid="rule-date"]')!.value).toBe('2026-12-17');
+    expect(q<HTMLInputElement>('[data-weekday="4"]')!.checked).toBe(true);
+    expect(q<HTMLInputElement>('[data-weekday="2"]')!.checked).toBe(false);
+    await click(q('[data-testid="rule-save"]'));
+    expect(api.saveRule.mock.calls[0][1]).toMatchObject({ id: null, startDate: '2026-12-17', weekdays: [4], weekday: 4, day: 17, nth: 3 });
+  });
+
+  it('loads the days of another month when the month is switched', async () => {
+    await create([team]);
+    await click(q('[data-tab="team-rules"]'));
+
+    await click(q('[data-action="next-month"]'));
+
+    expect(q('[data-testid="month-title"]')!.textContent).toBe('Januar 2027');
+    expect(api.occurrences).toHaveBeenLastCalledWith('d1', '2026-12-25', '2027-02-07');
   });
 
   it('says what the service refuses', async () => {

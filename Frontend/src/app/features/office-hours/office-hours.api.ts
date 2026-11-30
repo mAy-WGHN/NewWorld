@@ -68,6 +68,32 @@ export interface Away {
   topicName: string | null;
 }
 
+/** A confirmed appointment of the person: `role` says whether they asked for it or confirmed it; `otherName` is the other person. */
+export interface Upcoming {
+  id: string;
+  start: string;
+  end: string;
+  departmentName: string;
+  topicName: string;
+  role: 'requester' | 'confirmer';
+  otherName: string;
+  callbackNumber: string;
+  outlookLink: string;
+}
+
+/** One day of one rule in the month view of the team. */
+export interface Occurrence {
+  ruleId: string;
+  topicId: string;
+  topicName: string;
+  date: string;
+  startTime: string;
+  endTime: string;
+  cancelled: boolean;
+  requested: number;
+  confirmed: number;
+}
+
 export interface TeamCalendar {
   requests: TeamRequest[];
   away: Away[];
@@ -204,6 +230,16 @@ export class OfficeHoursApi {
 
   myRequests(): Promise<MyRequest[]> {
     return this.get<MyRequest[]>('/my-requests');
+  }
+
+  /** The next confirmed appointments of the person (asked for or confirmed), for the start page. */
+  upcoming(): Promise<Upcoming[]> {
+    return this.get<Upcoming[]>('/upcoming');
+  }
+
+  /** The days the office hours of a department take place (month view of the team). */
+  occurrences(departmentId: string, from: string, to: string): Promise<Occurrence[]> {
+    return this.get<Occurrence[]>(`/team/${departmentId}/occurrences`, new HttpParams().set('from', from).set('to', to));
   }
 
   cancel(id: string, reason = ''): Promise<unknown> {
