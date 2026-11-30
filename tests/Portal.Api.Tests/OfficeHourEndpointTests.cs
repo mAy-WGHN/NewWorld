@@ -119,6 +119,16 @@ public sealed class OfficeHourEndpointTests(PostgresFixture postgres) : IClassFi
         await SendAsync(s.Api, HttpMethod.Put, $"/api/office-hours/admin/topics/{Guid.NewGuid()}", Hanna, new { name = "x", personIds = new List<Guid>() }, HttpStatusCode.NotFound);
     }
 
+    [Fact]
+    public async Task The_administration_finds_people_for_the_topics_by_name()
+    {
+        var s = await StartUpAsync(withRule: false);
+
+        (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/admin/people?query=Beis", Hanna, expected: HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("name").GetString().ShouldBe("Ben Beispiel");
+        (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/admin/people?query=B", Hanna, expected: HttpStatusCode.OK)).GetArrayLength().ShouldBe(0); // too short
+        await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/admin/people?query=Beis", Erika, expected: HttpStatusCode.Forbidden);
+    }
+
     // ------------------------------------------------------------------ slots and requests
 
     [Fact]

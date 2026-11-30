@@ -1,0 +1,435 @@
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
+<wghn-page-head title="Sprechstunden" />
+
+<nav class="mb-5 flex flex-wrap gap-2" aria-label="Bereiche">
+  @for (t of tabs(); track t.id) {
+    <button mat-stroked-button type="button" [attr.aria-pressed]="tab() === t.id" [attr.data-tab]="t.id" (click)="open(t.id)">{{ t.label }}</button>
+  }
+</nav>
+
+<wghn-action-messages [state]="action" />
+
+@if (tab().startsWith('team-') && teams().length > 1) {
+  <label class="mb-4 flex items-center gap-2 font-medium">
+    Abteilung
+    <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="team-select" (change)="selectTeam($event)">
+      @for (t of teams(); track t.id) {
+        <option [value]="t.id" [selected]="t.id === teamId()">{{ t.name }}</option>
+      }
+    </select>
+  </label>
+}
+
+<!-- ============================================================ ask -->
+@if (tab() === 'ask') {
+  <p class="m-0 mb-4 text-on-surface-variant" data-testid="phone-info">
+    Hier fragst du einen Termin bei einer Abteilung des Head Office an, um Themen zu besprechen, die nicht akut sind. Die Sprechstunden finden <strong>telefonisch</strong> statt.
+    Eine Anfrage ist <strong>noch keine Zusage</strong>: Das Team bestätigt oder lehnt ab und du bekommst eine Mitteilung.
+  </p>
+  @if (offers(); as list) {
+    @if (list.length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="no-offers">Im Moment bietet noch keine Abteilung Sprechstunden an.</p>
+    } @else {
+      <div class="mb-4 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 font-medium">
+          Abteilung
+          <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="department" (change)="selectDepartment($event)">
+            <option value="" [selected]="!departmentId()">Abteilung wählen</option>
+            @for (o of list; track o.id) {
+              <option [value]="o.id" [selected]="o.id === departmentId()">{{ o.name }}</option>
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Thema
+          <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="topic" [disabled]="!departmentId()" (change)="selectTopic($event)">
+            <option value="" [selected]="!topicId()">Thema wählen</option>
+            @for (t of topics(); track t.id) {
+              <option [value]="t.id" [selected]="t.id === topicId()">{{ t.name }}</option>
+            }
+          </select>
+        </label>
+      </div>
+
+      @if (topicId()) {
+        <section class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="slots-title">
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 id="slots-title" class="m-0 text-xl font-semibold">Freie Termine</h2>
+            <div class="flex gap-2">
+              <button mat-stroked-button type="button" data-action="earlier" (click)="shiftWeek(-14)">Früher</button>
+              <button mat-stroked-button type="button" data-action="later" (click)="shiftWeek(14)">Später</button>
+            </div>
+          </div>
+          @if (slots() !== null) {
+            @if (days().length === 0) {
+              <p class="m-0 text-on-surface-variant" data-testid="no-slots">In diesem Zeitraum gibt es keine freien Termine.</p>
+            }
+            @for (d of days(); track d.date) {
+              <div class="mb-3" data-testid="day">
+                <strong>{{ dayLabel(d.date) }}</strong>
+                <div class="mt-1 flex flex-wrap gap-2">
+                  @for (s of d.slots; track s.start) {
+                    <button
+                      mat-stroked-button
+                      type="button"
+                      data-testid="slot"
+                      [attr.aria-pressed]="chosen()?.start === s.start"
+                      [disabled]="s.requestedByMe"
+                      (click)="choose(s)"
+                    >
+                      {{ timeLabel(s.start) }}{{ s.requestedByMe ? ' (angefragt)' : '' }}
+                    </button>
+                  }
+                </div>
+              </div>
+            }
+          } @else {
+            <wghn-loading />
+          }
+        </section>
+      }
+
+      @if (chosen(); as c) {
+        <form class="rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="ask-form" (submit)="$event.preventDefault(); ask()">
+          <h2 class="m-0 mb-1 text-lg font-medium">Termin anfragen: {{ dateTimeLabel(c.start) }}</h2>
+          <p class="m-0 mb-3 text-sm text-on-surface-variant">Das Team ruft dich zum Termin telefonisch an. Anliegen und Nummer sieht nur das Team der Abteilung.</p>
+          <label class="mb-3 block font-medium">
+            Dein Anliegen (Pflicht)
+            <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="3" maxlength="1000" data-testid="note" [value]="note()" (input)="setNote($event)"></textarea>
+          </label>
+          <label class="mb-3 flex max-w-80 flex-col gap-1 font-medium">
+            Rückrufnummer (Pflicht)
+            <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="tel" maxlength="40" data-testid="callback" [value]="callback()" (input)="setCallback($event)" />
+          </label>
+          <button mat-flat-button type="submit" data-testid="ask-button" [disabled]="busy()">Termin anfragen</button>
+        </form>
+      }
+    }
+  } @else {
+    <wghn-loading />
+  }
+}
+
+<!-- ============================================================ mine -->
+@if (tab() === 'mine') {
+  @if (mine(); as list) {
+    @if (list.length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="no-requests">Du hast noch keinen Termin angefragt.</p>
+    }
+    <div class="flex flex-col gap-2.5" role="list">
+      @for (r of list; track r.id) {
+        <wghn-row-card [attention]="r.status === 'requested'" data-testid="my-request">
+          <div class="flex flex-wrap items-start justify-between gap-3">
+            <div class="min-w-0">
+              <strong>{{ r.departmentName }}: {{ r.topicName }}</strong>
+              <small class="block text-on-surface-variant">{{ dateTimeLabel(r.start) }} · telefonisch</small>
+              <small class="mt-1 block">
+                <span class="rounded-full bg-surface-container px-2 py-0.5 font-semibold" data-testid="status-chip">{{ statusLabel(r.status) }}</span>
+                @if (r.status === 'requested') {
+                  <span class="text-on-surface-variant"> Noch keine Zusage, das Team antwortet.</span>
+                }
+                @if (r.status === 'confirmed' && r.confirmedByName) {
+                  <span> von {{ r.confirmedByName }}, du wirst unter {{ r.callbackNumber }} angerufen.</span>
+                }
+                @if (r.decisionReason) {
+                  <span class="text-on-surface-variant" data-testid="reason"> {{ r.decisionReason }}</span>
+                }
+              </small>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              @if (r.status === 'confirmed' || r.status === 'requested') {
+                <a mat-stroked-button [href]="r.outlookLink" target="_blank" rel="noopener noreferrer" data-action="outlook">In meinen Kalender (Teams)</a>
+                <button mat-stroked-button type="button" data-action="ics" (click)="downloadIcs(r.id)">Datei (.ics)</button>
+              }
+              @if (r.canCancel) {
+                <button mat-stroked-button type="button" data-action="cancel" [disabled]="busy()" (click)="cancel(r)">{{ confirmCancel() === r.id ? 'Wirklich stornieren?' : 'Stornieren' }}</button>
+              }
+            </div>
+          </div>
+        </wghn-row-card>
+      }
+    </div>
+    <p class="m-0 mt-3 text-sm text-on-surface-variant">Stornieren ist bis 24 Stunden vor dem Termin möglich.</p>
+  } @else {
+    <wghn-loading />
+  }
+}
+
+<!-- ============================================================ team: requests -->
+@if (tab() === 'team-requests') {
+  @if (teamRequests().length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-team-requests">Keine offenen Anfragen.</p>
+  }
+  <div class="flex flex-col gap-2.5" role="list">
+    @for (r of teamRequests(); track r.id) {
+      <wghn-row-card [attention]="true" data-testid="team-request">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong>{{ r.requesterName }} · {{ r.topicName }}</strong>
+            <small class="block text-on-surface-variant">{{ dateTimeLabel(r.start) }}</small>
+            <small class="mt-1 block" data-testid="request-note">{{ r.note }}</small>
+            <small class="block text-on-surface-variant">Rückruf: {{ r.callbackNumber }}</small>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            @if (r.canAnswer) {
+              @if (deciding()?.id === r.id) {
+                <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="500" placeholder="Begründung" aria-label="Begründung" data-testid="reason-input" [value]="deciding()!.reason" (input)="setReason($event)" />
+                <button mat-stroked-button type="button" data-action="decline-confirm" [disabled]="busy()" (click)="decline(r)">Ablehnen</button>
+                <button mat-button type="button" (click)="deciding.set(null)">Abbrechen</button>
+              } @else {
+                <button mat-flat-button type="button" data-action="confirm" [disabled]="busy()" (click)="confirm(r)">Bestätigen</button>
+                <button mat-stroked-button type="button" data-action="decline" [disabled]="busy()" (click)="startDecline(r)">Ablehnen</button>
+              }
+            } @else {
+              <small class="text-on-surface-variant" data-testid="not-yours">Dieses Thema beantworten andere im Team.</small>
+            }
+          </div>
+        </div>
+      </wghn-row-card>
+    }
+  </div>
+}
+
+<!-- ============================================================ team: calendar -->
+@if (tab() === 'team-calendar') {
+  @if (calendar(); as c) {
+    <section class="mb-6" aria-labelledby="appointments-title">
+      <h2 id="appointments-title" class="m-0 mb-2 text-xl font-semibold">Die nächsten 30 Tage</h2>
+      @if (c.requests.length === 0) {
+        <p class="m-0 text-on-surface-variant" data-testid="no-appointments">Keine Termine und Anfragen.</p>
+      }
+      <div class="flex flex-col gap-2.5" role="list">
+        @for (r of c.requests; track r.id) {
+          <wghn-row-card [attention]="r.status === 'requested'" data-testid="appointment">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
+                <strong>{{ dateTimeLabel(r.start) }} · {{ r.topicName }}</strong>
+                <small class="block text-on-surface-variant">
+                  {{ r.requesterName }} ·
+                  <span data-testid="appointment-status">{{ r.status === 'confirmed' ? 'bestätigt von ' + r.confirmedByName : 'angefragt, noch nicht beantwortet' }}</span>
+                </small>
+                <small class="block">{{ r.note }}</small>
+              </div>
+              @if (r.status === 'confirmed' && r.canAnswer) {
+                <button mat-stroked-button type="button" data-action="cancel-appointment" [disabled]="busy()" (click)="cancelAppointment(r)">Termin absagen</button>
+              }
+            </div>
+          </wghn-row-card>
+        }
+      </div>
+    </section>
+    <section aria-labelledby="away-title">
+      <h2 id="away-title" class="m-0 mb-2 text-xl font-semibold">Außer Haus</h2>
+      @if (c.away.length === 0) {
+        <p class="m-0 text-on-surface-variant">Niemand im Team ist in den nächsten 30 Tagen außer Haus eingetragen.</p>
+      }
+      <ul class="m-0 list-none p-0" data-testid="away-list">
+        @for (a of c.away; track a.id) {
+          <li class="py-1" data-testid="away-row">
+            <strong>{{ a.name }}</strong>: Außer Haus {{ formatDate(a.from) }} bis {{ formatDate(a.to) }}{{ a.topicName ? ' (nur ' + a.topicName + ')' : '' }}
+          </li>
+        }
+      </ul>
+    </section>
+  } @else {
+    <wghn-loading />
+  }
+}
+
+<!-- ============================================================ team: rules -->
+@if (tab() === 'team-rules') {
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="m-0 text-sm text-on-surface-variant">Die Sprechstunden deiner Abteilung. Einzelne Termine kannst du absagen, ohne die Regel zu löschen.</p>
+    <button mat-flat-button type="button" data-action="new-rule" [disabled]="busy()" (click)="newRule()">+ Sprechstunde</button>
+  </div>
+
+  @if (ruleDraft(); as f) {
+    <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="rule-form" (submit)="$event.preventDefault(); saveRule()">
+      <h2 class="m-0 mb-3 text-lg font-medium">{{ f.id ? 'Sprechstunde bearbeiten' : 'Sprechstunde anlegen' }}</h2>
+      <div class="mb-3 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 font-medium">
+          Thema
+          <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-topic" (change)="setRule('topicId', $event)">
+            @for (t of team()?.topics ?? []; track t.id) {
+              @if (t.isActive) {
+                <option [value]="t.id" [selected]="t.id === f.topicId">{{ t.name }}</option>
+              }
+            }
+          </select>
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Erster Termin am
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" data-testid="rule-date" [value]="f.startDate" (input)="setRule('startDate', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Von
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="time" data-testid="rule-start" [value]="f.startTime" (input)="setRule('startTime', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Bis
+          <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="time" data-testid="rule-end" [value]="f.endTime" (input)="setRule('endTime', $event)" />
+        </label>
+        <label class="flex flex-col gap-1 font-medium">
+          Minuten je Termin
+          <input class="w-28 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="5" max="240" data-testid="rule-slot" [value]="f.slotMinutes" (input)="setRule('slotMinutes', $event)" />
+        </label>
+      </div>
+      <div class="mb-3 flex flex-wrap items-end gap-3">
+        <label class="flex flex-col gap-1 font-medium">
+          Wiederholung
+          <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-frequency" (change)="setRule('frequency', $event)">
+            <option value="none" [selected]="f.frequency === 'none'">Einmalig</option>
+            <option value="daily" [selected]="f.frequency === 'daily'">Täglich</option>
+            <option value="weekly" [selected]="f.frequency === 'weekly'">Wöchentlich</option>
+            <option value="monthly" [selected]="f.frequency === 'monthly'">Monatlich</option>
+          </select>
+        </label>
+        @if (f.frequency !== 'none') {
+          <label class="flex flex-col gap-1 font-medium">
+            Alle … ({{ f.frequency === 'daily' ? 'Tage' : f.frequency === 'weekly' ? 'Wochen' : 'Monate' }})
+            <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="52" data-testid="rule-interval" [value]="f.interval" (input)="setRule('interval', $event)" />
+          </label>
+        }
+      </div>
+      @if (f.frequency === 'weekly') {
+        <fieldset class="m-0 mb-3 border-0 p-0" data-testid="rule-weekdays">
+          <legend class="mb-1 font-medium">An diesen Wochentagen</legend>
+          <div class="flex flex-wrap gap-3">
+            @for (d of weekdays; track d.value) {
+              <label class="flex items-center gap-1"><input type="checkbox" [checked]="f.weekdays.includes(d.value)" [attr.data-weekday]="d.value" (change)="toggleWeekday(d.value, $event)" />{{ d.short }}</label>
+            }
+          </div>
+        </fieldset>
+      }
+      @if (f.frequency === 'monthly') {
+        <div class="mb-3 flex flex-wrap items-end gap-3">
+          <label class="flex flex-col gap-1 font-medium">
+            Am
+            <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-mode" (change)="setRule('mode', $event)">
+              <option value="dayofmonth" [selected]="f.mode === 'dayofmonth'">Tag des Monats (zum Beispiel 1.)</option>
+              <option value="nthweekday" [selected]="f.mode === 'nthweekday'">n-ten Wochentag (zum Beispiel ersten Montag)</option>
+              <option value="lastday" [selected]="f.mode === 'lastday'">letzten Tag des Monats</option>
+            </select>
+          </label>
+          @if (f.mode === 'dayofmonth') {
+            <label class="flex flex-col gap-1 font-medium">
+              Tag
+              <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="31" data-testid="rule-day" [value]="f.day" (input)="setRule('day', $event)" />
+            </label>
+          }
+          @if (f.mode === 'nthweekday') {
+            <label class="flex flex-col gap-1 font-medium">
+              Der
+              <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-nth" (change)="setRule('nth', $event)">
+                @for (n of [1, 2, 3, 4, 5]; track n) {
+                  <option [value]="n" [selected]="f.nth === n">{{ n === 5 ? 'letzte' : n + '.' }}</option>
+                }
+              </select>
+            </label>
+            <label class="flex flex-col gap-1 font-medium">
+              Wochentag
+              <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-weekday" (change)="setRule('weekday', $event)">
+                @for (d of weekdays; track d.value) {
+                  <option [value]="d.value" [selected]="f.weekday === d.value">{{ d.label }}</option>
+                }
+              </select>
+            </label>
+          }
+        </div>
+      }
+      @if (f.frequency !== 'none') {
+        <div class="mb-3 flex flex-wrap items-end gap-3">
+          <label class="flex flex-col gap-1 font-medium">
+            Ende
+            <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="rule-end-kind" (change)="setRule('end', $event)">
+              <option value="never" [selected]="f.end === 'never'">Nie</option>
+              <option value="until" [selected]="f.end === 'until'">Am Datum</option>
+              <option value="count" [selected]="f.end === 'count'">Nach … Terminen</option>
+            </select>
+          </label>
+          @if (f.end === 'until') {
+            <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" aria-label="Ende am" data-testid="rule-until" [value]="f.until" (input)="setRule('until', $event)" />
+          }
+          @if (f.end === 'count') {
+            <input class="w-24 rounded-xl border border-outline-variant bg-surface px-3 py-2" type="number" min="1" max="1000" aria-label="Zahl der Termine" data-testid="rule-count" [value]="f.count" (input)="setRule('count', $event)" />
+          }
+        </div>
+      }
+      <div class="flex gap-2">
+        <button mat-flat-button type="submit" data-testid="rule-save" [disabled]="busy()">Speichern</button>
+        <button mat-stroked-button type="button" (click)="ruleDraft.set(null)">Abbrechen</button>
+      </div>
+    </form>
+  }
+
+  @if (rules().length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-rules">Noch keine Sprechstunden.</p>
+  }
+  <div class="flex flex-col gap-2.5" role="list">
+    @for (r of rules(); track r.id) {
+      <wghn-row-card data-testid="rule">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div class="min-w-0">
+            <strong>{{ r.topicName }}</strong>
+            <small class="block text-on-surface-variant" data-testid="rule-text">{{ ruleText(r) }} · {{ r.slotMinutes }} Minuten je Termin · angelegt von {{ r.createdByName }}</small>
+            @if (r.cancelledDates.length > 0) {
+              <small class="block" data-testid="cancelled-dates">
+                Entfällt am:
+                @for (d of r.cancelledDates; track d) {
+                  <span class="mr-2">{{ formatDate(d) }} <button type="button" class="bg-transparent underline" [attr.aria-label]="'Termin am ' + formatDate(d) + ' wieder anbieten'" data-action="restore-date" (click)="restoreDate(r, d)">wieder anbieten</button></span>
+                }
+              </small>
+            }
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="flex items-center gap-1" data-testid="cancel-date-form">
+              <input class="rounded-xl border border-outline-variant bg-surface px-2 py-1" type="date" aria-label="Tag, der entfällt" />
+              <button mat-stroked-button type="button" data-action="cancel-date" [disabled]="busy()" (click)="cancelDate(r, $event)">Diesen Tag absagen</button>
+            </span>
+            <button mat-stroked-button type="button" data-action="edit-rule" [disabled]="busy()" (click)="editRule(r)">Bearbeiten</button>
+            <button mat-stroked-button type="button" data-action="delete-rule" [disabled]="busy()" (click)="deleteRule(r)">Entfernen</button>
+          </div>
+        </div>
+      </wghn-row-card>
+    }
+  </div>
+}
+
+<!-- ============================================================ team: away -->
+@if (tab() === 'team-away') {
+  <p class="m-0 mb-4 text-sm text-on-surface-variant">
+    Wenn du „Außer Haus“ bist, entfallen deine Termine in dieser Zeit, ohne dass eine Sprechstunde gelöscht wird. Für Themen, die nur du beantwortest, gibt es dann keine freien Termine.
+    Das Team sieht, dass du außer Haus bist. Du kannst es auf ein Thema beschränken.
+  </p>
+  <form class="mb-6 flex flex-wrap items-end gap-3 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="away-form" (submit)="$event.preventDefault(); addAway()">
+    <label class="flex flex-col gap-1 font-medium">
+      Von
+      <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" data-testid="away-from" [value]="awayDraft().from" (input)="setAway('from', $event)" />
+    </label>
+    <label class="flex flex-col gap-1 font-medium">
+      Bis
+      <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" type="date" data-testid="away-to" [value]="awayDraft().to" (input)="setAway('to', $event)" />
+    </label>
+    <label class="flex flex-col gap-1 font-medium">
+      Für
+      <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="away-topic" (change)="setAway('topicId', $event)">
+        <option value="">Alle Themen</option>
+        @for (t of team()?.topics ?? []; track t.id) {
+          <option [value]="t.id">{{ t.name }}</option>
+        }
+      </select>
+    </label>
+    <button mat-flat-button type="submit" data-testid="away-add" [disabled]="busy()">Außer Haus eintragen</button>
+  </form>
+  @if (away().length === 0) {
+    <p class="m-0 text-on-surface-variant" data-testid="no-away">Du bist im Moment nicht als „Außer Haus“ eingetragen.</p>
+  }
+  <ul class="m-0 list-none p-0">
+    @for (a of away(); track a.id) {
+      <li class="flex flex-wrap items-center gap-3 py-1" data-testid="my-away">
+        <span>{{ formatDate(a.from) }} bis {{ formatDate(a.to) }}{{ a.topicName ? ' (nur ' + a.topicName + ')' : ' (alle Themen)' }}</span>
+        <button mat-stroked-button type="button" data-action="remove-away" [disabled]="busy()" (click)="removeAway(a)">Zurücknehmen</button>
+      </li>
+    }
+  </ul>
+}

@@ -28,4 +28,5 @@ Stand 2026-11-30. Konzept mit dem Projektverantwortlichen abgestimmt (Gespräch 
 
 ## Stand
 
-(wird beim Bauen fortgeschrieben)
+Gebaut (2026-11-30): Backend (Abteilungen je Rolle, Themen mit Personen, Regeln mit Wiederholung, „Außer Haus“, Anfragen, Benachrichtigungen, Kalenderdatei und Outlook-Link, Aufbewahrung 90 Tage) und Oberfläche („Sprechstunden“ unter Erledigen, „Sprechstunden-Abteilungen“ in der Verwaltung).
+Nicht gebaut: automatische Verfügbarkeit aus Abwesenheiten, direkter Eintrag in den Teams-Kalender über Graph, Hinweis auf offene Anfragen in Navigation und Startseite.

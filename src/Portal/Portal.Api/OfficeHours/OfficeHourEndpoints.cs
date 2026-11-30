@@ -19,6 +19,8 @@ public sealed record OfficeHourDepartmentDto(Guid Id, string Name, string RoleNa
 
 public sealed record OfficeHourRoleDto(string Name, int Members);
 
+public sealed record OfficeHourSearchPersonDto(Guid EmployeeId, string Name, string PersonnelNumber);
+
 public sealed record SaveOfficeHourDepartmentRequest(string? Name, string? RoleName, bool? IsActive);
 
 public sealed record SaveOfficeHourTopicRequest(string? Name, bool? IsActive, List<Guid>? PersonIds);
@@ -89,6 +91,21 @@ public static partial class OfficeHourEndpoints
         app.MapGet("/api/office-hours/admin/roles", async (PortalDbContext db, CancellationToken ct) =>
                 Answer.Ok((await db.PersonRoles.AsNoTracking().ToListAsync(ct)).SelectMany(r => r.Roles).GroupBy(r => r, StringComparer.Ordinal)
                     .OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => new OfficeHourRoleDto(g.Key, g.Count()))))
+            .RequireAuthorization(manage);
+
+        // Name search for the topics (who answers them), from the copy of the employees.
+        app.MapGet("/api/office-hours/admin/people", async (string? query, PortalDbContext db, CancellationToken ct) =>
+            {
+                var text = (query ?? string.Empty).Trim();
+                if (text.Length < 2)
+                {
+                    return Answer.Ok(Array.Empty<OfficeHourSearchPersonDto>());
+                }
+
+                var pattern = "%" + EscapeLike(text) + "%";
+                var found = await db.People.AsNoTracking().Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || EF.Functions.ILike(p.PersonnelNumber, pattern, "\\")).OrderBy(p => p.Name).Take(20).ToListAsync(ct);
+                return Answer.Ok(found.Select(p => new OfficeHourSearchPersonDto(p.EmployeeId, p.Name, p.PersonnelNumber)));
+            })
             .RequireAuthorization(manage);
 
         app.MapGet("/api/office-hours/admin/departments", async (OfficeHourService service, PortalDbContext db, CancellationToken ct) =>

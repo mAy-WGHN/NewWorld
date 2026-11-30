@@ -29,6 +29,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
       { label: 'Aufgaben', path: '/tasks' },
+      { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
