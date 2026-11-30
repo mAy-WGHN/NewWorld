@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
 import { PrivilegeSet } from '../../core/auth/privileges';
 import { buildTasks } from '../home/home-logic';
-import { ChecklistApi, ChecklistDetail, ChecklistGroup, ChecklistOverview, MyTask, TemplateItem, formatDate, kindLabel, offsetText } from './checklist.api';
+import { ChecklistApi, ChecklistDetail, ChecklistGroup, ChecklistRole, ChecklistOverview, MyTask, TemplateItem, formatDate, kindLabel, offsetText } from './checklist.api';
 import { ChecklistsPage } from './checklists.page';
 import { TasksPage } from './tasks.page';
 
@@ -123,7 +123,7 @@ describe('TasksPage', () => {
 });
 
 describe('ChecklistsPage', () => {
-  let api: Record<'overview' | 'detail' | 'complete' | 'reopen' | 'start' | 'people' | 'groups' | 'saveGroup' | 'template' | 'saveTemplateItem' | 'deleteTemplateItem' | 'settings' | 'saveSettings', ReturnType<typeof vi.fn>>;
+  let api: Record<'overview' | 'detail' | 'complete' | 'reopen' | 'start' | 'people' | 'roles' | 'groups' | 'saveGroup' | 'template' | 'saveTemplateItem' | 'deleteTemplateItem' | 'settings' | 'saveSettings', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<ChecklistsPage>;
   let root: HTMLElement;
 
@@ -142,7 +142,8 @@ describe('ChecklistsPage', () => {
       { id: 'i2', position: 1, title: 'Einweisung', description: null, responsible: 'storemanager', responsibleName: 'Filialleitung', dueOn: '2026-12-01', state: 'done', overdue: false, doneAt: '2026-12-01T08:00:00Z', doneByName: 'Max Filialleiter', note: 'Erledigt' },
     ],
   };
-  const group: ChecklistGroup = { id: 'g1', name: 'IT', isActive: true, members: [{ id: 'e9', name: 'Ingo IT' }] };
+  const group: ChecklistGroup = { id: 'g1', name: 'IT', isActive: true, roleName: null, members: [{ id: 'e9', name: 'Ingo IT' }], roleMembers: [] };
+  const roles: ChecklistRole[] = [{ name: 'Bezirksleitung', members: 3 }, { name: 'Public User', members: 100 }];
   const point: TemplateItem = { id: 't1', kind: 'onboarding', position: 0, title: 'Laptop bestellen', description: null, responsible: 'group', groupId: 'g1', groupName: 'IT', dueOffsetDays: -7 };
 
   async function settle(): Promise<void> {
@@ -185,6 +186,7 @@ describe('ChecklistsPage', () => {
       reopen: vi.fn().mockResolvedValue(undefined),
       start: vi.fn().mockResolvedValue({ id: 'c3' }),
       people: vi.fn().mockResolvedValue([{ employeeId: 'e1', name: 'Erika Mustermann', personnelNumber: '10001', homeStoreId: 's1', entryDate: '2026-12-01', exitDate: null }]),
+      roles: vi.fn().mockResolvedValue(roles),
       groups: vi.fn().mockResolvedValue([group]),
       saveGroup: vi.fn().mockResolvedValue(group),
       template: vi.fn().mockResolvedValue([point]),
@@ -293,7 +295,39 @@ describe('ChecklistsPage', () => {
     await type('[data-testid="group-name"]', 'IT und Technik');
     await click(q('[data-testid="group-save"]'));
 
-    expect(api.saveGroup).toHaveBeenCalledWith('g1', 'IT und Technik', true, []);
+    expect(api.saveGroup).toHaveBeenCalledWith('g1', 'IT und Technik', true, [], null);
+  });
+
+  it('creates a group from a role: named like it, with everybody who has the role', async () => {
+    api.groups.mockResolvedValue([group, { id: 'g2', name: 'Bezirksleitung', isActive: true, roleName: 'Bezirksleitung', members: [], roleMembers: [{ id: 'e5', name: 'Bernd Bezirksleitung' }] }]);
+    await create('checklist:manage-templates');
+    await click(q('[data-tab="groups"]'));
+    expect(all('[data-testid="group-row"]')[1].textContent).toContain('folgt der Rolle Bezirksleitung');
+    expect(all('[data-testid="group-row"]')[1].textContent).toContain('1 Mitglieder');
+
+    await type('[data-testid="group-from-role"]', 'Bezirksleitung', 'change');
+    expect(q<HTMLInputElement>('[data-testid="group-name"]')!.value).toBe('Bezirksleitung');
+    expect(q('[data-testid="role-hint"]')!.textContent).toContain('Alle 3 Personen');
+    await click(q('[data-testid="group-save"]'));
+
+    expect(api.saveGroup).toHaveBeenCalledWith(null, 'Bezirksleitung', true, [], 'Bezirksleitung');
+  });
+
+  it('lets a group follow a role later and stop following it', async () => {
+    await create('checklist:manage-templates');
+    await click(q('[data-tab="groups"]'));
+    await click(q('[data-action="edit-group"]'));
+    expect(q('[data-testid="role-hint"]')).toBeNull();
+
+    await type('[data-testid="group-role"]', 'Public User', 'change');
+    expect(q('[data-testid="role-hint"]')!.textContent).toContain('Alle 100 Personen');
+    await click(q('[data-testid="group-save"]'));
+    expect(api.saveGroup).toHaveBeenLastCalledWith('g1', 'IT', true, ['e9'], 'Public User');
+
+    await click(q('[data-action="edit-group"]'));
+    await type('[data-testid="group-role"]', '', 'change');
+    await click(q('[data-testid="group-save"]'));
+    expect(api.saveGroup).toHaveBeenLastCalledWith('g1', 'IT', true, ['e9'], null);
   });
 
   it('sets the start of the automatic lists', async () => {

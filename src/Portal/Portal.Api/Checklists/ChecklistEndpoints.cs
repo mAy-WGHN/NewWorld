@@ -13,9 +13,12 @@ namespace Portal.Api.Checklists;
 
 public sealed record ChecklistGroupMemberDto(Guid Id, string Name);
 
-public sealed record ChecklistGroupDto(Guid Id, string Name, bool IsActive, IReadOnlyList<ChecklistGroupMemberDto> Members);
+/// <summary><c>Members</c> were added by hand; <c>RoleMembers</c> belong through the role the group follows (<c>RoleName</c>).</summary>
+public sealed record ChecklistGroupDto(Guid Id, string Name, bool IsActive, string? RoleName, IReadOnlyList<ChecklistGroupMemberDto> Members, IReadOnlyList<ChecklistGroupMemberDto> RoleMembers);
 
-public sealed record SaveChecklistGroupRequest(string? Name, bool? IsActive, List<Guid>? MemberIds);
+public sealed record SaveChecklistGroupRequest(string? Name, bool? IsActive, List<Guid>? MemberIds, string? RoleName = null);
+
+public sealed record ChecklistRoleDto(string Name, int Members);
 
 public sealed record ChecklistTemplateItemDto(Guid Id, string Kind, int Position, string Title, string? Description, string Responsible, Guid? GroupId, string? GroupName, int DueOffsetDays);
 
@@ -56,10 +59,18 @@ public static class ChecklistEndpoints
                 Answer.Ok(await GroupsAsync(db, ct)))
             .RequireAuthorization(templates);
 
+        // The roles of Access that people have (from the copies of their permissions): a group can follow one of them.
+        app.MapGet("/api/checklist/roles", async (PortalDbContext db, CancellationToken ct) =>
+            {
+                var rows = await db.PersonRoles.AsNoTracking().ToListAsync(ct);
+                return Answer.Ok(rows.SelectMany(r => r.Roles).GroupBy(r => r, StringComparer.Ordinal).OrderBy(g => g.Key, StringComparer.CurrentCultureIgnoreCase).Select(g => new ChecklistRoleDto(g.Key, g.Count())));
+            })
+            .RequireAuthorization(templates);
+
         app.MapPost("/api/checklist/groups", async (SaveChecklistGroupRequest request, PortalDbContext db, CancellationToken ct) =>
             {
                 var name = await ValidGroupAsync(request, null, db, ct);
-                var row = new ChecklistGroupRecord { Name = name, IsActive = request.IsActive ?? true };
+                var row = new ChecklistGroupRecord { Name = name, IsActive = request.IsActive ?? true, RoleName = Clean(request.RoleName) };
                 row.Members = [.. request.MemberIds!.Distinct().Select(id => new ChecklistGroupMemberRecord { GroupId = row.Id, EmployeeId = id })];
                 db.ChecklistGroups.Add(row);
                 await db.SaveChangesAsync(ct);
@@ -71,6 +82,7 @@ public static class ChecklistEndpoints
             {
                 var row = await db.ChecklistGroups.Include(g => g.Members).FirstOrDefaultAsync(g => g.Id == id, ct) ?? throw ApiException.NotFound();
                 row.Name = await ValidGroupAsync(request, id, db, ct);
+                row.RoleName = Clean(request.RoleName);
                 row.IsActive = request.IsActive ?? row.IsActive;
                 var wanted = request.MemberIds!.Distinct().ToHashSet();
                 db.ChecklistGroupMembers.RemoveRange(row.Members.Where(m => !wanted.Contains(m.EmployeeId)));
@@ -361,23 +373,31 @@ public static class ChecklistEndpoints
     private static async Task<List<ChecklistGroupDto>> GroupsAsync(PortalDbContext db, CancellationToken ct)
     {
         var groups = await db.ChecklistGroups.AsNoTracking().Include(g => g.Members).OrderBy(g => g.Name).ToListAsync(ct);
-        var ids = groups.SelectMany(g => g.Members.Select(m => m.EmployeeId)).Distinct().ToList();
+        var roleRows = (await db.PersonRoles.AsNoTracking().ToListAsync(ct)).Where(r => r.Roles.Length > 0).ToList();
+        List<Guid> RoleHolders(ChecklistGroupRecord g) => g.RoleName is { } role ? [.. roleRows.Where(r => r.Roles.Contains(role, StringComparer.Ordinal)).Select(r => r.EmployeeId)] : [];
+        var ids = groups.SelectMany(g => g.Members.Select(m => m.EmployeeId).Concat(RoleHolders(g))).Distinct().ToList();
         var names = await db.People.AsNoTracking().Where(p => ids.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, p => p.Name, ct);
-        return [.. groups.Select(g => new ChecklistGroupDto(g.Id, g.Name, g.IsActive,
-            [.. g.Members.Select(m => new ChecklistGroupMemberDto(m.EmployeeId, names.GetValueOrDefault(m.EmployeeId, string.Empty))).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)]))];
+        List<ChecklistGroupMemberDto> Dtos(IEnumerable<Guid> people) =>
+            [.. people.Select(id => new ChecklistGroupMemberDto(id, names.GetValueOrDefault(id, string.Empty))).OrderBy(m => m.Name, StringComparer.CurrentCultureIgnoreCase)];
+        return [.. groups.Select(g => new ChecklistGroupDto(g.Id, g.Name, g.IsActive, g.RoleName, Dtos(g.Members.Select(m => m.EmployeeId)), Dtos(RoleHolders(g))))];
     }
 
     private static async Task<string> ValidGroupAsync(SaveChecklistGroupRequest request, Guid? except, PortalDbContext db, CancellationToken ct)
     {
         var validator = new Validator();
-        validator.RequiredText("name", request.Name, 100);
+        validator.RequiredText("name", string.IsNullOrWhiteSpace(request.Name) ? request.RoleName : request.Name, 100);
         if (request.MemberIds is null)
         {
             validator.Add("memberIds", Validator.Required);
         }
 
         validator.ThrowIfInvalid();
-        var name = request.Name!.Trim();
+        var name = (string.IsNullOrWhiteSpace(request.Name) ? request.RoleName : request.Name)!.Trim();
+        if (Clean(request.RoleName) is { } role && !(await db.PersonRoles.AsNoTracking().ToListAsync(ct)).Any(r => r.Roles.Contains(role, StringComparer.Ordinal)))
+        {
+            throw ApiException.Validation("roleName", "Diese Rolle gibt es nicht oder niemand hat sie.");
+        }
+
         var known = request.MemberIds!.Distinct().ToList();
         if (await db.People.CountAsync(p => known.Contains(p.EmployeeId), ct) != known.Count)
         {

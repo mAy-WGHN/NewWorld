@@ -250,6 +250,11 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
 
+                    b.Property<string>("RoleName")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("role_name");
+
                     b.HasKey("Id")
                         .HasName("pk_checklist_groups");
 
@@ -436,6 +441,27 @@ namespace Portal.Infrastructure.Migrations
                         .HasDatabaseName("ix_checklist_template_items_kind_position");
 
                     b.ToTable("checklist_template_items", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Checklists.PersonRolesRecord", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.PrimitiveCollection<string[]>("Roles")
+                        .IsRequired()
+                        .HasColumnType("text[]")
+                        .HasColumnName("roles");
+
+                    b.Property<long>("Version")
+                        .HasColumnType("bigint")
+                        .HasColumnName("version");
+
+                    b.HasKey("EmployeeId")
+                        .HasName("pk_person_roles");
+
+                    b.ToTable("person_roles", "portal");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Faqs.FaqAttachmentRecord", b =>

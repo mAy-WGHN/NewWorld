@@ -53,11 +53,20 @@ export interface ChecklistDetail {
   items: ChecklistItem[];
 }
 
+/** A role of Access that people have, with how many. */
+export interface ChecklistRole {
+  name: string;
+  members: number;
+}
+
+/** `members` were added by hand, `roleMembers` belong through the role the group follows (`roleName`). */
 export interface ChecklistGroup {
   id: string;
   name: string;
   isActive: boolean;
+  roleName: string | null;
   members: { id: string; name: string }[];
+  roleMembers: { id: string; name: string }[];
 }
 
 export interface TemplateItem {
@@ -146,8 +155,12 @@ export class ChecklistApi {
     return this.get<ChecklistGroup[]>('/groups');
   }
 
-  saveGroup(id: string | null, name: string, isActive: boolean, memberIds: string[]): Promise<ChecklistGroup> {
-    const body = { name: name.trim(), isActive, memberIds };
+  roles(): Promise<ChecklistRole[]> {
+    return this.get<ChecklistRole[]>('/roles');
+  }
+
+  saveGroup(id: string | null, name: string, isActive: boolean, memberIds: string[], roleName: string | null = null): Promise<ChecklistGroup> {
+    const body = { name: name.trim(), isActive, memberIds, roleName };
     return id ? this.send('put', `/groups/${id}`, body) : this.send('post', '/groups', body);
   }
 

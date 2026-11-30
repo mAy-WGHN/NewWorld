@@ -9,6 +9,7 @@ Stand 2026-11-30 (fertig gebaut). Konzept von Claude vorgeschlagen, vom Projektv
 - **Verantwortliche** je Punkt: eine **Gruppe** (im Portal gepflegt, zum Beispiel HR, IT, Einkauf) oder die **Filialleitung** der Hauptfiliale der Person (Inhaber von `logbook:write` nur für diese Filiale).
 - Listen sehen und von Hand starten: `checklist:read-all` (je Filiale begrenzbar). Die Person selbst sieht ihre Liste **nicht**.
 - Automatik **ab Werk aus**: erst wenn die Verwaltung ein Startdatum (`autoFrom`) einträgt, entstehen Listen für Personen, deren Eintritts- beziehungsweise Austrittsdatum auf oder nach diesem Datum liegt.
+- **Gruppen können einer Rolle folgen:** Gruppe aus einer Rolle anlegen (gleicher Name, alle Personen mit der Rolle gehören dazu, dazu freiwillig von Hand ergänzte). Die Rollen kommen aus `PermissionsChanged.RoleAdditions` (Tabelle `person_roles`); in einer bestehenden Umgebung füllt sich die Liste erst, wenn Access für die Personen neu veröffentlicht.
 - Mitteilungen nur über `SendNotification`, **ohne Inhalt** (InApp + generischer Push, Link `/tasks`): beim Anlegen einer Liste und einmal, wenn ein Punkt fällig ist (ab 08:00 Ortszeit). Keine neue Nachricht, kein neuer Konsument.
 - Ändert sich das Datum, ziehen offene Punkte mit; erledigte behalten ihr Datum. Bei `EmployeeDataErasureRequested` werden Listen und Gruppenzugehörigkeit gelöscht.
 

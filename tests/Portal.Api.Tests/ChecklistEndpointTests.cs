@@ -147,6 +147,76 @@ public sealed class ChecklistEndpointTests(PostgresFixture postgres) : IClassFix
         (await DataAsync(back)).GetProperty("members").EnumerateArray().Single().GetProperty("id").GetGuid().ShouldBe(Revisor);
     }
 
+    // ------------------------------------------------------------------ groups that follow a role
+
+    private static async Task HasRolesAsync(PortalApi api, Guid person, long version, params string[] roles) =>
+        await api.DeliverAsync(new Access.Contracts.PermissionsChanged(Guid.NewGuid(), Guid.NewGuid(), Start, person, version, [], [], [], roles, []));
+
+    [Fact]
+    public async Task The_roles_people_have_are_offered_and_a_group_can_follow_one_of_them()
+    {
+        var (api, _) = await StartUpAsync(withTemplate: false);
+        await HasRolesAsync(api, Ben, 1, "Bezirksleitung", "Public User");
+        await HasRolesAsync(api, Revisor, 1, "Bezirksleitung");
+        await HasRolesAsync(api, Erika, 1, "Public User");
+
+        using var roles = await api.SendAsync(HttpMethod.Get, "/api/checklist/roles", Hanna);
+        (await DataAsync(roles)).EnumerateArray().Select(r => (r.GetProperty("name").GetString(), r.GetProperty("members").GetInt32()))
+            .ShouldBe([("Bezirksleitung", 2), ("Public User", 2)]);
+        using var noRight = await api.SendAsync(HttpMethod.Get, "/api/checklist/roles", Erika);
+        noRight.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        // a group named like the role: everybody with the role belongs to it, besides the members added by hand
+        var created = await PostAsync(api, Hanna, "/api/checklist/groups", new { roleName = "Bezirksleitung", memberIds = new List<Guid> { Erika } });
+        created.GetProperty("name").GetString().ShouldBe("Bezirksleitung");
+        created.GetProperty("roleName").GetString().ShouldBe("Bezirksleitung");
+        created.GetProperty("roleMembers").EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).ShouldBe([Ben, Revisor], ignoreOrder: true);
+        created.GetProperty("members").EnumerateArray().Single().GetProperty("id").GetGuid().ShouldBe(Erika);
+    }
+
+    [Fact]
+    public async Task A_group_can_only_follow_a_role_that_somebody_has()
+    {
+        var (api, _) = await StartUpAsync(withTemplate: false);
+
+        using var unknown = await api.SendAsync(HttpMethod.Post, "/api/checklist/groups", Hanna, new { name = "Revision", roleName = "Gibt es nicht", memberIds = new List<Guid>() });
+
+        unknown.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+    }
+
+    [Fact]
+    public async Task The_people_with_the_role_get_the_tasks_and_a_change_of_the_role_moves_them_and_older_news_is_ignored()
+    {
+        var (api, _) = await StartUpAsync(withTemplate: false);
+        await HasRolesAsync(api, Ben, 1, "Bezirksleitung");
+        var group = (await PostAsync(api, Hanna, "/api/checklist/groups", new { roleName = "Bezirksleitung", memberIds = new List<Guid>() })).GetProperty("id").GetGuid();
+        await PointAsync(api, "onboarding", "Zugang einrichten", "group", group, 0);
+        await StartListAsync(api, Erika);
+
+        (await TasksAsync(api, Ben)).EnumerateArray().Single().GetProperty("title").GetString().ShouldBe("Zugang einrichten");
+        (await TasksAsync(api, Revisor)).GetArrayLength().ShouldBe(0);
+
+        await HasRolesAsync(api, Revisor, 1, "Bezirksleitung"); // a new person with the role
+        await HasRolesAsync(api, Ben, 2, "Public User"); // Ben loses the role
+        (await TasksAsync(api, Revisor)).GetArrayLength().ShouldBe(1);
+        (await TasksAsync(api, Ben)).GetArrayLength().ShouldBe(0);
+
+        await HasRolesAsync(api, Ben, 1, "Bezirksleitung"); // an older message does not bring it back
+        (await TasksAsync(api, Ben)).GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task The_erasure_of_a_person_removes_their_roles()
+    {
+        var (api, _) = await StartUpAsync(withTemplate: false);
+        await HasRolesAsync(api, Ben, 1, "Bezirksleitung");
+
+        await api.DeliverAsync(new BcIntegration.Contracts.EmployeeDataErasureRequested(Guid.NewGuid(), Guid.NewGuid(), Start, Ben));
+
+        using var scope = api.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().PersonRoles.CountAsync()).ShouldBe(0);
+    }
+
     // ------------------------------------------------------------------ lists
 
     [Fact]

@@ -200,7 +200,18 @@
   <p class="m-0 mb-4 text-sm text-on-surface-variant">
     Gruppen fassen die Personen zusammen, die Punkte der Listen erledigen (zum Beispiel HR, IT, Einkauf). Sie bekommen die Aufgaben und die Mitteilungen dazu.
   </p>
-  <div class="mb-4"><button mat-flat-button type="button" data-action="new-group" [disabled]="busy()" (click)="newGroup()">+ Gruppe</button></div>
+  <div class="mb-4 flex flex-wrap items-end gap-3">
+    <button mat-flat-button type="button" data-action="new-group" [disabled]="busy()" (click)="newGroup()">+ Gruppe</button>
+    <label class="flex flex-col gap-1 text-sm font-medium">
+      Oder aus einer Rolle
+      <select class="rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="group-from-role" (change)="newGroupFromRole($event)">
+        <option value="">Rolle wählen …</option>
+        @for (r of roles(); track r.name) {
+          <option [value]="r.name">{{ r.name }} ({{ r.members }})</option>
+        }
+      </select>
+    </label>
+  </div>
 
   @if (groupDraft(); as g) {
     <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="group-form" (submit)="$event.preventDefault(); saveGroup()">
@@ -216,7 +227,23 @@
         </label>
       </div>
       <div class="mb-3">
-        <span class="font-medium">Mitglieder</span>
+        <label class="flex flex-col gap-1 font-medium">
+          Folgt der Rolle (freiwillig)
+          <select class="max-w-72 rounded-xl border border-outline-variant bg-surface px-3 py-2" data-testid="group-role" (change)="setGroupRole($event)">
+            <option value="" [selected]="!g.roleName">Keine Rolle</option>
+            @for (r of roles(); track r.name) {
+              <option [value]="r.name" [selected]="g.roleName === r.name">{{ r.name }} ({{ r.members }})</option>
+            }
+          </select>
+        </label>
+        @if (g.roleName) {
+          <p class="m-0 mt-1 text-sm text-on-surface-variant" data-testid="role-hint">
+            Alle {{ roleCount(g.roleName) }} Personen mit der Rolle „{{ g.roleName }}“ gehören automatisch dazu, auch wenn sich ihre Rollen später ändern.
+          </p>
+        }
+      </div>
+      <div class="mb-3">
+        <span class="font-medium">{{ g.roleName ? 'Zusätzliche Mitglieder' : 'Mitglieder' }}</span>
         <div class="my-2 flex flex-wrap gap-2" data-testid="members">
           @for (m of g.members; track m.id) {
             <span class="inline-flex items-center gap-1 rounded-full bg-surface-container px-3 py-1" data-testid="member">
@@ -247,7 +274,9 @@
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
               <strong [class.opacity-60]="!g.isActive">{{ g.name }}</strong>
-              <small class="block text-on-surface-variant">{{ g.members.length }} Mitglieder{{ g.isActive ? '' : ' · nicht aktiv' }}</small>
+              <small class="block text-on-surface-variant">
+                {{ g.members.length + g.roleMembers.length }} Mitglieder{{ g.roleName ? ' · folgt der Rolle ' + g.roleName : '' }}{{ g.isActive ? '' : ' · nicht aktiv' }}
+              </small>
             </div>
             <button mat-stroked-button type="button" data-action="edit-group" [disabled]="busy()" (click)="editGroup(g)">Bearbeiten</button>
           </div>

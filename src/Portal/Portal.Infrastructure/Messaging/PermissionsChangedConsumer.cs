@@ -13,6 +13,7 @@ public sealed class PermissionsChangedConsumer(PermissionsChangedHandler handler
     public async Task HandleAsync(PermissionsChanged message, CancellationToken cancellationToken)
     {
         await TakeOverMainStoreAsync(message, cancellationToken);
+        await TakeOverRolesAsync(message, cancellationToken);
         await handler.HandleAsync(
             new PermissionSnapshot(
                 message.EmployeeId,
@@ -22,6 +23,25 @@ public sealed class PermissionsChangedConsumer(PermissionsChangedHandler handler
                     p => p.Unrestricted ? PrivilegeReach.Everywhere : PrivilegeReach.Stores(p.StoreIds, p.EmployeeIds),
                     StringComparer.Ordinal)),
             cancellationToken);
+    }
+
+    /// <summary>The names of the roles of the person (newest version only), for the groups of the on- and offboarding lists that follow a role.</summary>
+    private async Task TakeOverRolesAsync(PermissionsChanged message, CancellationToken cancellationToken)
+    {
+        var row = await db.PersonRoles.FindAsync([message.EmployeeId], cancellationToken);
+        if (row is not null && message.Version <= row.Version)
+        {
+            return;
+        }
+
+        if (row is null)
+        {
+            row = new Checklists.PersonRolesRecord { EmployeeId = message.EmployeeId };
+            db.PersonRoles.Add(row);
+        }
+
+        row.Version = message.Version;
+        row.Roles = [.. message.RoleAdditions.Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
     }
 
     private async Task TakeOverMainStoreAsync(PermissionsChanged message, CancellationToken cancellationToken)

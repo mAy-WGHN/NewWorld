@@ -67,9 +67,17 @@ public sealed class ChecklistService(PortalDbContext db, ChecklistNotifier notif
             _ => [],
         };
 
-    public async Task<Dictionary<Guid, IReadOnlySet<Guid>>> ActiveGroupsAsync(CancellationToken cancellationToken) =>
-        (await db.ChecklistGroups.AsNoTracking().Include(g => g.Members).Where(g => g.IsActive).ToListAsync(cancellationToken))
-            .ToDictionary(g => g.Id, g => (IReadOnlySet<Guid>)g.Members.Select(m => m.EmployeeId).ToHashSet());
+    /// <summary>The members of every active group: the ones added by hand and everybody who has the role the group follows.</summary>
+    public async Task<Dictionary<Guid, IReadOnlySet<Guid>>> ActiveGroupsAsync(CancellationToken cancellationToken)
+    {
+        var groups = await db.ChecklistGroups.AsNoTracking().Include(g => g.Members).Where(g => g.IsActive).ToListAsync(cancellationToken);
+        var roleHolders = (await db.PersonRoles.AsNoTracking().ToListAsync(cancellationToken)).Where(r => r.Roles.Length > 0).ToList();
+        return groups.ToDictionary(
+            g => g.Id,
+            g => (IReadOnlySet<Guid>)g.Members.Select(m => m.EmployeeId)
+                .Concat(g.RoleName is { } role ? roleHolders.Where(r => r.Roles.Contains(role, StringComparer.Ordinal)).Select(r => r.EmployeeId) : [])
+                .ToHashSet());
+    }
 
     /// <summary>
     /// Starts the list of a kind for a person with the active points of the template and tells the responsible people. <c>null</c> if the template has no points

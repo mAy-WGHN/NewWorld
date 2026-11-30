@@ -9,6 +9,7 @@ import {
   ChecklistGroup,
   ChecklistKind,
   ChecklistOverview,
+  ChecklistRole,
   TemplateDraft,
   TemplateItem,
   formatDate,
@@ -69,7 +70,8 @@ export class ChecklistsPage {
 
   // ---------------------------------------------------------------- groups
   protected readonly groups = signal<ChecklistGroup[] | null>(null);
-  protected readonly groupDraft = signal<{ id: string | null; name: string; isActive: boolean; members: { id: string; name: string }[] } | null>(null);
+  protected readonly roles = signal<ChecklistRole[]>([]);
+  protected readonly groupDraft = signal<{ id: string | null; name: string; isActive: boolean; roleName: string | null; members: { id: string; name: string }[]; roleMembers: { id: string; name: string }[] } | null>(null);
 
   // ---------------------------------------------------------------- settings
   protected readonly autoFrom = signal('');
@@ -97,6 +99,7 @@ export class ChecklistsPage {
         this.template.set(await this.api.template());
       } else if (tab === 'groups') {
         this.groups.set(await this.api.groups());
+        this.roles.set(await this.api.roles());
       } else {
         this.autoFrom.set((await this.api.settings()).autoFrom ?? '');
       }
@@ -221,11 +224,30 @@ export class ChecklistsPage {
 
   // ---------------------------------------------------------------- group actions
   protected newGroup(): void {
-    this.groupDraft.set({ id: null, name: '', isActive: true, members: [] });
+    this.groupDraft.set({ id: null, name: '', isActive: true, roleName: null, members: [], roleMembers: [] });
+  }
+
+  /** A group named like the role: everybody who has the role belongs to it. */
+  protected newGroupFromRole(event: Event): void {
+    const select = event.target as HTMLSelectElement;
+    const role = this.roles().find((r) => r.name === select.value);
+    select.value = '';
+    if (role) {
+      this.groupDraft.set({ id: null, name: role.name, isActive: true, roleName: role.name, members: [], roleMembers: [] });
+    }
+  }
+
+  protected setGroupRole(event: Event): void {
+    const value = (event.target as HTMLSelectElement).value;
+    this.groupDraft.update((d) => (d ? { ...d, roleName: value || null } : d));
+  }
+
+  protected roleCount(name: string | null): number {
+    return this.roles().find((r) => r.name === name)?.members ?? 0;
   }
 
   protected editGroup(g: ChecklistGroup): void {
-    this.groupDraft.set({ id: g.id, name: g.name, isActive: g.isActive, members: [...g.members] });
+    this.groupDraft.set({ id: g.id, name: g.name, isActive: g.isActive, roleName: g.roleName, members: [...g.members], roleMembers: [...g.roleMembers] });
   }
 
   protected setGroupName(event: Event): void {
@@ -259,7 +281,7 @@ export class ChecklistsPage {
       return;
     }
     const done = await this.action.run(async () => {
-      await this.api.saveGroup(draft.id, draft.name, draft.isActive, draft.members.map((m) => m.id));
+      await this.api.saveGroup(draft.id, draft.name, draft.isActive, draft.members.map((m) => m.id), draft.roleName);
       this.groups.set(await this.api.groups());
     }, 'Die Gruppe ist gespeichert.');
     if (done) {

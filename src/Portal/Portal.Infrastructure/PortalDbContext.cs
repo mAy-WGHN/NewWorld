@@ -63,6 +63,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<ChecklistRecord> Checklists => Set<ChecklistRecord>();
     public DbSet<ChecklistItemRecord> ChecklistItems => Set<ChecklistItemRecord>();
     public DbSet<ChecklistSettingsRecord> ChecklistSettings => Set<ChecklistSettingsRecord>();
+    public DbSet<PersonRolesRecord> PersonRoles => Set<PersonRolesRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
 
@@ -266,8 +267,15 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(g => g.Id);
             b.Property(g => g.Id).ValueGeneratedNever();
             b.Property(g => g.Name).HasMaxLength(100);
+            b.Property(g => g.RoleName).HasMaxLength(100);
             b.HasIndex(g => g.Name).IsUnique();
             b.HasMany(g => g.Members).WithOne().HasForeignKey(m => m.GroupId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<PersonRolesRecord>(b =>
+        {
+            b.ToTable("person_roles");
+            b.HasKey(r => r.EmployeeId);
+            b.Property(r => r.EmployeeId).ValueGeneratedNever();
         });
         modelBuilder.Entity<ChecklistGroupMemberRecord>(b =>
         {
