@@ -11,7 +11,9 @@ import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
 import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
-import { NewsApi, NewsPost } from '../news/news.api';
+import { FaqContentView } from '../faq/faq-content-view';
+import { docToText } from '../faq/faq-models';
+import { NewsApi, NewsPost, NewsUnreadService, formatDay } from '../news/news.api';
 import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { ChecklistApi } from '../checklists/checklist.api';
@@ -29,7 +31,7 @@ const TONE: Record<string, string> = {
 /** The start page: greeting, the four areas, what needs attention, next appointments. Nothing here is invented: no data, no tile. */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, FaqContentView],
   templateUrl: './home.page.html',
 })
 export class HomePage {
@@ -44,8 +46,16 @@ export class HomePage {
   private readonly officeHours = signal<Upcoming[]>([]);
   private readonly officeHoursApi = inject(OfficeHoursApi);
   private readonly newsApi = inject(NewsApi);
-  /** The posts of today and of this week from the courier: important first, at most four. */
-  protected readonly news = signal<NewsPost[] | null>(null);
+  private readonly newsUnread = inject(NewsUnreadService);
+  /** The running posts of the courier (today, this week, this month); null until loaded. */
+  private readonly newsPosts = signal<NewsPost[] | null>(null);
+  protected readonly hasNews = computed(() => this.auth.privileges().has('news:read-own'));
+  /** What the person sees first: important posts that are still unread, then the other important ones, then unread and read ordinary posts. */
+  protected readonly news = computed(() => {
+    const rank = (p: NewsPost): number => (p.important ? (p.read ? 1 : 0) : p.read ? 3 : 2);
+    return this.newsPosts() === null ? null : [...this.newsPosts()!].sort((a, b) => rank(a) - rank(b) || (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
+  });
+  protected readonly newsBusy = signal<string | null>(null);
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
@@ -74,6 +84,30 @@ export class HomePage {
 
   protected readonly appointments = computed(() => nextAppointments(upcomingAppointments(this.absences(), todayIso()), officeHourAppointments(this.officeHours(), new Date())));
 
+  /** A short text of an ordinary post (the important ones are shown in full). */
+  protected excerpt(post: NewsPost): string {
+    const text = docToText(post.content).replace(/\s+/g, ' ').trim();
+    return text.length > 180 ? text.slice(0, 177).trimEnd() + '…' : text;
+  }
+
+  protected newsDate(post: NewsPost): string {
+    return formatDay(post.publishedAt ? todayIso(new Date(post.publishedAt)) : post.periodStart);
+  }
+
+  /** "Verstanden": the person has read an important post; it stays in the feed, but without the signal. */
+  protected async acknowledge(post: NewsPost): Promise<void> {
+    this.newsBusy.set(post.id);
+    try {
+      await this.newsApi.markRead([post.id]);
+      this.newsPosts.update((list) => list?.map((p) => (p.id === post.id ? { ...p, read: true } : p)) ?? null);
+      await this.newsUnread.refresh();
+    } catch {
+      // stays unread; the person can try again
+    } finally {
+      this.newsBusy.set(null);
+    }
+  }
+
   constructor() {
     const privileges = this.auth.privileges();
     if (privileges.has('absence:read-own')) {
@@ -82,8 +116,8 @@ export class HomePage {
     // Confirmed office hours: the ones asked for and the ones confirmed (needs no right: it only lists the own).
     if (privileges.has('news:read-own')) {
       const today = todayIso();
-      void Promise.all([this.newsApi.period('day', today), this.newsApi.period('week', today)]).then(
-        ([day, week]) => this.news.set([...day.posts, ...week.posts].sort((a, b) => Number(b.important) - Number(a.important) || Number(a.read) - Number(b.read)).slice(0, 4)),
+      void Promise.all([this.newsApi.period('day', today), this.newsApi.period('week', today), this.newsApi.period('month', today)]).then(
+        ([day, week, month]) => this.newsPosts.set([...day.posts, ...week.posts, ...month.posts]),
         () => undefined,
       );
     }

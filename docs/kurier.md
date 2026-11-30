@@ -50,7 +50,7 @@ Fremde Beiträge ändern oder löschen ohne `news:manage` ergibt `403`, unbekann
 
 - **Kurier** (Bereich „Finden und Lernen“, Hinweis auf der Startseite): Reiter Tag, Woche, Monat, vor und zurück, „Heute“. Wichtige Beiträge oben. Ungelesene sind markiert.
 - **Kurier schreiben** (Bereich „Team und Personal“, nur mit `news:write`): Liste der eigenen Beiträge, Editor, Zeitraum und „wichtig“, „An alle freigeben“ mit Bestätigung.
-- Die Startseite zeigt statt „Neuigkeiten aus der Zentrale folgen“ die ungelesenen Beiträge des Tages und der Woche.
+- **Startseite = Newsfeed:** Direkt unter der Begrüßung steht „Aktuelles aus der Zentrale“. **Wichtige Beiträge erscheinen mit dem ganzen Text** in Signalrot (roter Kopf mit „WICHTIG“ und „NEU“); eine ungelesene wichtige Nachricht bleibt, bis die Person sie mit „Verstanden“ bestätigt (dann wird sie als gelesen markiert, bleibt aber im Feed, ohne Signal). Gewöhnliche Beiträge stehen als Karte mit Kurztext (höchstens 180 Zeichen) und „Weiterlesen“, ungelesene in der Signalfarbe der Anwendung mit „NEU“. Reihenfolge: wichtig und ungelesen, wichtig, ungelesen, gelesen. Gezeigt werden die laufenden Beiträge von Tag, Woche und Monat.
 
 ## Stand
 

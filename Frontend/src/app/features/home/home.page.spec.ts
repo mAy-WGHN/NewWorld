@@ -27,6 +27,7 @@ describe('HomePage', () => {
   let pending: ReturnType<typeof vi.fn>;
   let upcoming: ReturnType<typeof vi.fn>;
   let newsPeriod: ReturnType<typeof vi.fn>;
+  let newsApi: { period: ReturnType<typeof vi.fn>; markRead?: ReturnType<typeof vi.fn> };
 
   async function create(): Promise<void> {
     TestBed.configureTestingModule({
@@ -38,7 +39,7 @@ describe('HomePage', () => {
         { provide: AbsencesApi, useValue: { list: absences } },
         { provide: HomeApi, useValue: { pendingApprovals: pending } },
         { provide: OfficeHoursApi, useValue: { upcoming } },
-        { provide: NewsApi, useValue: { period: newsPeriod } },
+        { provide: NewsApi, useValue: newsApi },
       ],
     });
     fixture = TestBed.createComponent(HomePage);
@@ -61,6 +62,7 @@ describe('HomePage', () => {
     pending = vi.fn().mockResolvedValue(0);
     upcoming = vi.fn().mockResolvedValue([]);
     newsPeriod = vi.fn().mockResolvedValue({ scope: 'day', start: '2026-12-01', end: '2026-12-01', begun: true, posts: [] } satisfies NewsPeriod);
+    newsApi = { period: newsPeriod };
   });
 
   it('greets the person by first name', async () => {
@@ -200,11 +202,11 @@ describe('HomePage', () => {
     expect(pending).not.toHaveBeenCalled();
   });
 
-  it('is honest about figures and news that do not exist yet', async () => {
+  it('is honest about figures that do not exist yet and shows no news block to somebody who may not read the courier', async () => {
     await create();
 
     expect(q('[data-testid="figures"]')!.textContent).toContain('folgen');
-    expect(q('[data-testid="news"]')!.textContent).toContain('Hier erscheinen');
+    expect(q('[data-testid="news"]')).toBeNull();
   });
 
   const post = (patch: Partial<NewsPost>): NewsPost => ({
@@ -224,26 +226,89 @@ describe('HomePage', () => {
     ...patch,
   });
 
-  it('shows the news of the courier: important and unread first, at most four, with a link', async () => {
+  const doc = (text: string) => ({ type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text }] }] });
+
+  function feed(day: NewsPost[], week: NewsPost[] = [], month: NewsPost[] = []): void {
     privileges.set(grant('news:read-own'));
-    newsPeriod.mockImplementation(async (scope: string) => ({
-      scope,
-      start: '2026-12-01',
-      end: '2026-12-01',
-      begun: true,
-      posts: scope === 'day' ? [post({ id: 'a', title: 'Alt', read: true }), post({ id: 'b', title: 'Outlook gestört', important: true, read: true }), post({ id: 'c', title: 'Neu', read: false })] : [post({ id: 'd', title: 'Oktoberfest', scope: 'week', read: false }), post({ id: 'e', title: 'Fünfter', read: true })],
-    }));
+    newsPeriod.mockImplementation(async (scope: string) => ({ scope, start: '2026-12-01', end: '2026-12-01', begun: true, posts: scope === 'day' ? day : scope === 'week' ? week : month }));
+  }
+
+  async function settle(): Promise<void> {
+    for (let i = 0; i < 4; i++) {
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+    }
+  }
+
+  it('shows important posts in full in the feed, in signal red, before the ordinary ones, and asks the three periods', async () => {
+    feed(
+      [post({ id: 'a', title: 'Alt', read: true }), post({ id: 'b', title: 'Outlook gestört', important: true, read: false, content: doc('Wir arbeiten an der Lösung.') })],
+      [post({ id: 'd', title: 'Oktoberfest', scope: 'week', read: false, content: doc('Nächste Woche ist Oktoberfest, bitte Dienstplan beachten.') })],
+      [post({ id: 'e', title: 'Aktion XYZ', scope: 'month', important: true, read: true, content: doc('Die Aktion läuft den ganzen Monat.') })],
+    );
     await create();
 
-    const items = [...root.querySelectorAll('[data-testid="news-item"]')].map((i) => i.textContent);
-    expect(items).toHaveLength(4);
-    expect(items[0]).toContain('Outlook gestört');
-    expect(items[1]).toContain('Neu');
-    expect(items[2]).toContain('Oktoberfest');
-    expect(items.join(' ')).not.toContain('Fünfter');
+    const important = [...root.querySelectorAll('[data-testid="news-important"]')];
+    expect(important).toHaveLength(2);
+    expect(important[0].textContent).toContain('Outlook gestört');
+    expect(important[0].textContent).toContain('Wir arbeiten an der Lösung.'); // the content itself, not only the title
+    expect(important[0].getAttribute('data-read')).toBe('false');
+    expect(important[0].classList.contains('border-error')).toBe(true);
+    expect(important[0].querySelector('[data-testid="news-new"]')).not.toBeNull();
+    expect(important[1].textContent).toContain('Die Aktion läuft den ganzen Monat.'); // read ones stay in full, without the signal
+    expect(important[1].querySelector('[data-testid="news-new"]')).toBeNull();
+    expect(important[1].querySelector('[data-action="acknowledge"]')).toBeNull();
+
+    const items = [...root.querySelectorAll('[data-testid="news-item"]')];
+    expect(items.map((i) => i.querySelector('strong')!.textContent)).toEqual(['Oktoberfest', 'Alt']); // unread first
+    expect(items[0].getAttribute('data-read')).toBe('false');
+    expect(items[0].querySelector('[data-testid="news-new"]')).not.toBeNull();
+    expect(items[0].querySelector('[data-testid="news-excerpt"]')!.textContent).toContain('Nächste Woche ist Oktoberfest');
+    expect(items[0].querySelector('[data-testid="news-more"]')!.getAttribute('href')).toBe('/news');
     expect(q('[data-testid="news-all"]')!.getAttribute('href')).toBe('/news');
-    expect(newsPeriod).toHaveBeenCalledWith('day', expect.any(String));
-    expect(newsPeriod).toHaveBeenCalledWith('week', expect.any(String));
+    for (const scope of ['day', 'week', 'month']) {
+      expect(newsPeriod).toHaveBeenCalledWith(scope, expect.any(String));
+    }
+  });
+
+  it('cuts the text of an ordinary post and shows all of an important one', async () => {
+    const long = 'Lorem ipsum dolor sit amet. '.repeat(20);
+    feed([post({ id: 'n', title: 'Lang', content: doc(long), read: false }), post({ id: 'i', title: 'Wichtig lang', important: true, read: false, content: doc(long) })]);
+    await create();
+
+    const excerpt = q('[data-testid="news-excerpt"]')!.textContent!;
+    expect(excerpt.length).toBeLessThanOrEqual(180);
+    expect(excerpt.endsWith('…')).toBe(true);
+    expect(q('[data-testid="news-important"]')!.textContent!.replace(/\s+/g, ' ')).toContain(long.trim()); // nothing cut
+  });
+
+  it('lets the person acknowledge an important post: it is marked read, stays in the feed and loses the signal', async () => {
+    feed([post({ id: 'b', title: 'Outlook gestört', important: true, read: false, content: doc('Störung.') })]);
+    const markRead = vi.fn().mockResolvedValue(undefined);
+    newsApi.markRead = markRead;
+    await create();
+
+    (q('[data-action="acknowledge"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(markRead).toHaveBeenCalledWith(['b']);
+    const card = q('[data-testid="news-important"]')!;
+    expect(card.getAttribute('data-read')).toBe('true');
+    expect(card.textContent).toContain('Störung.');
+    expect(card.querySelector('[data-testid="news-new"]')).toBeNull();
+    expect(card.querySelector('[data-action="acknowledge"]')).toBeNull();
+  });
+
+  it('keeps an important post unread if marking it fails, so that it can be tried again', async () => {
+    feed([post({ id: 'b', title: 'Outlook gestört', important: true, read: false })]);
+    newsApi.markRead = vi.fn().mockRejectedValue(new Error('down'));
+    await create();
+
+    (q('[data-action="acknowledge"]') as HTMLButtonElement).click();
+    await settle();
+
+    expect(q('[data-testid="news-important"]')!.getAttribute('data-read')).toBe('false');
+    expect(q('[data-action="acknowledge"]')).not.toBeNull();
   });
 
   it('says there is no news today and does not ask for the courier without the right', async () => {

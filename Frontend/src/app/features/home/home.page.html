@@ -8,6 +8,77 @@
       <p class="m-0 font-serif text-2xl leading-snug whitespace-nowrap italic sm:text-center" aria-hidden="true">Starke Teams.<br />Starke Filialen.</p>
     </section>
 
+    @if (hasNews()) {
+      <section class="flex flex-col gap-3" data-testid="news" aria-labelledby="news-title">
+        <div class="flex items-center justify-between gap-3">
+          <h2 id="news-title" class="m-0 text-xl font-medium">Aktuelles aus der Zentrale</h2>
+          <a class="inline-flex shrink-0 items-center text-sm whitespace-nowrap" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
+        </div>
+        @if (news(); as posts) {
+          @if (posts.length === 0) {
+            <p class="m-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
+              <mat-icon class="shrink-0">campaign</mat-icon>
+              Heute gibt es keine Neuigkeiten aus der Zentrale.
+            </p>
+          }
+          @for (p of posts; track p.id) {
+            @if (p.important) {
+              <!-- important: signal red, the whole text right here; unread ones must be acknowledged -->
+              <article
+                class="overflow-hidden rounded-2xl border-2 border-error shadow-md"
+                [class.bg-error-container]="!p.read"
+                [class.text-on-error-container]="!p.read"
+                [class.bg-surface]="p.read"
+                data-testid="news-important"
+                [attr.data-read]="p.read"
+                [attr.data-id]="p.id"
+              >
+                <header class="flex flex-wrap items-center gap-2 px-4 py-2" [class.bg-error]="!p.read" [class.text-on-error]="!p.read" [class.bg-error-container]="p.read" [class.text-on-error-container]="p.read">
+                  <mat-icon>priority_high</mat-icon>
+                  <strong class="text-xs tracking-widest uppercase">Wichtig</strong>
+                  @if (!p.read) {
+                    <span class="rounded-full bg-on-error px-2 py-0.5 text-[11px] font-bold text-error" data-testid="news-new">NEU</span>
+                  }
+                  <span class="ml-auto text-xs">{{ p.authorName }} · {{ newsDate(p) }}</span>
+                </header>
+                <div class="px-4 py-3 text-on-surface">
+                  <h3 class="m-0 mb-2 text-lg font-semibold">{{ p.title }}</h3>
+                  <app-faq-content-view [content]="p.content" />
+                  @if (!p.read) {
+                    <button mat-flat-button type="button" class="mt-3 !bg-error !text-on-error" data-action="acknowledge" [disabled]="newsBusy() === p.id" (click)="acknowledge(p)">Verstanden</button>
+                  }
+                </div>
+              </article>
+            } @else {
+              <article
+                class="rounded-2xl border px-4 py-3"
+                [class.border-primary]="!p.read"
+                [class.border-l-8]="!p.read"
+                [class.bg-primary-container]="!p.read"
+                [class.text-on-primary-container]="!p.read"
+                [class.border-outline-variant]="p.read"
+                [class.bg-surface-container-low]="p.read"
+                data-testid="news-item"
+                [attr.data-read]="p.read"
+                [attr.data-id]="p.id"
+              >
+                <div class="flex flex-wrap items-center gap-2">
+                  <mat-icon class="shrink-0">campaign</mat-icon>
+                  @if (!p.read) {
+                    <span class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-on-primary" data-testid="news-new">NEU</span>
+                  }
+                  <strong class="text-base">{{ p.title }}</strong>
+                  <span class="ml-auto text-xs opacity-80">{{ newsDate(p) }}</span>
+                </div>
+                <p class="m-0 mt-1 text-sm" data-testid="news-excerpt">{{ excerpt(p) }}</p>
+                <a class="mt-1 inline-block text-sm" routerLink="/news" data-testid="news-more">Weiterlesen</a>
+              </article>
+            }
+          }
+        }
+      </section>
+    }
+
     <div class="grid gap-5 md:grid-cols-2">
       @for (card of cards(); track card.id) {
         <mat-card appearance="raised" class="min-h-44 {{ tone[card.tone] }}" [attr.aria-labelledby]="'card-' + card.id">
@@ -100,38 +171,5 @@
       </mat-card-content>
     </mat-card>
 
-    <mat-card appearance="outlined" data-testid="news">
-      <mat-card-content class="!p-5">
-        <h2 class="m-0 text-lg font-medium">Aktuelles aus der Zentrale</h2>
-        @if (news(); as posts) {
-          @if (posts.length > 0) {
-            <ul class="m-0 mt-3 flex list-none flex-col gap-2 p-0">
-              @for (p of posts; track p.id) {
-                <li class="flex items-start gap-2.5 text-sm" data-testid="news-item">
-                  <mat-icon class="shrink-0" [class.text-error]="p.important">{{ p.important ? 'priority_high' : 'campaign' }}</mat-icon>
-                  <a routerLink="/news" class="min-w-0">
-                    <strong>{{ p.title }}</strong>
-                    @if (!p.read) {
-                      <span class="ml-1 rounded-full bg-primary px-1.5 py-0.5 text-[10px] font-semibold text-on-primary">Neu</span>
-                    }
-                  </a>
-                </li>
-              }
-            </ul>
-            <a class="mt-3 inline-flex items-center text-sm" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
-          } @else {
-            <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
-              <mat-icon class="shrink-0">campaign</mat-icon>
-              Heute gibt es keine Neuigkeiten aus der Zentrale.
-            </p>
-          }
-        } @else {
-          <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
-            <mat-icon class="shrink-0">campaign</mat-icon>
-            Hier erscheinen die Neuigkeiten aus der Zentrale.
-          </p>
-        }
-      </mat-card-content>
-    </mat-card>
   </aside>
 </div>
