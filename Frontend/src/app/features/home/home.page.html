@@ -1,6 +1,5 @@
-<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-  <div class="flex min-w-0 flex-col gap-5">
-    <section class="flex min-h-36 flex-col justify-between gap-6 rounded-2xl bg-linear-to-r from-hero-from to-hero-to p-6 text-white shadow-md sm:flex-row sm:items-center md:px-8" aria-labelledby="hello">
+<div class="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px] min-[112.5rem]:relative min-[112.5rem]:left-1/2 min-[112.5rem]:w-[min(1840px,calc(100vw-260px))] min-[112.5rem]:-translate-x-1/2 min-[112.5rem]:grid-cols-[340px_minmax(0,1fr)_340px]">
+    <section class="min-w-0 xl:col-start-1 xl:row-start-1 min-[112.5rem]:col-start-2 flex min-h-36 flex-col justify-between gap-6 rounded-2xl bg-linear-to-r from-hero-from to-hero-to p-6 text-white shadow-md sm:flex-row sm:items-center md:px-8" aria-labelledby="hello">
       <div>
         <h1 id="hello" class="m-0 mb-1.5 text-3xl leading-tight font-medium md:text-4xl">Hallo{{ firstName() ? ' ' + firstName() : '' }}! <span aria-hidden="true">👋</span></h1>
         <p class="m-0 text-lg opacity-95">Schön, dass du da bist. Was möchtest du heute erledigen?</p>
@@ -10,7 +9,7 @@
 
     @if (hasTop()) {
       <!-- above the tiles: important posts of the courier in full, and reminders; nothing here is easy to overlook -->
-      <section class="flex flex-col gap-3" data-testid="top" aria-labelledby="top-title">
+      <section class="flex min-w-0 flex-col gap-3 xl:col-start-1 xl:row-start-2 min-[112.5rem]:row-span-3 min-[112.5rem]:row-start-1" data-testid="top" aria-labelledby="top-title">
         <h2 id="top-title" class="m-0 text-xl font-medium">Wichtig für dich</h2>
         @for (p of importantNews(); track p.id) {
           <article
@@ -54,6 +53,7 @@
       </section>
     }
 
+    <div class="flex min-w-0 flex-col gap-5 xl:col-start-1 min-[112.5rem]:col-start-2 min-[112.5rem]:row-start-2" [class]="tilesRow()" data-testid="tiles">
     <div class="grid gap-5 md:grid-cols-2">
       @for (card of cards(); track card.id) {
         <mat-card appearance="raised" class="min-h-44 {{ tone[card.tone] }}" [attr.aria-labelledby]="'card-' + card.id">
@@ -91,9 +91,9 @@
         </p>
       </mat-card-content>
     </mat-card>
-  </div>
+    </div>
 
-  <aside class="flex min-w-0 flex-col gap-5">
+  <aside class="flex min-w-0 flex-col gap-5 xl:col-start-2 xl:row-start-1 min-[112.5rem]:col-start-3" [class]="asideRows()">
     @if (otherTasks().length > 0) {
       <mat-card appearance="outlined">
         <mat-card-content class="!p-5">

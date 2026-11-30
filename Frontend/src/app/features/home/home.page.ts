@@ -96,6 +96,10 @@ export class HomePage {
   /** True if there is anything for the top: an important post or a reminder. */
   protected readonly hasTop = computed(() => this.importantNews().length > 0 || this.reminders().length > 0);
 
+  /** Grid rows from 1280 px on: with the important block under the greeting the tiles are in row 3, without it in row 2 (no empty row, no extra gap). */
+  protected readonly tilesRow = computed(() => (this.hasTop() ? 'xl:row-start-3' : 'xl:row-start-2'));
+  protected readonly asideRows = computed(() => (this.hasTop() ? 'xl:row-span-3' : 'xl:row-span-2'));
+
   protected readonly appointments = computed(() => nextAppointments(upcomingAppointments(this.absences(), todayIso()), officeHourAppointments(this.officeHours(), new Date())));
 
   /** A short text of an ordinary post (the important ones are shown in full). */
