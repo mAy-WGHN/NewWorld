@@ -8,73 +8,48 @@
       <p class="m-0 font-serif text-2xl leading-snug whitespace-nowrap italic sm:text-center" aria-hidden="true">Starke Teams.<br />Starke Filialen.</p>
     </section>
 
-    @if (hasNews()) {
-      <section class="flex flex-col gap-3" data-testid="news" aria-labelledby="news-title">
-        <div class="flex items-center justify-between gap-3">
-          <h2 id="news-title" class="m-0 text-xl font-medium">Aktuelles aus der Zentrale</h2>
-          <a class="inline-flex shrink-0 items-center text-sm whitespace-nowrap" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
-        </div>
-        @if (news(); as posts) {
-          @if (posts.length === 0) {
-            <p class="m-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
-              <mat-icon class="shrink-0">campaign</mat-icon>
-              Heute gibt es keine Neuigkeiten aus der Zentrale.
-            </p>
-          }
-          @for (p of posts; track p.id) {
-            @if (p.important) {
-              <!-- important: signal red, the whole text right here; unread ones must be acknowledged -->
-              <article
-                class="overflow-hidden rounded-2xl border-2 border-error shadow-md"
-                [class.bg-error-container]="!p.read"
-                [class.text-on-error-container]="!p.read"
-                [class.bg-surface]="p.read"
-                data-testid="news-important"
-                [attr.data-read]="p.read"
-                [attr.data-id]="p.id"
-              >
-                <header class="flex flex-wrap items-center gap-2 px-4 py-2" [class.bg-error]="!p.read" [class.text-on-error]="!p.read" [class.bg-error-container]="p.read" [class.text-on-error-container]="p.read">
-                  <mat-icon>priority_high</mat-icon>
-                  <strong class="text-xs tracking-widest uppercase">Wichtig</strong>
-                  @if (!p.read) {
-                    <span class="rounded-full bg-on-error px-2 py-0.5 text-[11px] font-bold text-error" data-testid="news-new">NEU</span>
-                  }
-                  <span class="ml-auto text-xs">{{ p.authorName }} · {{ newsDate(p) }}</span>
-                </header>
-                <div class="px-4 py-3 text-on-surface">
-                  <h3 class="m-0 mb-2 text-lg font-semibold">{{ p.title }}</h3>
-                  <app-faq-content-view [content]="p.content" />
-                  @if (!p.read) {
-                    <button mat-flat-button type="button" class="mt-3 !bg-error !text-on-error" data-action="acknowledge" [disabled]="newsBusy() === p.id" (click)="acknowledge(p)">Verstanden</button>
-                  }
-                </div>
-              </article>
+    @if (hasTop()) {
+      <!-- above the tiles: important posts of the courier in full, and reminders; nothing here is easy to overlook -->
+      <section class="flex flex-col gap-3" data-testid="top" aria-labelledby="top-title">
+        <h2 id="top-title" class="m-0 text-xl font-medium">Wichtig für dich</h2>
+        @for (p of importantNews(); track p.id) {
+          <article
+            class="overflow-hidden rounded-2xl border-2 border-error shadow-md"
+            [class.bg-error-container]="!p.read"
+            [class.text-on-error-container]="!p.read"
+            [class.bg-surface]="p.read"
+            data-testid="news-important"
+            [attr.data-read]="p.read"
+            [attr.data-id]="p.id"
+          >
+            <header class="flex flex-wrap items-center gap-2 px-4 py-2" [class.bg-error]="!p.read" [class.text-on-error]="!p.read" [class.bg-error-container]="p.read" [class.text-on-error-container]="p.read">
+              <mat-icon>priority_high</mat-icon>
+              <strong class="text-xs tracking-widest uppercase">Wichtig</strong>
+              @if (!p.read) {
+                <span class="rounded-full bg-on-error px-2 py-0.5 text-[11px] font-bold text-error" data-testid="news-new">NEU</span>
+              }
+              <span class="ml-auto text-xs">{{ p.authorName }} · {{ newsDate(p) }}</span>
+            </header>
+            <div class="px-4 py-3 text-on-surface">
+              <h3 class="m-0 mb-2 text-lg font-semibold">{{ p.title }}</h3>
+              <app-faq-content-view [content]="p.content" />
+              @if (!p.read) {
+                <button mat-flat-button type="button" class="mt-3 !bg-error !text-on-error" data-action="acknowledge" [disabled]="newsBusy() === p.id" (click)="acknowledge(p)">Verstanden</button>
+              }
+            </div>
+          </article>
+        }
+        @for (r of reminders(); track r.id) {
+          <div class="flex items-center gap-3 rounded-2xl border-2 border-error bg-error-container px-4 py-3 text-on-error-container" data-testid="reminder">
+            <mat-icon class="shrink-0">notification_important</mat-icon>
+            @if (r.link) {
+              <a class="flex min-w-0 flex-col text-on-error-container no-underline" [routerLink]="r.link">
+                <strong>{{ r.title }}</strong><small>{{ r.subtitle }}</small>
+              </a>
             } @else {
-              <article
-                class="rounded-2xl border px-4 py-3"
-                [class.border-primary]="!p.read"
-                [class.border-l-8]="!p.read"
-                [class.bg-primary-container]="!p.read"
-                [class.text-on-primary-container]="!p.read"
-                [class.border-outline-variant]="p.read"
-                [class.bg-surface-container-low]="p.read"
-                data-testid="news-item"
-                [attr.data-read]="p.read"
-                [attr.data-id]="p.id"
-              >
-                <div class="flex flex-wrap items-center gap-2">
-                  <mat-icon class="shrink-0">campaign</mat-icon>
-                  @if (!p.read) {
-                    <span class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-on-primary" data-testid="news-new">NEU</span>
-                  }
-                  <strong class="text-base">{{ p.title }}</strong>
-                  <span class="ml-auto text-xs opacity-80">{{ newsDate(p) }}</span>
-                </div>
-                <p class="m-0 mt-1 text-sm" data-testid="news-excerpt">{{ excerpt(p) }}</p>
-                <a class="mt-1 inline-block text-sm" routerLink="/news" data-testid="news-more">Weiterlesen</a>
-              </article>
+              <div class="flex min-w-0 flex-col"><strong>{{ r.title }}</strong><small>{{ r.subtitle }}</small></div>
             }
-          }
+          </div>
         }
       </section>
     }
@@ -119,27 +94,29 @@
   </div>
 
   <aside class="flex min-w-0 flex-col gap-5">
-    <mat-card appearance="outlined">
-      <mat-card-content class="!p-5">
-        <h2 class="m-0 text-lg font-medium">Meine Aufgaben</h2>
-        <ul class="m-0 mt-3 flex list-none flex-col p-0">
-          @for (task of tasks(); track task.id) {
-            <li class="flex items-start gap-3 border-t border-outline-variant py-3 first:border-t-0 first:pt-0">
-              <mat-icon [class]="task.tone === 'danger' ? 'text-error' : task.tone === 'ok' ? 'text-ok' : 'text-primary'">{{ task.tone === 'ok' ? 'check_circle' : task.tone === 'danger' ? 'error_outline' : 'info' }}</mat-icon>
-              @if (task.link) {
-                <a class="flex min-w-0 flex-col text-on-surface no-underline" [routerLink]="task.link">
-                  <strong>{{ task.title }}</strong><small class="text-on-surface-variant">{{ task.subtitle }}</small>
-                </a>
-              } @else {
-                <div class="flex min-w-0 flex-col">
-                  <strong>{{ task.title }}</strong><small class="text-on-surface-variant">{{ task.subtitle }}</small>
-                </div>
-              }
-            </li>
-          }
-        </ul>
-      </mat-card-content>
-    </mat-card>
+    @if (otherTasks().length > 0) {
+      <mat-card appearance="outlined">
+        <mat-card-content class="!p-5">
+          <h2 class="m-0 text-lg font-medium">Meine Aufgaben</h2>
+          <ul class="m-0 mt-3 flex list-none flex-col p-0">
+            @for (task of otherTasks(); track task.id) {
+              <li class="flex items-start gap-3 border-t border-outline-variant py-3 first:border-t-0 first:pt-0">
+                <mat-icon [class]="task.tone === 'danger' ? 'text-error' : task.tone === 'ok' ? 'text-ok' : 'text-primary'">{{ task.tone === 'ok' ? 'check_circle' : task.tone === 'danger' ? 'error_outline' : 'info' }}</mat-icon>
+                @if (task.link) {
+                  <a class="flex min-w-0 flex-col text-on-surface no-underline" [routerLink]="task.link">
+                    <strong>{{ task.title }}</strong><small class="text-on-surface-variant">{{ task.subtitle }}</small>
+                  </a>
+                } @else {
+                  <div class="flex min-w-0 flex-col">
+                    <strong>{{ task.title }}</strong><small class="text-on-surface-variant">{{ task.subtitle }}</small>
+                  </div>
+                }
+              </li>
+            }
+          </ul>
+        </mat-card-content>
+      </mat-card>
+    }
 
     <mat-card appearance="outlined">
       <mat-card-content class="!p-5">
@@ -171,5 +148,60 @@
       </mat-card-content>
     </mat-card>
 
+    @if (hasNews()) {
+      <section class="flex flex-col gap-5" data-testid="news" aria-labelledby="news-title">
+        <h2 id="news-title" class="sr-only">Aktuelles aus der Zentrale</h2>
+        @for (segment of segments(); track segment.scope) {
+          <mat-card appearance="outlined" data-testid="news-segment" [attr.data-scope]="segment.scope">
+            <mat-card-content class="!p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="m-0 text-lg font-medium">{{ segment.label }}</h2>
+                <a class="inline-flex shrink-0 items-center text-sm whitespace-nowrap" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
+              </div>
+              <div class="mt-3 flex flex-col gap-3">
+                @for (p of segment.posts; track p.id) {
+                  <article
+                    class="rounded-xl border px-3 py-2"
+                    [class.border-primary]="!p.read"
+                    [class.border-l-8]="!p.read"
+                    [class.bg-primary-container]="!p.read"
+                    [class.text-on-primary-container]="!p.read"
+                    [class.border-outline-variant]="p.read"
+                    [class.bg-surface-container-low]="p.read"
+                    data-testid="news-item"
+                    [attr.data-read]="p.read"
+                    [attr.data-id]="p.id"
+                  >
+                    <div class="flex flex-wrap items-center gap-2">
+                      @if (!p.read) {
+                        <span class="rounded-full bg-primary px-2 py-0.5 text-[11px] font-bold text-on-primary" data-testid="news-new">NEU</span>
+                      }
+                      <strong class="text-base">{{ p.title }}</strong>
+                    </div>
+                    <small class="block opacity-80">{{ p.authorName }} · {{ newsDate(p) }}</small>
+                    <p class="m-0 mt-1 text-sm" data-testid="news-excerpt">{{ excerpt(p) }}</p>
+                    <a class="mt-1 inline-block text-sm" routerLink="/news" data-testid="news-more">Weiterlesen</a>
+                  </article>
+                }
+              </div>
+            </mat-card-content>
+          </mat-card>
+        }
+        @if (segments().length === 0 && news() !== null) {
+          <mat-card appearance="outlined">
+            <mat-card-content class="!p-5">
+              <div class="flex items-center justify-between gap-3">
+                <h2 class="m-0 text-lg font-medium">Aktuelles aus der Zentrale</h2>
+                <a class="inline-flex shrink-0 items-center text-sm whitespace-nowrap" routerLink="/news" data-testid="news-all">Zum Kurier <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
+              </div>
+              <p class="mt-3 mb-0 flex items-start gap-2.5 text-sm text-on-surface-variant" data-testid="news-empty">
+                <mat-icon class="shrink-0">campaign</mat-icon>
+                Heute gibt es keine Neuigkeiten aus der Zentrale.
+              </p>
+            </mat-card-content>
+          </mat-card>
+        }
+      </section>
+    }
   </aside>
 </div>

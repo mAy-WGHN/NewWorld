@@ -260,15 +260,52 @@ describe('HomePage', () => {
     expect(important[1].querySelector('[data-action="acknowledge"]')).toBeNull();
 
     const items = [...root.querySelectorAll('[data-testid="news-item"]')];
-    expect(items.map((i) => i.querySelector('strong')!.textContent)).toEqual(['Oktoberfest', 'Alt']); // unread first
-    expect(items[0].getAttribute('data-read')).toBe('false');
-    expect(items[0].querySelector('[data-testid="news-new"]')).not.toBeNull();
-    expect(items[0].querySelector('[data-testid="news-excerpt"]')!.textContent).toContain('Nächste Woche ist Oktoberfest');
-    expect(items[0].querySelector('[data-testid="news-more"]')!.getAttribute('href')).toBe('/news');
+    expect(items.map((i) => i.querySelector('strong')!.textContent)).toEqual(['Alt', 'Oktoberfest']); // the day segment first, then the week
+    expect(items[1].getAttribute('data-read')).toBe('false');
+    expect(items[1].querySelector('[data-testid="news-new"]')).not.toBeNull();
+    expect(items[1].querySelector('[data-testid="news-excerpt"]')!.textContent).toContain('Nächste Woche ist Oktoberfest');
+    expect(items[1].querySelector('[data-testid="news-more"]')!.getAttribute('href')).toBe('/news');
     expect(q('[data-testid="news-all"]')!.getAttribute('href')).toBe('/news');
     for (const scope of ['day', 'week', 'month']) {
       expect(newsPeriod).toHaveBeenCalledWith(scope, expect.any(String));
     }
+  });
+
+  it('puts the important posts and the reminders above the tiles and the ordinary posts in segments at the side', async () => {
+    absences.mockResolvedValue([sickWithoutAu]);
+    feed(
+      [post({ id: 'b', title: 'Outlook gestört', important: true, read: false, content: doc('Störung.') }), post({ id: 'a', title: 'Tagesnews', read: false, content: doc('Heute neu.') })],
+      [post({ id: 'd', title: 'Oktoberfest', scope: 'week', read: false, content: doc('Nächste Woche.') })],
+      [post({ id: 'm', title: 'Aktion XYZ', scope: 'month', read: true, content: doc('Ab nächster Woche.') })],
+    );
+    privileges.set(grant('news:read-own', 'absence:read-own'));
+    await create();
+
+    const top = q('[data-testid="top"]')!;
+    const firstTile = q('mat-card[appearance="raised"]')!;
+    expect(top.compareDocumentPosition(firstTile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // the top comes before the tiles
+    expect(top.querySelector('[data-testid="news-important"]')!.textContent).toContain('Outlook gestört');
+    expect(top.querySelector('[data-testid="reminder"]')!.textContent).toContain('AU'); // the missing certificate is a reminder
+    expect(top.querySelector('[data-testid="news-item"]')).toBeNull(); // ordinary posts are not up here
+
+    const aside = q('aside')!;
+    const segments = [...aside.querySelectorAll('[data-testid="news-segment"]')];
+    expect(segments.map((x) => x.getAttribute('data-scope'))).toEqual(['day', 'week', 'month']);
+    expect(segments[0].textContent).toContain('Tageskurier');
+    expect(segments[0].textContent).toContain('Tagesnews');
+    expect(segments[0].textContent).not.toContain('Outlook gestört');
+    expect(segments[1].textContent).toContain('Wochenkurier');
+    expect(segments[2].textContent).toContain('Monatskurier');
+    expect(segments[2].querySelector('[data-testid="news-new"]')).toBeNull(); // read
+    expect(aside.textContent).not.toContain('AU'); // the reminder is not repeated in the task list
+  });
+
+  it('leaves out the top when there is nothing important and no segment without posts', async () => {
+    feed([post({ id: 'a', title: 'Tagesnews', read: true })]);
+    await create();
+
+    expect(q('[data-testid="top"]')).toBeNull();
+    expect([...root.querySelectorAll('[data-testid="news-segment"]')].map((x) => x.getAttribute('data-scope'))).toEqual(['day']);
   });
 
   it('cuts the text of an ordinary post and shows all of an important one', async () => {

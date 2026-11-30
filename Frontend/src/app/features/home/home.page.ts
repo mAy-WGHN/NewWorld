@@ -13,7 +13,7 @@ import { HOME_CARDS } from './home-cards';
 import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
 import { FaqContentView } from '../faq/faq-content-view';
 import { docToText } from '../faq/faq-models';
-import { NewsApi, NewsPost, NewsUnreadService, formatDay } from '../news/news.api';
+import { NewsApi, NewsPost, NewsScope, NewsUnreadService, formatDay, scopeLabel } from '../news/news.api';
 import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { ChecklistApi } from '../checklists/checklist.api';
@@ -56,6 +56,14 @@ export class HomePage {
     return this.newsPosts() === null ? null : [...this.newsPosts()!].sort((a, b) => rank(a) - rank(b) || (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''));
   });
   protected readonly newsBusy = signal<string | null>(null);
+
+  /** Important posts go above the tiles, in full; ordinary ones into their own segments at the side (day, week, month). */
+  protected readonly importantNews = computed(() => (this.news() ?? []).filter((p) => p.important));
+  protected readonly segments = computed(() =>
+    (['day', 'week', 'month'] as NewsScope[])
+      .map((scope) => ({ scope, label: scopeLabel(scope), posts: (this.news() ?? []).filter((p) => !p.important && p.scope === scope) }))
+      .filter((segment) => segment.posts.length > 0),
+  );
   private readonly pendingApprovals = signal<number | null>(null);
   private readonly quiz = signal<{ open: number; overdue: number } | null>(null);
   private readonly quizApi = inject(QuizApi);
@@ -81,6 +89,12 @@ export class HomePage {
       overdueQuiz: this.quiz()?.overdue ?? null,
     }),
   );
+
+  /** Reminders (what is overdue or missing) go to the top with the important news; the other tasks stay in the list at the side. */
+  protected readonly reminders = computed(() => this.tasks().filter((task) => task.tone === 'danger'));
+  protected readonly otherTasks = computed(() => this.tasks().filter((task) => task.tone !== 'danger'));
+  /** True if there is anything for the top: an important post or a reminder. */
+  protected readonly hasTop = computed(() => this.importantNews().length > 0 || this.reminders().length > 0);
 
   protected readonly appointments = computed(() => nextAppointments(upcomingAppointments(this.absences(), todayIso()), officeHourAppointments(this.officeHours(), new Date())));
 
