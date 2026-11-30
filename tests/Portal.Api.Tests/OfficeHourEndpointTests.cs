@@ -271,12 +271,26 @@ public sealed class OfficeHourEndpointTests(PostgresFixture postgres) : IClassFi
     }
 
     [Fact]
-    public async Task Declining_needs_a_reason_and_tells_the_requester()
+    public async Task Declining_without_any_reason_works()
     {
         var s = await StartUpAsync();
         var id = await AskAsync(s, FirstSlot);
 
-        await SendAsync(s.Api, HttpMethod.Post, $"/api/office-hours/team/requests/{id}/decline", Ben, new { reason = " " }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(s.Api, HttpMethod.Post, $"/api/office-hours/team/requests/{id}/decline", Ben, new { }, HttpStatusCode.NoContent);
+
+        var mine = (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/my-requests", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        mine.GetProperty("status").GetString().ShouldBe("declined");
+        mine.GetProperty("decisionReason").ValueKind.ShouldBe(System.Text.Json.JsonValueKind.Null);
+        (await OfAsync(s.Api, OfficeHourNotifier.Declined)).Single().RecipientEmployeeIds.ShouldBe([Erika]);
+    }
+
+    [Fact]
+    public async Task Declining_needs_no_reason_and_tells_the_requester()
+    {
+        var s = await StartUpAsync();
+        var id = await AskAsync(s, FirstSlot);
+
+        await SendAsync(s.Api, HttpMethod.Post, $"/api/office-hours/team/requests/{id}/decline", Ben, new { reason = new string('x', 501) }, HttpStatusCode.UnprocessableEntity); // too long
         await SendAsync(s.Api, HttpMethod.Post, $"/api/office-hours/team/requests/{id}/decline", Ben, new { reason = "Bitte an das Datenschutzteam wenden." }, HttpStatusCode.NoContent);
 
         var mine = (await SendAsync(s.Api, HttpMethod.Get, "/api/office-hours/my-requests", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();

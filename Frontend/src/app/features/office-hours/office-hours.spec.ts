@@ -317,27 +317,50 @@ describe('OfficeHoursPage', () => {
 
     await click(rows[0].querySelector<HTMLElement>('[data-action="decline"]'));
     await click(q('[data-action="decline-confirm"]'));
-    expect(api.decline).not.toHaveBeenCalled();
-    expect(q('[data-testid="error"]')!.textContent).toContain('begründen');
+    expect(api.decline).toHaveBeenCalledWith('q1', ''); // a reason is optional
+    expect(q('[data-testid="error"]')).toBeNull();
+    await click(all('[data-testid="team-request"]')[0].querySelector<HTMLElement>('[data-action="decline"]'));
     await type('[data-testid="reason-input"]', 'Bitte an die IT wenden.');
     await click(q('[data-action="decline-confirm"]'));
-    expect(api.decline).toHaveBeenCalledWith('q1', 'Bitte an die IT wenden.');
+    expect(api.decline).toHaveBeenLastCalledWith('q1', 'Bitte an die IT wenden.');
 
     await click(all('[data-testid="team-request"]')[0].querySelector<HTMLElement>('[data-action="confirm"]'));
     expect(api.confirm).toHaveBeenCalledWith('q1');
     expect(q('[data-testid="status"]')!.textContent).toContain('Der Termin ist jetzt deiner');
   });
 
-  it('shows the whole team who confirmed which appointment and who is away', async () => {
+  it('shows the team calendar as a month: confirmed and open requests and who is away, and the details of a picked day', async () => {
     await create([team]);
     await click(q('[data-tab="team-calendar"]'));
 
+    expect(api.calendar).toHaveBeenCalledWith('d1', '2026-11-24', '2027-01-07');
+    expect(q('[data-testid="team-calendar-grid"]')).not.toBeNull();
+    expect(q('[data-testid="no-day-picked"]')).not.toBeNull();
+    expect(q('[data-date="2026-12-08"]')!.textContent).toContain('Erika Mustermann');
+    expect(q('[data-date="2026-12-16"]')!.textContent).toContain('Anna Admin: außer Haus'); // every day of the absence is marked
+    expect(q('[data-date="2026-12-19"]')!.textContent).not.toContain('außer Haus');
+
+    await click(q('[data-date="2026-12-08"]'));
     const rows = all('[data-testid="appointment"]');
     expect(rows[0].querySelector('[data-testid="appointment-status"]')!.textContent).toContain('bestätigt von Anna Admin');
     expect(rows[1].querySelector('[data-testid="appointment-status"]')!.textContent).toContain('angefragt, noch nicht beantwortet');
-    expect(q('[data-testid="away-row"]')!.textContent).toContain('Anna Admin: Außer Haus 14.12.2026 bis 18.12.2026 (nur Datenschutz)');
+    expect(q('[data-testid="away-row"]')).toBeNull();
     await click(rows[0].querySelector<HTMLElement>('[data-action="cancel-appointment"]'));
     expect(api.cancel).toHaveBeenCalledWith('q5', expect.any(String));
+
+    await click(q('[data-date="2026-12-14"]'));
+    expect(q('[data-testid="away-row"]')!.textContent).toContain('Anna Admin: Außer Haus 14.12.2026 bis 18.12.2026 (nur Datenschutz)');
+    expect(q('[data-testid="no-appointments"]')).not.toBeNull();
+  });
+
+  it('loads another month of the team calendar', async () => {
+    await create([team]);
+    await click(q('[data-tab="team-calendar"]'));
+
+    await click(q('[data-action="next-month"]'));
+
+    expect(q('[data-testid="month-title"]')!.textContent).toBe('Januar 2027');
+    expect(api.calendar).toHaveBeenLastCalledWith('d1', '2026-12-25', '2027-02-07');
   });
 
   it('lists the rules as sentences, cancels one date and brings it back, and removes a rule', async () => {

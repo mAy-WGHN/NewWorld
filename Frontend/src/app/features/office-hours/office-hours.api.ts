@@ -268,8 +268,8 @@ export class OfficeHoursApi {
     return firstValueFrom(this.http.post(this.url(`/team/requests/${id}/confirm`), {}));
   }
 
-  decline(id: string, reason: string): Promise<unknown> {
-    return firstValueFrom(this.http.post(this.url(`/team/requests/${id}/decline`), { reason: reason.trim() }));
+  decline(id: string, reason = ''): Promise<unknown> {
+    return firstValueFrom(this.http.post(this.url(`/team/requests/${id}/decline`), { reason: reason.trim() || null }));
   }
 
   rules(departmentId: string): Promise<Rule[]> {

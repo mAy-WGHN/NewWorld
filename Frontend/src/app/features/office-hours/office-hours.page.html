@@ -175,7 +175,7 @@
           <div class="flex flex-wrap items-center gap-2">
             @if (r.canAnswer) {
               @if (deciding()?.id === r.id) {
-                <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="500" placeholder="Begründung" aria-label="Begründung" data-testid="reason-input" [value]="deciding()!.reason" (input)="setReason($event)" />
+                <input class="rounded-xl border border-outline-variant bg-surface px-3 py-2" maxlength="500" placeholder="Grund (freiwillig)" aria-label="Grund (freiwillig)" data-testid="reason-input" [value]="deciding()!.reason" (input)="setReason($event)" />
                 <button mat-stroked-button type="button" data-action="decline-confirm" [disabled]="busy()" (click)="decline(r)">Ablehnen</button>
                 <button mat-button type="button" (click)="deciding.set(null)">Abbrechen</button>
               } @else {
@@ -194,45 +194,48 @@
 
 <!-- ============================================================ team: calendar -->
 @if (tab() === 'team-calendar') {
-  @if (calendar(); as c) {
-    <section class="mb-6" aria-labelledby="appointments-title">
-      <h2 id="appointments-title" class="m-0 mb-2 text-xl font-semibold">Die nächsten 30 Tage</h2>
-      @if (c.requests.length === 0) {
-        <p class="m-0 text-on-surface-variant" data-testid="no-appointments">Keine Termine und Anfragen.</p>
-      }
-      <div class="flex flex-col gap-2.5" role="list">
-        @for (r of c.requests; track r.id) {
-          <wghn-row-card [attention]="r.status === 'requested'" data-testid="appointment">
-            <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
-                <strong>{{ dateTimeLabel(r.start) }} · {{ r.topicName }}</strong>
-                <small class="block text-on-surface-variant">
-                  {{ r.requesterName }} ·
-                  <span data-testid="appointment-status">{{ r.status === 'confirmed' ? 'bestätigt von ' + r.confirmedByName : 'angefragt, noch nicht beantwortet' }}</span>
-                </small>
-                <small class="block">{{ r.note }}</small>
+  @if (calendar() !== null) {
+    <app-month-grid data-testid="team-calendar-grid" [month]="calMonth()" [today]="today()" [marks]="calendarMarks()" [selected]="calDay()" (monthChange)="changeCalMonth($event)" (pick)="pickCalDay($event)" />
+    <p class="m-0 mt-2 text-xs text-on-surface-variant">Grün: bestätigt, rot: noch nicht beantwortet, grau: jemand ist außer Haus. Tippe auf einen Tag, um die Termine zu sehen.</p>
+    @if (calDay(); as day) {
+      <section class="mt-4" aria-labelledby="appointments-title">
+        <h2 id="appointments-title" class="m-0 mb-2 text-xl font-semibold">{{ dayLabel(day) }}</h2>
+        @if (dayRequests().length === 0) {
+          <p class="m-0 text-on-surface-variant" data-testid="no-appointments">An diesem Tag gibt es keine Termine und Anfragen.</p>
+        }
+        <div class="flex flex-col gap-2.5" role="list">
+          @for (r of dayRequests(); track r.id) {
+            <wghn-row-card [attention]="r.status === 'requested'" data-testid="appointment">
+              <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <strong>{{ dateTimeLabel(r.start) }} · {{ r.topicName }}</strong>
+                  <small class="block text-on-surface-variant">
+                    {{ r.requesterName }} ·
+                    <span data-testid="appointment-status">{{ r.status === 'confirmed' ? 'bestätigt von ' + r.confirmedByName : 'angefragt, noch nicht beantwortet' }}</span>
+                  </small>
+                  <small class="block">{{ r.note }}</small>
+                </div>
+                @if (r.status === 'confirmed' && r.canAnswer) {
+                  <button mat-stroked-button type="button" data-action="cancel-appointment" [disabled]="busy()" (click)="cancelAppointment(r)">Termin absagen</button>
+                }
               </div>
-              @if (r.status === 'confirmed' && r.canAnswer) {
-                <button mat-stroked-button type="button" data-action="cancel-appointment" [disabled]="busy()" (click)="cancelAppointment(r)">Termin absagen</button>
-              }
-            </div>
-          </wghn-row-card>
+            </wghn-row-card>
+          }
+        </div>
+        @if (dayAway().length > 0) {
+          <h3 class="m-0 mt-4 mb-1 text-base font-semibold">Außer Haus</h3>
+          <ul class="m-0 list-none p-0" data-testid="away-list">
+            @for (a of dayAway(); track a.id) {
+              <li class="py-1" data-testid="away-row">
+                <strong>{{ a.name }}</strong>: Außer Haus {{ formatDate(a.from) }} bis {{ formatDate(a.to) }}{{ a.topicName ? ' (nur ' + a.topicName + ')' : '' }}
+              </li>
+            }
+          </ul>
         }
-      </div>
-    </section>
-    <section aria-labelledby="away-title">
-      <h2 id="away-title" class="m-0 mb-2 text-xl font-semibold">Außer Haus</h2>
-      @if (c.away.length === 0) {
-        <p class="m-0 text-on-surface-variant">Niemand im Team ist in den nächsten 30 Tagen außer Haus eingetragen.</p>
-      }
-      <ul class="m-0 list-none p-0" data-testid="away-list">
-        @for (a of c.away; track a.id) {
-          <li class="py-1" data-testid="away-row">
-            <strong>{{ a.name }}</strong>: Außer Haus {{ formatDate(a.from) }} bis {{ formatDate(a.to) }}{{ a.topicName ? ' (nur ' + a.topicName + ')' : '' }}
-          </li>
-        }
-      </ul>
-    </section>
+      </section>
+    } @else {
+      <p class="mt-3 mb-0 text-sm text-on-surface-variant" data-testid="no-day-picked">Wähle einen Tag, um die Termine zu sehen.</p>
+    }
   } @else {
     <wghn-loading />
   }

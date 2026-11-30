@@ -36,6 +36,15 @@ const shiftDays = (iso: string, days: number): string => {
   return localDate(d);
 };
 
+/** Every calendar day from `from` to `to` (ISO, inclusive); a runaway range is cut at 400 days. */
+const datesBetween = (from: string, to: string): string[] => {
+  const dates: string[] = [];
+  for (let d = from; d <= to && dates.length < 400; d = shiftDays(d, 1)) {
+    dates.push(d);
+  }
+  return dates;
+};
+
 const emptyRule = (topicId: string): RuleDraft => ({
   id: null,
   topicId,
@@ -132,6 +141,25 @@ export class OfficeHoursPage {
   protected readonly teamRequests = signal<TeamRequest[]>([]);
   protected readonly deciding = signal<{ id: string; reason: string } | null>(null);
   protected readonly calendar = signal<TeamCalendar | null>(null);
+  /** The team calendar as a month: first day of the month, the picked day, what each day shows. */
+  protected readonly calMonth = signal(todayIso().slice(0, 8) + '01');
+  protected readonly calDay = signal<string | null>(null);
+  protected readonly calendarMarks = computed(() => {
+    const marks: Record<string, DayMark[]> = {};
+    const add = (date: string, mark: DayMark) => (marks[date] = [...(marks[date] ?? []), mark]);
+    const c = this.calendar();
+    for (const r of c?.requests ?? []) {
+      add(localDate(r.start), { text: `${timeLabel(r.start)} ${r.requesterName}`, tone: r.status === 'confirmed' ? 'free' : 'busy' });
+    }
+    for (const a of c?.away ?? []) {
+      for (const date of datesBetween(a.from, a.to)) {
+        add(date, { text: `${a.name}: außer Haus`, tone: 'info' });
+      }
+    }
+    return marks;
+  });
+  protected readonly dayRequests = computed(() => (this.calendar()?.requests ?? []).filter((r) => localDate(r.start) === this.calDay()));
+  protected readonly dayAway = computed(() => (this.calendar()?.away ?? []).filter((a) => a.from <= (this.calDay() ?? '') && (this.calDay() ?? '') <= a.to));
   protected readonly rules = signal<Rule[]>([]);
   /** The month view where the team maintains its office hours: first day of the month, the days of the rules in it and the picked day. */
   protected readonly ruleMonth = signal(todayIso().slice(0, 8) + '01');
@@ -187,11 +215,9 @@ export class OfficeHoursPage {
         case 'team-requests':
           this.teamRequests.set(await this.api.teamRequests(this.teamId()));
           break;
-        case 'team-calendar': {
-          const first = localDate(new Date());
-          this.calendar.set(await this.api.calendar(this.teamId(), first, localDate(new Date(Date.now() + 30 * 86_400_000))));
+        case 'team-calendar':
+          await this.loadCalendar();
           break;
-        }
         case 'team-rules':
           await this.reloadRules();
           break;
@@ -346,10 +372,7 @@ export class OfficeHoursPage {
 
   protected async decline(request: TeamRequest): Promise<void> {
     const reason = this.deciding()?.id === request.id ? this.deciding()!.reason.trim() : '';
-    if (!reason) {
-      this.action.error.set('Bitte die Ablehnung kurz begründen.');
-      return;
-    }
+    // The reason is optional: the person is told about the refusal either way.
     const done = await this.action.run(async () => {
       await this.api.decline(request.id, reason);
       this.teamRequests.set(await this.api.teamRequests(this.teamId()));
@@ -364,6 +387,23 @@ export class OfficeHoursPage {
       await this.api.cancel(request.id, 'Der Termin muss leider entfallen.');
       await this.open('team-calendar');
     }, 'Der Termin ist abgesagt, die Person wird informiert.');
+  }
+
+  // ---- team calendar (month)
+  /** Appointments, requests and "Außer Haus" of the shown month (a week more at both ends: the grid shows the days next to the month). */
+  private async loadCalendar(): Promise<void> {
+    const start = this.calMonth();
+    this.calendar.set(await this.api.calendar(this.teamId(), shiftDays(start, -7), shiftDays(shiftMonth(start, 1), 6)));
+  }
+
+  protected async changeCalMonth(month: string): Promise<void> {
+    this.calMonth.set(month);
+    this.calDay.set(null);
+    await this.action.run(() => this.loadCalendar());
+  }
+
+  protected pickCalDay(date: string): void {
+    this.calDay.set(date);
   }
 
   // ---- rules

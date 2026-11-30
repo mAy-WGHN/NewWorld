@@ -568,13 +568,16 @@ public static partial class OfficeHourEndpoints
 
         app.MapPost("/api/office-hours/team/requests/{id:guid}/decline", async (Guid id, DecideOfficeHourRequest request, ClaimsPrincipal user, OfficeHourService service, OfficeHourNotifier notifier, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
-                var validator = new Validator();
-                validator.RequiredText("reason", request.Reason, 500);
-                validator.ThrowIfInvalid();
+                // A reason is optional (the person is told either way).
+                if (request.Reason is { } text && text.Trim().Length > 500)
+                {
+                    throw ApiException.Validation("reason", "Der Grund darf höchstens 500 Zeichen lang sein.");
+                }
+
                 var (row, _, _) = await FindForAnswerAsync(id, user, service, db, clock, ct);
                 row.Status = OfficeHourRequestStatus.Declined;
                 row.DecidedAt = clock.GetUtcNow();
-                row.DecisionReason = request.Reason!.Trim();
+                row.DecisionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
                 notifier.Send(OfficeHourNotifier.Declined, $"{row.Id}", [row.RequesterId], row.Id, "/office-hours");
                 await db.SaveChangesAsync(ct);
                 return Answer.NoContent();
