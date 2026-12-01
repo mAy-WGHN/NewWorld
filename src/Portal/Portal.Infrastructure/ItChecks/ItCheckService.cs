@@ -34,6 +34,9 @@ public sealed class ItCheckRecord
     public Guid? ReviewedBy { get; set; }
     public DateTimeOffset? ReviewedAt { get; set; }
     public string? ReviewNote { get; set; }
+
+    /// <summary>The IT changed what the person confirmed (results or note): when, so that the person and the report can say so.</summary>
+    public DateTimeOffset? EditedByItAt { get; set; }
 }
 
 /// <summary>A screenshot: first uploaded by a person, <see cref="UsedAt"/> set when a confirmation takes it. Only the person and the IT can look at it.</summary>

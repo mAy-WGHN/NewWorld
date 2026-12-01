@@ -125,6 +125,60 @@ public static class ItCheckRules
         return problems;
     }
 
+    public static ItReviewState ParseReview(string? text) => text?.Trim().ToLowerInvariant() switch
+    {
+        "none" => ItReviewState.None,
+        "open" => ItReviewState.Open,
+        "resolved" => ItReviewState.Resolved,
+        _ => (ItReviewState)(-1),
+    };
+
+    /// <summary>
+    /// What the IT may do with an entry (it can change everything, in both directions): both results chosen, notes not too long, and a state that fits: a threat or a problem
+    /// cannot be "no handling needed" (it is open or handled), and an entry the IT opens although the person found nothing needs a note that says why.
+    /// </summary>
+    public static IReadOnlyList<ItCheckProblem> ValidateEdit(ItScanResult scan, ItUpdateResult updates, string? note, ItReviewState review, string? reviewNote)
+    {
+        var problems = new List<ItCheckProblem>();
+        if (scan == ItScanResult.Unknown)
+        {
+            problems.Add(new("scan", "Bitte das Ergebnis des Virenscans auswählen."));
+        }
+
+        if (updates == ItUpdateResult.Unknown)
+        {
+            problems.Add(new("updates", "Bitte das Ergebnis der Updates auswählen."));
+        }
+
+        if (note is { } text && text.Trim().Length > MaxNote)
+        {
+            problems.Add(new("note", $"Die Notiz ist zu lang (höchstens {MaxNote} Zeichen)."));
+        }
+
+        if (review is not (ItReviewState.None or ItReviewState.Open or ItReviewState.Resolved))
+        {
+            problems.Add(new("review", "Bitte den Stand wählen: keine Bearbeitung nötig, braucht Aufmerksamkeit oder erledigt."));
+        }
+        else if (scan != ItScanResult.Unknown && updates != ItUpdateResult.Unknown)
+        {
+            if (NeedsAttention(scan, updates) && review == ItReviewState.None)
+            {
+                problems.Add(new("review", "Bei einer Bedrohung oder einem Problem muss der Stand „braucht Aufmerksamkeit“ oder „erledigt“ sein."));
+            }
+            else if (review == ItReviewState.Open && !NeedsAttention(scan, updates) && string.IsNullOrWhiteSpace(reviewNote))
+            {
+                problems.Add(new("reviewNote", "Bitte kurz beschreiben, was aufgefallen ist."));
+            }
+        }
+
+        if (reviewNote is { } remark && remark.Trim().Length > MaxNote)
+        {
+            problems.Add(new("reviewNote", $"Die Notiz der IT ist zu lang (höchstens {MaxNote} Zeichen)."));
+        }
+
+        return problems;
+    }
+
     public static IReadOnlyList<ItCheckProblem> ValidateSettings(int reminderDay, int dueDay)
     {
         var problems = new List<ItCheckProblem>();

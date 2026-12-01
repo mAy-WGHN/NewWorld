@@ -88,6 +88,7 @@ const check = (patch: Partial<ItCheck> = {}): ItCheck => ({
   review: 'none',
   reviewNote: null,
   reviewedAt: null,
+  editedByItAt: null,
   ...patch,
 });
 
@@ -245,6 +246,13 @@ describe('ItCheckPage', () => {
     expect(api.confirm).toHaveBeenCalledWith(expect.objectContaining({ scan: 'clean', scanImageId: 'i1', updatesImageId: 'i2' }));
   });
 
+  it('tells the person that the IT adjusted the entry', async () => {
+    api.mine.mockResolvedValue(mine({ status: 'done', check: check({ editedByItAt: '2026-10-07T10:00:00Z' }) }));
+    await create();
+
+    expect(q('[data-testid="summary-edited"]')!.textContent).toContain('Von der IT angepasst am 07.10.2026');
+  });
+
   it('lists the earlier months', async () => {
     api.mine.mockResolvedValue(
       mine({ history: [{ month: '2026-09', monthName: 'September 2026', scan: 'threatfound', updates: 'uptodate', submittedAt: '2026-09-04T10:00:00Z', needsAttention: true, review: 'resolved' }] }),
@@ -296,7 +304,7 @@ const overview = (rows: Row[]): Overview => ({
 });
 
 describe('ItCheckManagePage', () => {
-  type Api = Record<'overview' | 'settings' | 'saveSettings' | 'review' | 'flag' | 'image' | 'report', ReturnType<typeof vi.fn>>;
+  type Api = Record<'overview' | 'settings' | 'saveSettings' | 'review' | 'flag' | 'edit' | 'image' | 'report', ReturnType<typeof vi.fn>>;
   let api: Api;
   let fixture: ComponentFixture<ItCheckManagePage>;
   let root: HTMLElement;
@@ -334,6 +342,7 @@ describe('ItCheckManagePage', () => {
       saveSettings: vi.fn().mockImplementation(async (s) => s),
       review: vi.fn().mockResolvedValue(check()),
       flag: vi.fn().mockResolvedValue(check({ review: 'open' })),
+      edit: vi.fn().mockResolvedValue(check()),
       image: vi.fn().mockResolvedValue(new Blob(['x'])),
       report: vi.fn().mockResolvedValue(new Blob(['%PDF-'])),
     };
@@ -410,6 +419,57 @@ describe('ItCheckManagePage', () => {
     await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]')); // attention, open
     expect(q('[data-testid="flag-box"]')).toBeNull();
     expect(q('[data-action="resolve"]')).not.toBeNull();
+  });
+
+  it('edits an entry in any direction: a false alarm becomes handled and all fine, and the results can be changed', async () => {
+    await create();
+    await click(all('[data-testid="row"]')[0].querySelector<HTMLElement>('[data-action="select"]')); // Ben: threat found, open
+
+    await click(q('[data-action="edit"]'));
+    expect(q<HTMLInputElement>('[data-testid="edit-scan-threatfound"]')!.checked).toBe(true); // starts with what is stored
+    expect(q<HTMLInputElement>('[data-testid="edit-review-open"]')!.checked).toBe(true);
+    expect(q('[data-testid="flag-box"]')).toBeNull(); // the quick actions give way to the form
+
+    await click(q('[data-testid="edit-scan-clean"]'));
+    await click(q('[data-testid="edit-review-resolved"]'));
+    await type('[data-testid="edit-review-note"]', 'Fehlalarm');
+    await click(q('[data-testid="edit-save"]'));
+
+    expect(api.edit).toHaveBeenCalledWith('k1', { scan: 'clean', updates: 'uptodate', note: 'Trojaner', review: 'resolved', reviewNote: 'Fehlalarm' });
+    expect(q('[data-testid="status"]')!.textContent).toContain('Ben Beispiel');
+    expect(q('[data-testid="edit-form"]')).toBeNull();
+  });
+
+  it('does not save an edit that the service would refuse: a threat cannot be "no handling needed", and opening needs a note', async () => {
+    await create();
+    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]')); // Erika: all fine
+    await click(q('[data-action="edit"]'));
+
+    await click(q('[data-testid="edit-updates-problems"]')); // a problem, the state is still "no handling needed"
+    await click(q('[data-testid="edit-save"]'));
+    expect(api.edit).not.toHaveBeenCalled();
+    expect(q('[data-testid="error"]')!.textContent).toContain('braucht Aufmerksamkeit');
+
+    await click(q('[data-testid="edit-updates-uptodate"]'));
+    await click(q('[data-testid="edit-review-open"]'));
+    await click(q('[data-testid="edit-save"]'));
+    expect(api.edit).not.toHaveBeenCalled();
+    expect(q('[data-testid="error"]')!.textContent).toContain('beschreiben');
+
+    await type('[data-testid="edit-review-note"]', 'Warnung im Screenshot');
+    await click(q('[data-testid="edit-save"]'));
+    expect(api.edit).toHaveBeenCalledWith('k1', { scan: 'clean', updates: 'uptodate', note: '', review: 'open', reviewNote: 'Warnung im Screenshot' });
+  });
+
+  it('cancels an edit without saving', async () => {
+    await create();
+    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]'));
+    await click(q('[data-action="edit"]'));
+
+    await click(q('[data-action="cancel-edit"]'));
+
+    expect(q('[data-testid="edit-form"]')).toBeNull();
+    expect(api.edit).not.toHaveBeenCalled();
   });
 
   it('has nothing to resolve for a row that does not need attention', async () => {

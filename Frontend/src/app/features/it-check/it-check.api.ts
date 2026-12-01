@@ -25,6 +25,8 @@ export interface ItCheck {
   review: Review;
   reviewNote: string | null;
   reviewedAt: string | null;
+  /** The IT changed the results or the note of the person: when. */
+  editedByItAt: string | null;
 }
 
 export interface ItCheckHistory {
@@ -90,6 +92,36 @@ export interface Settings {
   dueDay: number;
 }
 
+/** What the IT can change of an entry. */
+export interface EditEntry {
+  scan: ScanResult;
+  updates: UpdateResult;
+  note: string;
+  review: Review;
+  reviewNote: string;
+}
+
+export const REVIEW_OPTIONS: { value: Review; label: string }[] = [
+  { value: 'none', label: 'Keine Bearbeitung nötig' },
+  { value: 'open', label: 'Braucht Aufmerksamkeit' },
+  { value: 'resolved', label: 'Erledigt' },
+];
+
+/** What is wrong with an edit before the service says it (the same rules), or null. */
+export function editProblem(e: EditEntry): string | null {
+  const attention = needsAttention(e.scan, e.updates);
+  if (attention && e.review === 'none') {
+    return 'Bei einer Bedrohung oder einem Problem muss der Stand „braucht Aufmerksamkeit“ oder „erledigt“ sein.';
+  }
+  if (e.review === 'open' && !attention && !e.reviewNote.trim()) {
+    return 'Bitte kurz beschreiben, was aufgefallen ist.';
+  }
+  if (e.note.trim().length > 1000 || e.reviewNote.trim().length > 1000) {
+    return 'Eine Notiz ist zu lang (höchstens 1000 Zeichen).';
+  }
+  return null;
+}
+
 /** What the person confirms: the answers (the default is "all fine"), the note and the two screenshots (a new file or one that is already stored). */
 export interface Confirmation {
   scan: ScanResult;
@@ -140,6 +172,13 @@ export class ItCheckApi {
 
   review(id: string, note: string): Promise<ItCheck> {
     return firstValueFrom(this.http.post<Envelope<ItCheck>>(this.url(`/${id}/review`), { note: note.trim() || null }).pipe(map((a) => a.data)));
+  }
+
+  /** The IT changes an entry in any direction: the results and the note of the person and its own state with a note. */
+  edit(id: string, e: EditEntry): Promise<ItCheck> {
+    return firstValueFrom(
+      this.http.put<Envelope<ItCheck>>(this.url(`/${id}`), { scan: e.scan, updates: e.updates, note: e.note.trim() || null, review: e.review, reviewNote: e.reviewNote.trim() || null }).pipe(map((a) => a.data)),
+    );
   }
 
   /** The IT flags an entry that looked fine (after looking at the screenshots), or opens a handled one again; the note says what was found. */

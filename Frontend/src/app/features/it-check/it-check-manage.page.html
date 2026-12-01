@@ -59,7 +59,46 @@
               <button mat-stroked-button type="button" data-action="view-scan" [disabled]="busy()" (click)="openScreenshot(r.scanImageId!)">Screenshot Virenscan</button>
               <button mat-stroked-button type="button" data-action="view-updates" [disabled]="busy()" (click)="openScreenshot(r.updatesImageId!)">Screenshot Updates</button>
             </div>
-            @if (r.review === 'open') {
+            @if (r.checkId && editing() !== r.employeeId) {
+              <button mat-stroked-button type="button" class="mb-3" data-action="edit" [disabled]="busy()" (click)="startEdit(r)">Eintrag bearbeiten</button>
+            }
+            @if (editing() === r.employeeId && draft(); as d) {
+              <form class="mb-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3" data-testid="edit-form" (submit)="$event.preventDefault(); saveEdit(r)">
+                <h3 class="m-0 mb-2 text-base font-medium">Eintrag bearbeiten</h3>
+                <fieldset class="m-0 mb-3 border-0 p-0" data-testid="edit-scan">
+                  <legend class="mb-1 font-medium">Virenscan</legend>
+                  @for (o of scanOptions; track o.value) {
+                    <label class="flex items-center gap-2 py-0.5"><input type="radio" name="edit-scan" [checked]="d.scan === o.value" [attr.data-testid]="'edit-scan-' + o.value" (change)="setDraft('scan', o.value)" /> {{ o.label }}</label>
+                  }
+                </fieldset>
+                <fieldset class="m-0 mb-3 border-0 p-0" data-testid="edit-updates">
+                  <legend class="mb-1 font-medium">Updates</legend>
+                  @for (o of updateOptions; track o.value) {
+                    <label class="flex items-center gap-2 py-0.5"><input type="radio" name="edit-updates" [checked]="d.updates === o.value" [attr.data-testid]="'edit-updates-' + o.value" (change)="setDraft('updates', o.value)" /> {{ o.label }}</label>
+                  }
+                </fieldset>
+                <label class="mb-3 block font-medium">
+                  Notiz der Person
+                  <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="edit-note" [value]="d.note" (input)="setDraftText('note', $event)"></textarea>
+                </label>
+                <fieldset class="m-0 mb-3 border-0 p-0" data-testid="edit-review">
+                  <legend class="mb-1 font-medium">Stand bei der IT</legend>
+                  @for (o of reviewOptions; track o.value) {
+                    <label class="flex items-center gap-2 py-0.5"><input type="radio" name="edit-review" [checked]="d.review === o.value" [attr.data-testid]="'edit-review-' + o.value" (change)="setDraft('review', o.value)" /> {{ o.label }}</label>
+                  }
+                </fieldset>
+                <label class="mb-3 block font-medium">
+                  Notiz der IT
+                  <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="edit-review-note" [value]="d.reviewNote" (input)="setDraftText('reviewNote', $event)"></textarea>
+                </label>
+                <p class="m-0 mb-3 text-sm text-on-surface-variant">Ändern Sie die Angaben der Person, steht bei ihr „von der IT angepasst“.</p>
+                <div class="flex gap-2">
+                  <button mat-flat-button type="submit" data-testid="edit-save" [disabled]="busy()">Speichern</button>
+                  <button mat-stroked-button type="button" data-action="cancel-edit" (click)="cancelEdit()">Abbrechen</button>
+                </div>
+              </form>
+            }
+            @if (editing() !== r.employeeId && r.review === 'open') {
               <label class="mb-2 block font-medium">
                 Notiz zur Bearbeitung (freiwillig)
                 <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="review-note" [value]="reviewNote()" (input)="setNote($event)"></textarea>
@@ -68,7 +107,7 @@
             } @else if (r.review === 'resolved') {
               <p class="m-0 font-semibold text-ok" data-testid="resolved-info">✓ Erledigt{{ r.reviewNote ? ': ' + r.reviewNote : '' }}</p>
             }
-            @if (r.review !== 'open') {
+            @if (r.review !== 'open' && editing() !== r.employeeId) {
               <div class="mt-3 border-t border-outline-variant pt-3" data-testid="flag-box">
                 <label class="mb-2 block font-medium">
                   {{ r.review === 'resolved' ? 'Wieder öffnen: was ist (noch) aufgefallen?' : 'Auf den Screenshots ist doch etwas aufgefallen?' }}

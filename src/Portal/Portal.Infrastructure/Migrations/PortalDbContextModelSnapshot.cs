@@ -616,6 +616,10 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("id");
 
+                    b.Property<DateTimeOffset?>("EditedByItAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("edited_by_it_at");
+
                     b.Property<Guid>("EmployeeId")
                         .HasColumnType("uuid")
                         .HasColumnName("employee_id");

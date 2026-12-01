@@ -280,6 +280,55 @@ public sealed class ItCheckEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task The_IT_edits_an_entry_in_any_direction_and_the_person_is_told_that_it_was_changed()
+    {
+        var api = await StartedAsync();
+        var check = await ConfirmAsync(api, Erika, scan: "threatfound", note: "Trojaner"); // reported by the person
+        var id = check.GetProperty("id").GetGuid();
+        object Body(string scan = "threatfound", string updates = "uptodate", string? note = "Trojaner", string review = "open", string? reviewNote = null) => new { scan, updates, note, review, reviewNote };
+
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", Erika, Body(), HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{Guid.NewGuid()}", It, Body(), HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(review: "none"), HttpStatusCode.UnprocessableEntity); // a threat cannot be "no handling needed"
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(scan: "huh"), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(review: "later"), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(scan: "clean", review: "open", reviewNote: " "), HttpStatusCode.UnprocessableEntity); // opened by the IT: say why
+
+        // a false alarm: the person said threat, the IT looked: all fine and handled
+        var fixedByIt = await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(scan: "clean", review: "resolved", reviewNote: "Fehlalarm, Datei war ein Testvirus der IT"), HttpStatusCode.OK);
+        fixedByIt.GetProperty("scan").GetString().ShouldBe("clean");
+        fixedByIt.GetProperty("review").GetString().ShouldBe("resolved");
+        fixedByIt.GetProperty("reviewNote").GetString().ShouldBe("Fehlalarm, Datei war ein Testvirus der IT");
+        fixedByIt.GetProperty("editedByItAt").ValueKind.ShouldBe(JsonValueKind.String); // the results of the person were changed
+        (await SendAsync(api, HttpMethod.Get, "/api/it-checks/me", Erika, expected: HttpStatusCode.OK)).GetProperty("check").GetProperty("editedByItAt").ValueKind.ShouldBe(JsonValueKind.String);
+
+        // the other way: all fine in the eyes of the IT again, no handling needed
+        var reset = await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(scan: "clean", note: null, review: "none"), HttpStatusCode.OK);
+        reset.GetProperty("review").GetString().ShouldBe("none");
+        reset.GetProperty("reviewNote").ValueKind.ShouldBe(JsonValueKind.Null);
+        reset.GetProperty("needsAttention").GetBoolean().ShouldBeFalse();
+        var row = (await SendAsync(api, HttpMethod.Get, "/api/it-checks/overview", It, expected: HttpStatusCode.OK)).GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Erika Mustermann");
+        row.GetProperty("state").GetString().ShouldBe("done");
+
+        // a problem that the person did not see: the IT sets the results and opens the entry
+        var found = await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, Body(scan: "clean", updates: "problems", note: null, review: "open", reviewNote: "Update-Fehler im Screenshot"), HttpStatusCode.OK);
+        found.GetProperty("updates").GetString().ShouldBe("problems");
+        found.GetProperty("review").GetString().ShouldBe("open");
+    }
+
+    [Fact]
+    public async Task Changing_only_the_state_does_not_say_that_the_person_words_were_changed()
+    {
+        var api = await StartedAsync();
+        var id = (await ConfirmAsync(api, Erika)).GetProperty("id").GetGuid();
+
+        var flagged = await SendAsync(api, HttpMethod.Put, $"/api/it-checks/{id}", It, new { scan = "clean", updates = "uptodate", note = (string?)null, review = "open", reviewNote = "Warnung" }, HttpStatusCode.OK);
+
+        flagged.GetProperty("editedByItAt").ValueKind.ShouldBe(JsonValueKind.Null); // results and note are as the person confirmed them
+        flagged.GetProperty("review").GetString().ShouldBe("open");
+    }
+
+    [Fact]
     public async Task A_flagged_entry_shows_in_the_report_as_needing_attention()
     {
         var api = await StartedAsync();

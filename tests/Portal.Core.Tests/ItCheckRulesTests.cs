@@ -65,6 +65,30 @@ public sealed class ItCheckRulesTests
         ItCheckRules.NeedsHandling(scan, updates, review).ShouldBe(expected);
 
     [Fact]
+    public void The_IT_can_change_an_entry_in_any_direction_but_a_threat_cannot_be_no_handling_needed()
+    {
+        // false alarm: the person found a threat, the IT says handled; or the other way round
+        ItCheckRules.ValidateEdit(ItScanResult.ThreatFound, ItUpdateResult.UpToDate, "Fund", ItReviewState.Resolved, "Fehlalarm").ShouldBeEmpty();
+        ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, null, ItReviewState.Open, "Warnung auf dem Screenshot").ShouldBeEmpty();
+        ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, null, ItReviewState.None, null).ShouldBeEmpty();
+        ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, null, ItReviewState.Resolved, null).ShouldBeEmpty(); // looked at and fine, no note needed
+        ItCheckRules.ValidateEdit(ItScanResult.ThreatFound, ItUpdateResult.UpToDate, "Fund", ItReviewState.Open, null).ShouldBeEmpty(); // the person's report is reason enough
+
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.ThreatFound, ItUpdateResult.UpToDate, "Fund", ItReviewState.None, null)).ShouldBe(["review"]);
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.Problems, null, ItReviewState.None, null)).ShouldBe(["review"]);
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, null, ItReviewState.Open, " ")).ShouldBe(["reviewNote"]); // opened by the IT: say why
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.Unknown, ItUpdateResult.Unknown, null, ItReviewState.None, null)).ShouldBe(["scan", "updates"]);
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, new string('x', 1001), ItReviewState.None, new string('y', 1001))).ShouldBe(["note", "reviewNote"]);
+        Fields(ItCheckRules.ValidateEdit(ItScanResult.Clean, ItUpdateResult.UpToDate, null, ItCheckRules.ParseReview("quatsch"), null)).ShouldBe(["review"]);
+    }
+
+    [Theory]
+    [InlineData("none", ItReviewState.None)]
+    [InlineData(" Open ", ItReviewState.Open)]
+    [InlineData("RESOLVED", ItReviewState.Resolved)]
+    public void The_state_of_the_IT_is_read_from_text(string text, ItReviewState expected) => ItCheckRules.ParseReview(text).ShouldBe(expected);
+
+    [Fact]
     public void A_confirmation_needs_both_results_both_screenshots_and_a_note_when_something_is_wrong()
     {
         ItCheckRules.ValidateSubmission(ItScanResult.Clean, ItUpdateResult.UpToDate, null, true, true).ShouldBeEmpty(); // all fine: no note needed

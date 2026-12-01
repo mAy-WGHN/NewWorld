@@ -14,7 +14,7 @@ namespace Portal.Api.ItChecks;
 
 public sealed record ItCheckDto(
     Guid Id, string Month, string Scan, string Updates, string? Note, DateTimeOffset SubmittedAt, Guid ScanImageId, Guid UpdatesImageId, bool NeedsAttention, string Review,
-    string? ReviewNote, DateTimeOffset? ReviewedAt);
+    string? ReviewNote, DateTimeOffset? ReviewedAt, DateTimeOffset? EditedByItAt);
 
 public sealed record ItCheckHistoryDto(string Month, string MonthName, string Scan, string Updates, DateTimeOffset SubmittedAt, bool NeedsAttention, string Review);
 
@@ -26,6 +26,9 @@ public sealed record SaveItCheckRequest(string? Scan, string? Updates, string? N
 public sealed record ItCheckImageDto(Guid Id);
 
 public sealed record ReviewItCheckRequest(string? Note);
+
+/// <summary>The IT changes an entry: the results and the note of the person, and its own state (<c>none</c>, <c>open</c>, <c>resolved</c>) with a note.</summary>
+public sealed record EditItCheckRequest(string? Scan, string? Updates, string? Note, string? Review, string? ReviewNote);
 
 public sealed record ItCheckSettingsDto(bool Enabled, int ReminderDay, int DueDay);
 
@@ -219,6 +222,48 @@ public static class ItCheckEndpoints
             })
             .RequireAuthorization(manage);
 
+        // The IT edits an entry in any direction: results, the note of the person and its own state (a false alarm becomes "handled", a mistake is corrected).
+        app.MapPut("/api/it-checks/{id:guid}", async (Guid id, EditItCheckRequest request, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var row = await db.ItChecks.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
+                var scan = ItCheckRules.ParseScan(request.Scan);
+                var updates = ItCheckRules.ParseUpdates(request.Updates);
+                var review = ItCheckRules.ParseReview(request.Review);
+                var problems = ItCheckRules.ValidateEdit(scan, updates, request.Note, review, request.ReviewNote);
+                if (problems.Count > 0)
+                {
+                    throw ApiException.Validation([.. problems.Select(p => new ApiError(p.Field, p.Message))]);
+                }
+
+                var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+                var now = clock.GetUtcNow();
+                if (row.Scan != scan || row.Updates != updates || row.Note != note)
+                {
+                    row.EditedByItAt = now; // the person's own words were changed: that is said
+                }
+
+                row.Scan = scan;
+                row.Updates = updates;
+                row.Note = note;
+                row.Review = review;
+                if (review == ItReviewState.None)
+                {
+                    row.ReviewedBy = null;
+                    row.ReviewedAt = null;
+                    row.ReviewNote = null;
+                }
+                else
+                {
+                    row.ReviewedBy = Me(user);
+                    row.ReviewedAt = now;
+                    row.ReviewNote = string.IsNullOrWhiteSpace(request.ReviewNote) ? null : request.ReviewNote.Trim();
+                }
+
+                await db.SaveChangesAsync(ct);
+                return Answer.Ok(ToDto(row));
+            })
+            .RequireAuthorization(manage);
+
         // The IT looks at the screenshots and finds something although the person said all was fine (or wants to look at a handled entry again): it flags the entry.
         app.MapPost("/api/it-checks/{id:guid}/flag", async (Guid id, ReviewItCheckRequest request, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
@@ -347,7 +392,7 @@ public static class ItCheckEndpoints
 
     private static ItCheckDto ToDto(ItCheckRecord c) => new(
         c.Id, ItCheckRules.FormatMonth(c.Month), c.Scan.ToString().ToLowerInvariant(), c.Updates.ToString().ToLowerInvariant(), c.Note, c.SubmittedAt, c.ScanImageId, c.UpdatesImageId,
-        ItCheckRules.NeedsHandling(c.Scan, c.Updates, c.Review), c.Review.ToString().ToLowerInvariant(), c.ReviewNote, c.ReviewedAt);
+        ItCheckRules.NeedsHandling(c.Scan, c.Updates, c.Review), c.Review.ToString().ToLowerInvariant(), c.ReviewNote, c.ReviewedAt, c.EditedByItAt);
 
     private static ItCheckSettingsDto ToDto(ItCheckSettingsRecord s) => new(s.Enabled, s.ReminderDay, s.DueDay);
 

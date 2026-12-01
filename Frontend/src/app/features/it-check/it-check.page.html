@@ -95,6 +95,10 @@
         <dd class="m-0" [class.text-error]="c.scan === 'threatfound'" data-testid="summary-scan">{{ scanLabel(c.scan) }}</dd>
         <dt class="font-medium">Updates</dt>
         <dd class="m-0" [class.text-error]="c.updates === 'problems'" data-testid="summary-updates">{{ updateLabel(c.updates) }}</dd>
+        @if (c.editedByItAt) {
+          <dt class="font-medium">Hinweis</dt>
+          <dd class="m-0 text-on-surface-variant" data-testid="summary-edited">Von der IT angepasst am {{ formatDate(c.editedByItAt) }}.</dd>
+        }
         @if (c.note) {
           <dt class="font-medium">Notiz</dt>
           <dd class="m-0" data-testid="summary-note">{{ c.note }}</dd>

@@ -1,7 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { ItCheckApi, Overview, Row, STATE_LABELS, Settings, currentMonth, formatDate, monthName, openImage, saveBlob, scanLabel, shiftMonth, updateLabel } from './it-check.api';
+import { EditEntry, ItCheckApi, Overview, REVIEW_OPTIONS, Row, SCAN_OPTIONS, STATE_LABELS, Settings, UPDATE_OPTIONS, editProblem, currentMonth, formatDate, monthName, openImage, saveBlob, scanLabel, shiftMonth, updateLabel } from './it-check.api';
 
 /**
  * "Sicherheitscheck verwalten" (the IT): who confirmed the monthly security check, who did not, and what needs attention. A row opens with the note and the two screenshots;
@@ -23,6 +23,12 @@ export class ItCheckManagePage {
   protected readonly selectedId = signal<string | null>(null);
   protected readonly reviewNote = signal('');
   protected readonly flagNote = signal('');
+  /** The entry the IT edits (by person) and the form. */
+  protected readonly editing = signal<string | null>(null);
+  protected readonly draft = signal<EditEntry | null>(null);
+  protected readonly scanOptions = SCAN_OPTIONS;
+  protected readonly updateOptions = UPDATE_OPTIONS;
+  protected readonly reviewOptions = REVIEW_OPTIONS;
   protected readonly filter = signal<'all' | 'attention' | 'open'>('all');
 
   protected readonly settings = signal<Settings | null>(null);
@@ -63,6 +69,7 @@ export class ItCheckManagePage {
     this.selectedId.set(this.selectedId() === row.employeeId ? null : row.employeeId);
     this.reviewNote.set('');
     this.flagNote.set('');
+    this.cancelEdit();
   }
 
   protected setNote(event: Event): void {
@@ -81,6 +88,45 @@ export class ItCheckManagePage {
       await this.api.review(row.checkId!, this.reviewNote());
       this.overview.set(await this.api.overview(this.month()));
     }, `Als erledigt markiert: ${row.name}.`);
+  }
+
+  // ---------------------------------------------------------------- editing an entry (any direction)
+  protected startEdit(row: Row): void {
+    this.action.clear();
+    this.editing.set(row.employeeId);
+    this.draft.set({ scan: row.scan ?? 'clean', updates: row.updates ?? 'uptodate', note: row.note ?? '', review: row.review, reviewNote: row.reviewNote ?? '' });
+  }
+
+  protected cancelEdit(): void {
+    this.editing.set(null);
+    this.draft.set(null);
+  }
+
+  protected setDraft<K extends keyof EditEntry>(field: K, value: EditEntry[K]): void {
+    this.draft.update((d) => (d ? { ...d, [field]: value } : d));
+  }
+
+  protected setDraftText(field: 'note' | 'reviewNote', event: Event): void {
+    this.setDraft(field, (event.target as HTMLTextAreaElement).value);
+  }
+
+  protected async saveEdit(row: Row): Promise<void> {
+    const d = this.draft();
+    if (!d || !row.checkId) {
+      return;
+    }
+    const problem = editProblem(d);
+    if (problem) {
+      this.action.error.set(problem);
+      return;
+    }
+    const done = await this.action.run(async () => {
+      await this.api.edit(row.checkId!, d);
+      this.overview.set(await this.api.overview(this.month()));
+    }, `Gespeichert: der Eintrag von ${row.name} ist geändert.`);
+    if (done) {
+      this.cancelEdit();
+    }
   }
 
   protected setFlagNote(event: Event): void {
