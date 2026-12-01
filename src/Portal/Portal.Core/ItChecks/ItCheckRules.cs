@@ -81,6 +81,12 @@ public static class ItCheckRules
     public static bool NeedsAttention(ItScanResult scan, ItUpdateResult updates) => scan == ItScanResult.ThreatFound || updates == ItUpdateResult.Problems;
 
     /// <summary>
+    /// The IT has to look at an entry: the person reported a threat or a problem, or the IT itself flagged it after looking at the screenshots (<see cref="ItReviewState.Open"/>),
+    /// or it was handled and is shown as such (<see cref="ItReviewState.Resolved"/>).
+    /// </summary>
+    public static bool NeedsHandling(ItScanResult scan, ItUpdateResult updates, ItReviewState review) => NeedsAttention(scan, updates) || review != ItReviewState.None;
+
+    /// <summary>
     /// What a confirmation needs: both results chosen (there is no "not done": it is only confirmed once it is done), both screenshots, and a short note when
     /// something needs attention.
     /// </summary>

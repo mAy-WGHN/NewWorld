@@ -101,7 +101,7 @@
         }
         @if (c.needsAttention) {
           <dt class="font-medium">Bearbeitung</dt>
-          <dd class="m-0" data-testid="summary-review">{{ c.review === 'resolved' ? 'Von der IT erledigt' + (c.reviewNote ? ': ' + c.reviewNote : '') : 'Die IT kümmert sich darum.' }}</dd>
+          <dd class="m-0" data-testid="summary-review">{{ c.review === 'resolved' ? 'Von der IT erledigt' + (c.reviewNote ? ': ' + c.reviewNote : '') : 'Die IT kümmert sich darum.' + (c.reviewNote ? ' Hinweis der IT: ' + c.reviewNote : '') }}</dd>
         }
       </dl>
       <div class="mt-3 flex flex-wrap gap-2">

@@ -56,6 +56,14 @@ public sealed class ItCheckRulesTests
     [InlineData(ItScanResult.ThreatFound, ItUpdateResult.Problems, true)]
     public void A_threat_or_a_problem_needs_the_attention_of_the_IT(ItScanResult scan, ItUpdateResult updates, bool expected) => ItCheckRules.NeedsAttention(scan, updates).ShouldBe(expected);
 
+    [Theory]
+    [InlineData(ItScanResult.Clean, ItUpdateResult.UpToDate, ItReviewState.None, false)]
+    [InlineData(ItScanResult.Clean, ItUpdateResult.UpToDate, ItReviewState.Open, true)] // flagged by the IT after looking at the screenshots
+    [InlineData(ItScanResult.Clean, ItUpdateResult.UpToDate, ItReviewState.Resolved, true)] // handled: still shown as an entry that had to be handled
+    [InlineData(ItScanResult.ThreatFound, ItUpdateResult.UpToDate, ItReviewState.None, true)]
+    public void An_entry_has_to_be_handled_when_the_person_or_the_IT_found_something(ItScanResult scan, ItUpdateResult updates, ItReviewState review, bool expected) =>
+        ItCheckRules.NeedsHandling(scan, updates, review).ShouldBe(expected);
+
     [Fact]
     public void A_confirmation_needs_both_results_both_screenshots_and_a_note_when_something_is_wrong()
     {

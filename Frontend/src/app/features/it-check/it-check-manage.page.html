@@ -68,6 +68,15 @@
             } @else if (r.review === 'resolved') {
               <p class="m-0 font-semibold text-ok" data-testid="resolved-info">✓ Erledigt{{ r.reviewNote ? ': ' + r.reviewNote : '' }}</p>
             }
+            @if (r.review !== 'open') {
+              <div class="mt-3 border-t border-outline-variant pt-3" data-testid="flag-box">
+                <label class="mb-2 block font-medium">
+                  {{ r.review === 'resolved' ? 'Wieder öffnen: was ist (noch) aufgefallen?' : 'Auf den Screenshots ist doch etwas aufgefallen?' }}
+                  <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="flag-note" [value]="flagNote()" (input)="setFlagNote($event)"></textarea>
+                </label>
+                <button mat-stroked-button type="button" data-action="flag" [disabled]="busy()" (click)="flag(r)">{{ r.review === 'resolved' ? 'Erneut als „braucht Aufmerksamkeit“ markieren' : 'Als „braucht Aufmerksamkeit“ markieren' }}</button>
+              </div>
+            }
           </div>
         }
       </wghn-row-card>

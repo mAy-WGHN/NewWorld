@@ -70,7 +70,7 @@ public static class ItCheckEndpoints
                     ItCheckRules.FormatMonth(month), ItCheckReport.MonthName(month), ItCheckRules.DueOn(month, settings.DueDay), overdue, current is not null ? "done" : overdue ? "overdue" : "open",
                     current is null ? null : ToDto(current), [.. all.Where(c => c.Month != month).Select(c => new ItCheckHistoryDto(
                         ItCheckRules.FormatMonth(c.Month), ItCheckReport.MonthName(c.Month), c.Scan.ToString().ToLowerInvariant(), c.Updates.ToString().ToLowerInvariant(), c.SubmittedAt,
-                        ItCheckRules.NeedsAttention(c.Scan, c.Updates), c.Review.ToString().ToLowerInvariant()))], settings.Enabled));
+                        ItCheckRules.NeedsHandling(c.Scan, c.Updates, c.Review), c.Review.ToString().ToLowerInvariant()))], settings.Enabled));
             })
             .RequireAuthorization(submit);
 
@@ -219,6 +219,34 @@ public static class ItCheckEndpoints
             })
             .RequireAuthorization(manage);
 
+        // The IT looks at the screenshots and finds something although the person said all was fine (or wants to look at a handled entry again): it flags the entry.
+        app.MapPost("/api/it-checks/{id:guid}/flag", async (Guid id, ReviewItCheckRequest request, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var row = await db.ItChecks.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
+                if (row.Review == ItReviewState.Open)
+                {
+                    throw ApiException.Conflict("Dieser Eintrag ist schon als \"braucht Aufmerksamkeit\" markiert.");
+                }
+
+                if (string.IsNullOrWhiteSpace(request.Note))
+                {
+                    throw ApiException.Validation("note", "Bitte kurz beschreiben, was auf den Screenshots aufgefallen ist.");
+                }
+
+                if (request.Note.Trim().Length > ItCheckRules.MaxNote)
+                {
+                    throw ApiException.Validation("note", $"Die Notiz ist zu lang (höchstens {ItCheckRules.MaxNote} Zeichen).");
+                }
+
+                row.Review = ItReviewState.Open;
+                row.ReviewedBy = Me(user);
+                row.ReviewedAt = clock.GetUtcNow();
+                row.ReviewNote = request.Note.Trim();
+                await db.SaveChangesAsync(ct);
+                return Answer.Ok(ToDto(row));
+            })
+            .RequireAuthorization(manage);
+
         app.MapGet("/api/it-checks/settings", async (ItCheckService service, CancellationToken ct) =>
                 Answer.Ok(ToDto(await service.GetSettingsAsync(ct))))
             .RequireAuthorization(manage);
@@ -319,7 +347,7 @@ public static class ItCheckEndpoints
 
     private static ItCheckDto ToDto(ItCheckRecord c) => new(
         c.Id, ItCheckRules.FormatMonth(c.Month), c.Scan.ToString().ToLowerInvariant(), c.Updates.ToString().ToLowerInvariant(), c.Note, c.SubmittedAt, c.ScanImageId, c.UpdatesImageId,
-        ItCheckRules.NeedsAttention(c.Scan, c.Updates), c.Review.ToString().ToLowerInvariant(), c.ReviewNote, c.ReviewedAt);
+        ItCheckRules.NeedsHandling(c.Scan, c.Updates, c.Review), c.Review.ToString().ToLowerInvariant(), c.ReviewNote, c.ReviewedAt);
 
     private static ItCheckSettingsDto ToDto(ItCheckSettingsRecord s) => new(s.Enabled, s.ReminderDay, s.DueDay);
 

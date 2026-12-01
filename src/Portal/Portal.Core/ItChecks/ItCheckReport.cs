@@ -34,7 +34,7 @@ public static class ItCheckReport
     {
         var confirmed = rows.Where(r => r.SubmittedOn is not null).ToList();
         var open = rows.Where(r => r.SubmittedOn is null).ToList();
-        var attention = confirmed.Where(r => ItCheckRules.NeedsAttention(r.Scan ?? ItScanResult.Unknown, r.Updates ?? ItUpdateResult.Unknown)).ToList();
+        var attention = confirmed.Where(r => ItCheckRules.NeedsHandling(r.Scan ?? ItScanResult.Unknown, r.Updates ?? ItUpdateResult.Unknown, r.Review)).ToList();
         var name = MonthName(month);
 
         var pdf = new SimplePdf($"Monatsbericht IT-Sicherheit {name}");
@@ -46,7 +46,7 @@ public static class ItCheckReport
         pdf.Text($"Teilnehmende: {rows.Count}", 10, gapAfter: 1);
         pdf.Text($"Bestätigt: {confirmed.Count}", 10, gapAfter: 1);
         pdf.Text($"Noch offen: {open.Count}", 10, bold: open.Count > 0, gapAfter: 1);
-        pdf.Text($"Mit Aufmerksamkeit (Bedrohung oder Fehler gemeldet): {attention.Count}, davon von der IT erledigt: {attention.Count(r => r.Review == ItReviewState.Resolved)}", 10, bold: attention.Any(r => r.Review != ItReviewState.Resolved), gapAfter: 10);
+        pdf.Text($"Mit Aufmerksamkeit (Bedrohung oder Fehler gemeldet, oder von der IT markiert): {attention.Count}, davon von der IT erledigt: {attention.Count(r => r.Review == ItReviewState.Resolved)}", 10, bold: attention.Any(r => r.Review != ItReviewState.Resolved), gapAfter: 10);
 
         pdf.Heading("Bestätigungen", 13);
         if (confirmed.Count == 0)
@@ -59,7 +59,7 @@ public static class ItCheckReport
                 [new PdfColumn("Name", 105), new PdfColumn("Pers.-Nr.", 50), new PdfColumn("Bestätigt", 55), new PdfColumn("Virenscan", 78), new PdfColumn("Updates", 78), new PdfColumn("Hinweis / Bearbeitung", 129)],
                 [.. confirmed.OrderBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r =>
                 {
-                    var needs = ItCheckRules.NeedsAttention(r.Scan ?? ItScanResult.Unknown, r.Updates ?? ItUpdateResult.Unknown);
+                    var needs = ItCheckRules.NeedsHandling(r.Scan ?? ItScanResult.Unknown, r.Updates ?? ItUpdateResult.Unknown, r.Review);
                     var hint = string.Join(" ", new[] { r.Note, ReviewText(r.Review, needs) is { Length: > 0 } review ? $"[{review}{(r.ReviewNote is { Length: > 0 } rn ? ": " + rn : string.Empty)}]" : null }.Where(s => !string.IsNullOrWhiteSpace(s)));
                     return (IReadOnlyList<string>)[r.Name, r.PersonnelNumber, r.SubmittedOn!.Value.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), ScanText(r.Scan), UpdatesText(r.Updates), hint];
                 })]);

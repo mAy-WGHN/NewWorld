@@ -22,6 +22,7 @@ export class ItCheckManagePage {
   protected readonly overview = signal<Overview | null>(null);
   protected readonly selectedId = signal<string | null>(null);
   protected readonly reviewNote = signal('');
+  protected readonly flagNote = signal('');
   protected readonly filter = signal<'all' | 'attention' | 'open'>('all');
 
   protected readonly settings = signal<Settings | null>(null);
@@ -61,6 +62,7 @@ export class ItCheckManagePage {
   protected select(row: Row): void {
     this.selectedId.set(this.selectedId() === row.employeeId ? null : row.employeeId);
     this.reviewNote.set('');
+    this.flagNote.set('');
   }
 
   protected setNote(event: Event): void {
@@ -79,6 +81,28 @@ export class ItCheckManagePage {
       await this.api.review(row.checkId!, this.reviewNote());
       this.overview.set(await this.api.overview(this.month()));
     }, `Als erledigt markiert: ${row.name}.`);
+  }
+
+  protected setFlagNote(event: Event): void {
+    this.flagNote.set((event.target as HTMLTextAreaElement).value);
+  }
+
+  /** Something showed on the screenshots although the person said all was fine (or a handled entry has to be looked at again): the IT flags the entry with a note. */
+  protected async flag(row: Row): Promise<void> {
+    if (!row.checkId) {
+      return;
+    }
+    if (!this.flagNote().trim()) {
+      this.action.error.set('Bitte kurz beschreiben, was auf den Screenshots aufgefallen ist.');
+      return;
+    }
+    const done = await this.action.run(async () => {
+      await this.api.flag(row.checkId!, this.flagNote());
+      this.overview.set(await this.api.overview(this.month()));
+    }, `Markiert: ${row.name} braucht Aufmerksamkeit.`);
+    if (done) {
+      this.flagNote.set('');
+    }
   }
 
   protected async downloadReport(): Promise<void> {

@@ -250,6 +250,50 @@ public sealed class ItCheckEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task The_IT_flags_an_entry_that_looked_fine_after_looking_at_the_screenshots_and_can_open_a_handled_one_again()
+    {
+        var api = await StartedAsync();
+        var check = await ConfirmAsync(api, Erika); // the person says: all fine
+        var id = check.GetProperty("id").GetGuid();
+        check.GetProperty("needsAttention").GetBoolean().ShouldBeFalse();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", Erika, new { note = "x" }, HttpStatusCode.Forbidden); // not the IT
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = " " }, HttpStatusCode.UnprocessableEntity); // a note is needed
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = new string('x', 1001) }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{Guid.NewGuid()}/flag", It, new { note = "x" }, HttpStatusCode.NotFound);
+
+        var flagged = await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = "Auf dem Screenshot steht eine Warnung von Defender" }, HttpStatusCode.OK);
+        flagged.GetProperty("review").GetString().ShouldBe("open");
+        flagged.GetProperty("reviewNote").GetString().ShouldBe("Auf dem Screenshot steht eine Warnung von Defender");
+        flagged.GetProperty("needsAttention").GetBoolean().ShouldBeTrue(); // the person sees that the IT looks at it
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = "nochmal" }, HttpStatusCode.Conflict); // flagged already
+
+        var row = (await SendAsync(api, HttpMethod.Get, "/api/it-checks/overview", It, expected: HttpStatusCode.OK)).GetProperty("rows").EnumerateArray().Single(r => r.GetProperty("name").GetString() == "Erika Mustermann");
+        row.GetProperty("state").GetString().ShouldBe("attention"); // in the list of the IT like a report of the person
+        var mine = await SendAsync(api, HttpMethod.Get, "/api/it-checks/me", Erika, expected: HttpStatusCode.OK);
+        mine.GetProperty("check").GetProperty("review").GetString().ShouldBe("open");
+
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/review", It, new { note = "Falsch positiv, Defender-Hinweis war veraltet" }, HttpStatusCode.OK);
+        var again = await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = "Doch ein Problem: Treiber" }, HttpStatusCode.OK); // opened again
+        again.GetProperty("review").GetString().ShouldBe("open");
+        again.GetProperty("reviewNote").GetString().ShouldBe("Doch ein Problem: Treiber");
+    }
+
+    [Fact]
+    public async Task A_flagged_entry_shows_in_the_report_as_needing_attention()
+    {
+        var api = await StartedAsync();
+        var id = (await ConfirmAsync(api, Erika)).GetProperty("id").GetGuid();
+        await SendAsync(api, HttpMethod.Post, $"/api/it-checks/{id}/flag", It, new { note = "Warnung" }, HttpStatusCode.OK);
+
+        using var response = await api.SendAsync(HttpMethod.Get, "/api/it-checks/report", It);
+
+        var text = Encoding.ASCII.GetString(await response.Content.ReadAsByteArrayAsync());
+        text.ShouldContain("markiert"); // the line of the summary wraps, so only a part of it is on one line
+        text.ShouldContain("[Offen");
+    }
+
+    [Fact]
     public async Task A_correction_to_all_fine_clears_the_attention_and_a_new_report_tells_the_IT_again()
     {
         var api = await StartedAsync();
