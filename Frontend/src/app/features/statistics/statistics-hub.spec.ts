@@ -9,6 +9,9 @@ import { STATISTIC_TABS, StatisticsHubPage } from './statistics-hub.page';
 import { StatisticsPage } from './statistics.page';
 import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
 import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
+import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
+import { QuizStatisticView } from '../quiz/quiz-statistic.view';
+import { TrainingStatisticView } from '../trainings/training-statistic.view';
 
 @Component({ selector: 'app-statistics', template: '<p data-testid="stub-reports">Meldungen</p>' })
 class StatisticsStub {}
@@ -16,13 +19,22 @@ class StatisticsStub {}
 class LogbookStub {}
 @Component({ selector: 'app-change-count-history', template: '<p data-testid="stub-change-counts">Wechselgeld</p>' })
 class ChangeCountStub {}
+@Component({ selector: 'app-quiz-statistic', template: '<p data-testid="stub-quiz">Quiz</p>' })
+class QuizStub {}
+@Component({ selector: 'app-training-statistic', template: '<p data-testid="stub-trainings">Schulungen</p>' })
+class TrainingStub {}
+@Component({ selector: 'app-it-check-statistic', template: '<p data-testid="stub-it-check">Sicherheitscheck</p>' })
+class ItCheckStub {}
 
 const grant = (...keys: string[]) => new PrivilegeSet(keys.map((key) => ({ key, unrestricted: true, storeIds: [], employeeIds: [] })));
 
 describe('StatisticsHubPage', () => {
   async function create(...privileges: string[]): Promise<HTMLElement> {
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { privileges: signal(grant(...privileges)) } }] });
-    TestBed.overrideComponent(StatisticsHubPage, { remove: { imports: [StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage] }, add: { imports: [StatisticsStub, LogbookStub, ChangeCountStub] } });
+    TestBed.overrideComponent(StatisticsHubPage, {
+      remove: { imports: [StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView] },
+      add: { imports: [StatisticsStub, LogbookStub, ChangeCountStub, QuizStub, TrainingStub, ItCheckStub] },
+    });
     const fixture = TestBed.createComponent(StatisticsHubPage);
     for (let i = 0; i < 4; i++) {
       await fixture.whenStable();
@@ -34,7 +46,14 @@ describe('StatisticsHubPage', () => {
   const labels = (root: HTMLElement) => [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.trim());
 
   it('shows one tab for every statistic the person may see, each with its own privilege', async () => {
-    expect(labels(await create('statistic:read', 'logbook:read-evaluation', 'changecount:read'))).toEqual(['Meldungen', 'Berichtsheft', 'Wechselgeld']);
+    expect(labels(await create('statistic:read', 'logbook:read-evaluation', 'changecount:read', 'quiz:read-status', 'training:read-results', 'itcheck:read-report'))).toEqual([
+      'Meldungen',
+      'Berichtsheft',
+      'Wechselgeld',
+      'Quiz',
+      'Schulungen',
+      'Sicherheitscheck',
+    ]);
   });
 
   it('shows only the statistics of the privileges a person has', async () => {
@@ -45,8 +64,12 @@ describe('StatisticsHubPage', () => {
     expect(labels(await create('changecount:read', 'statistic:read'))).toEqual(['Meldungen', 'Wechselgeld']);
   });
 
+  it('shows the quiz with either of its two levels and each of the new statistics only with its own privilege', async () => {
+    expect(labels(await create('quiz:read-scores'))).toEqual(['Quiz']);
+  });
+
   it('does not take the data privileges of other areas for a statistic', async () => {
-    const root = await create('logbook:write', 'logbook:review', 'cashregister:read', 'report:read');
+    const root = await create('logbook:write', 'logbook:review', 'cashregister:read', 'report:read', 'training:create', 'training:manage-all', 'itcheck:manage', 'itcheck:submit', 'quiz:assign', 'quiz:manage-settings');
 
     expect(root.querySelector('[data-testid="statistic-tabs"]')).toBeNull();
     expect(root.querySelector('[data-testid="no-statistics"]')).not.toBeNull();
@@ -61,7 +84,7 @@ describe('StatisticsHubPage', () => {
 });
 
 describe('statistics in the navigation and on the start page', () => {
-  const keys = STATISTIC_TABS.map((t) => t.requires);
+  const keys = STATISTIC_TABS.flatMap((t) => t.requires);
 
   it('has one item "Statistik" that shows with any of the statistic privileges and not otherwise', () => {
     const items = (privileges: PrivilegeSet) => NAV.flatMap((g) => g.items).filter((i) => i.path === 'statistics' && privileges.hasAny(i.requires));

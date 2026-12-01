@@ -39,6 +39,11 @@ public sealed record ItCheckRowDto(
     Guid EmployeeId, string Name, string PersonnelNumber, string State, Guid? CheckId, string? Scan, string? Updates, string? Note, DateTimeOffset? SubmittedAt, Guid? ScanImageId,
     Guid? UpdatesImageId, string Review, string? ReviewNote);
 
+/// <summary>A row of the statistic: only whether the person confirmed (<c>done</c>, <c>open</c>, <c>overdue</c>), never the results, notes or screenshots.</summary>
+public sealed record ItCheckStatisticRowDto(string Name, string PersonnelNumber, string State, DateTimeOffset? SubmittedAt);
+
+public sealed record ItCheckStatisticsDto(string Month, string MonthName, DateOnly DueOn, bool Overdue, ItCheckCountsDto Counts, IReadOnlyList<ItCheckStatisticRowDto> Rows);
+
 public sealed record ItCheckOverviewDto(string Month, string MonthName, DateOnly DueOn, bool Overdue, ItCheckCountsDto Counts, IReadOnlyList<ItCheckRowDto> Rows);
 
 /// <summary>
@@ -319,9 +324,25 @@ public static class ItCheckEndpoints
             })
             .RequireAuthorization(manage);
 
-        // The monthly report for the whole Head Office team as a PDF.
-        app.MapGet("/api/it-checks/report", async (string? month, ItCheckService service, PortalDbContext db, HttpContext http, TimeProvider clock, CancellationToken ct) =>
+        // The statistic (Statistik > Sicherheitscheck): who confirmed and who did not, without any result. For the IT and for the holders of itcheck:read-report.
+        app.MapGet("/api/it-checks/statistics", async (string? month, ClaimsPrincipal user, ReportAccess access, ItCheckService service, PortalDbContext db, CancellationToken ct) =>
             {
+                EnsureReader(user, access);
+                var m = ParseMonth(month, service);
+                var settings = await service.GetSettingsAsync(ct);
+                var rows = await RowsAsync(m, service, db, ct);
+                var overdue = ItCheckRules.IsOverdue(m, settings.DueDay, service.Today);
+                return Answer.Ok(new ItCheckStatisticsDto(
+                    ItCheckRules.FormatMonth(m), ItCheckReport.MonthName(m), ItCheckRules.DueOn(m, settings.DueDay), overdue,
+                    new ItCheckCountsDto(rows.Count, rows.Count(r => r.CheckId is not null), rows.Count(r => r.CheckId is null), rows.Count(r => r.State == "overdue"), rows.Count(r => r.State == "attention"), rows.Count(r => r.State == "resolved")),
+                    [.. rows.Select(r => new ItCheckStatisticRowDto(r.Name, r.PersonnelNumber, r.CheckId is null ? (r.State == "overdue" ? "overdue" : "open") : "done", r.SubmittedAt))]));
+            })
+            .RequireAuthorization();
+
+        // The monthly report for the whole Head Office team as a PDF (for the IT and for the holders of itcheck:read-report).
+        app.MapGet("/api/it-checks/report", async (string? month, ClaimsPrincipal user, ReportAccess access, ItCheckService service, PortalDbContext db, HttpContext http, TimeProvider clock, CancellationToken ct) =>
+            {
+                EnsureReader(user, access);
                 var m = ParseMonth(month, service);
                 var checks = await db.ItChecks.AsNoTracking().Where(c => c.Month == m).ToDictionaryAsync(c => c.EmployeeId, ct);
                 var rows = (await RowsAsync(m, service, db, ct)).Select(r =>
@@ -336,7 +357,16 @@ public static class ItCheckEndpoints
                 http.Response.Headers.CacheControl = "private, no-store";
                 return Results.File(bytes, "application/pdf");
             })
-            .RequireAuthorization(manage);
+            .RequireAuthorization();
+    }
+
+    /// <summary>The IT (<c>itcheck:manage</c>) or a holder of <c>itcheck:read-report</c>; everybody else gets 403.</summary>
+    private static void EnsureReader(ClaimsPrincipal user, ReportAccess access)
+    {
+        if (access.ReachOf(user, PortalPrivileges.ItCheckManage) is null && access.ReachOf(user, PortalPrivileges.ItCheckReadReport) is null)
+        {
+            throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
+        }
     }
 
     // ------------------------------------------------------------------ helpers

@@ -4,20 +4,27 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
 import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
+import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
+import { QuizStatisticView } from '../quiz/quiz-statistic.view';
+import { TrainingStatisticView } from '../trainings/training-statistic.view';
 import { StatisticsPage } from './statistics.page';
 
 /** One statistic of the hub and the privilege that shows it (and that the service checks for its data). */
 export interface StatisticTab {
   id: string;
   label: string;
-  requires: string;
+  /** At least one of these privileges shows the tab (most have exactly one, the quiz has two levels). */
+  requires: string[];
 }
 
 /** All statistics of the portal in one place; every one has its own privilege, so roles decide which of them a person sees. */
 export const STATISTIC_TABS: StatisticTab[] = [
-  { id: 'reports', label: 'Meldungen', requires: 'statistic:read' },
-  { id: 'logbook', label: 'Berichtsheft', requires: 'logbook:read-evaluation' },
-  { id: 'change-counts', label: 'Wechselgeld', requires: 'changecount:read' },
+  { id: 'reports', label: 'Meldungen', requires: ['statistic:read'] },
+  { id: 'logbook', label: 'Berichtsheft', requires: ['logbook:read-evaluation'] },
+  { id: 'change-counts', label: 'Wechselgeld', requires: ['changecount:read'] },
+  { id: 'quiz', label: 'Quiz', requires: ['quiz:read-status', 'quiz:read-scores'] },
+  { id: 'trainings', label: 'Schulungen', requires: ['training:read-results'] },
+  { id: 'it-check', label: 'Sicherheitscheck', requires: ['itcheck:read-report'] },
 ];
 
 /**
@@ -26,7 +33,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -48,6 +55,15 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   @case ('change-counts') {
                     <app-change-count-history />
                   }
+                  @case ('quiz') {
+                    <app-quiz-statistic />
+                  }
+                  @case ('trainings') {
+                    <app-training-statistic />
+                  }
+                  @case ('it-check') {
+                    <app-it-check-statistic />
+                  }
                 }
               </div>
             </ng-template>
@@ -60,5 +76,5 @@ export const STATISTIC_TABS: StatisticTab[] = [
 export class StatisticsHubPage {
   private readonly auth = inject(AuthService);
 
-  protected readonly tabs = computed(() => STATISTIC_TABS.filter((t) => this.auth.privileges().has(t.requires)));
+  protected readonly tabs = computed(() => STATISTIC_TABS.filter((t) => this.auth.privileges().hasAny(t.requires)));
 }

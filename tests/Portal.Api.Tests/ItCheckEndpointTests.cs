@@ -280,6 +280,40 @@ public sealed class ItCheckEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task The_statistic_of_the_check_shows_who_confirmed_but_never_a_result_a_note_or_a_screenshot()
+    {
+        var api = await StartedAsync();
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ItCheckReadReport)); // reads the statistic, does not take part
+        await ConfirmAsync(api, Erika, scan: "threatfound", note: "Trojaner");
+        await ConfirmAsync(api, Ben);
+
+        await SendAsync(api, HttpMethod.Get, "/api/it-checks/statistics", null, expected: HttpStatusCode.Unauthorized);
+        await SendAsync(api, HttpMethod.Get, "/api/it-checks/statistics", Erika, expected: HttpStatusCode.Forbidden); // takes part, may not read the statistic
+        var statistics = await SendAsync(api, HttpMethod.Get, "/api/it-checks/statistics", Revisor, expected: HttpStatusCode.OK);
+
+        statistics.GetProperty("counts").GetProperty("done").GetInt32().ShouldBe(2);
+        statistics.GetProperty("counts").GetProperty("attention").GetInt32().ShouldBe(1); // the number, not the person
+        var rows = statistics.GetProperty("rows").EnumerateArray().ToList();
+        rows.Single(r => r.GetProperty("name").GetString() == "Erika Mustermann").GetProperty("state").GetString().ShouldBe("done");
+        statistics.GetRawText().ShouldNotContain("Trojaner");
+        statistics.GetRawText().ShouldNotContain("threatfound");
+        statistics.GetRawText().ShouldNotContain("scan");
+        (await SendAsync(api, HttpMethod.Get, "/api/it-checks/statistics", It, expected: HttpStatusCode.OK)).GetProperty("counts").GetProperty("participants").GetInt32().ShouldBeGreaterThan(0); // the IT, too
+    }
+
+    [Fact]
+    public async Task The_monthly_report_is_for_the_IT_and_the_statistic_privilege_but_not_for_the_person_who_only_takes_part()
+    {
+        var api = await StartedAsync();
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ItCheckReadReport));
+
+        (await api.SendAsync(HttpMethod.Get, "/api/it-checks/report", Revisor)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await api.SendAsync(HttpMethod.Get, "/api/it-checks/report", It)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await api.SendAsync(HttpMethod.Get, "/api/it-checks/report", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await api.SendAsync(HttpMethod.Get, "/api/it-checks/overview", Revisor)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // the working list stays with the IT
+    }
+
+    [Fact]
     public async Task The_IT_edits_an_entry_in_any_direction_and_the_person_is_told_that_it_was_changed()
     {
         var api = await StartedAsync();

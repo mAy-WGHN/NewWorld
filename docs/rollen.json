@@ -71,7 +71,8 @@
         "news:write",
         "news:manage",
         "training:create",
-        "itcheck:submit"
+        "itcheck:submit",
+        "training:read-results"
       ]
     },
     {
@@ -144,7 +145,8 @@
         "training:create",
         "itcheck:submit",
         "changecount:read",
-        "logbook:read-evaluation"
+        "logbook:read-evaluation",
+        "training:read-results"
       ]
     },
     {
@@ -162,7 +164,9 @@
         "itcheck:submit",
         "itcheck:manage",
         "news:write",
-        "training:create"
+        "training:create",
+        "training:read-results",
+        "itcheck:read-report"
       ]
     },
     {

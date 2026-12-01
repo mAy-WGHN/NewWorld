@@ -247,6 +247,11 @@ export class TrainingsApi {
     return this.post<{ created: number; skipped: number }>(`/${id}/assign`, { employeeIds });
   }
 
+  /** The statistic: the trainings of the own roles (all for the administration) with the counts of the participants. */
+  results(): Promise<Course[]> {
+    return this.get<Course[]>('/results');
+  }
+
   participants(id: string): Promise<Participant[]> {
     return this.get<Participant[]>(`/${id}/participants`);
   }

@@ -113,6 +113,22 @@ public static class TrainingEndpoints
             })
             .RequireAuthorization(create);
 
+        // The statistic (Statistik > Schulungen): the trainings of the own roles (all with the administration) with how many were assigned, are done, open and overdue.
+        // For the holders of training:read-results and the team that maintains trainings.
+        app.MapGet("/api/trainings/results", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TrainingService service, CancellationToken ct) =>
+            {
+                if (!Creates(user, access) && !CanReadResults(user, access))
+                {
+                    throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
+                }
+
+                var roles = await RolesOfAsync(Me(user), db, ct);
+                var all = ManagesAll(user, access);
+                var courses = (await db.TrainingCourses.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct)).Where(c => all || roles.Contains(c.OwnerRole)).ToList();
+                return Answer.Ok(await ToDtosAsync(courses, db, service.Today, ct));
+            })
+            .RequireAuthorization();
+
         app.MapGet("/api/trainings/manage", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
                 var roles = await RolesOfAsync(Me(user), db, ct);
@@ -381,7 +397,7 @@ public static class TrainingEndpoints
         // The proof as a file: who did the training and when (opens in Excel; cells that look like formulas are defused).
         app.MapGet("/api/trainings/{id:guid}/participants.csv", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
-                var course = await MaintainedAsync(id, user, access, db, ct);
+                var course = await ReadableAsync(id, user, access, db, ct);
                 var rows = await ParticipantsAsync(course, db, service.Today, ct);
                 var text = new StringBuilder("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Erledigt am;Ergebnis\r\n");
                 foreach (var p in rows)
@@ -395,7 +411,7 @@ public static class TrainingEndpoints
                 http.Response.Headers.CacheControl = "private, no-store";
                 return Results.File([.. new UTF8Encoding(true).GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())], "text/csv; charset=utf-8");
             })
-            .RequireAuthorization(create);
+            .RequireAuthorization();
     }
 
     // ------------------------------------------------------------------ taking
@@ -605,6 +621,20 @@ public static class TrainingEndpoints
     /// <summary>The team of a training: the people with the responsible role who may create trainings, and the administration.</summary>
     private static async Task<bool> MaintainsAsync(TrainingCourseRecord course, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct) =>
         Creates(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(Me(user), db, ct)).Contains(course.OwnerRole));
+
+    private static bool CanReadResults(ClaimsPrincipal user, ReportAccess access) => access.ReachOf(user, PortalPrivileges.TrainingReadResults) is not null;
+
+    /// <summary>The training if the person may read its results: the team that maintains it, or a holder of the statistic privilege for the trainings of their roles (all with the administration).</summary>
+    private static async Task<TrainingCourseRecord> ReadableAsync(Guid id, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)
+    {
+        var row = await db.TrainingCourses.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
+        if (await MaintainsAsync(row, user, access, db, ct) || (CanReadResults(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(Me(user), db, ct)).Contains(row.OwnerRole))))
+        {
+            return row;
+        }
+
+        throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
+    }
 
     /// <summary>The training if the person maintains it: unknown = 404, known but not theirs = 403.</summary>
     private static async Task<TrainingCourseRecord> MaintainedAsync(Guid id, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)

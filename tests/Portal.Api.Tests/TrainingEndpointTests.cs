@@ -55,6 +55,41 @@ public sealed class TrainingEndpointTests(PostgresFixture postgres) : IClassFixt
         return api;
     }
 
+    [Fact]
+    public async Task The_statistic_of_the_trainings_needs_its_own_privilege_and_shows_the_trainings_of_the_own_roles()
+    {
+        var api = await StartedAsync();
+        var hr = await CreateCourseAsync(api, Ben, Course("Gesundheitsbelehrung", "Personalabteilung"));
+        await CreateCourseAsync(api, Revisor, Course("Revisionsschulung", "Revision"));
+        await HasRoleAsync(api, Erika, "Personalabteilung");
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.TrainingReadResults)); // may read the results, may not maintain
+
+        await SendAsync(api, HttpMethod.Get, "/api/trainings/results", Hanna, expected: HttpStatusCode.OK); // the administration
+        await SendAsync(api, HttpMethod.Get, "/api/trainings/results", null, expected: HttpStatusCode.Unauthorized);
+        var ofErika = (await SendAsync(api, HttpMethod.Get, "/api/trainings/results", Erika, expected: HttpStatusCode.OK)).EnumerateArray().ToList();
+        ofErika.Select(c => c.GetProperty("name").GetString()).ShouldBe(["Gesundheitsbelehrung"]); // only the training of her role
+        ofErika[0].GetProperty("participants").GetProperty("assigned").GetInt32().ShouldBe(0);
+
+        // a holder of neither privilege
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.TrainingTake));
+        await SendAsync(api, HttpMethod.Get, "/api/trainings/results", Erika, expected: HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, $"/api/trainings/{hr}/participants.csv", Erika, expected: HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_proof_as_a_file_is_also_for_the_statistic_privilege_but_only_for_the_trainings_of_the_own_roles()
+    {
+        var api = await StartedAsync();
+        var hr = await CreateCourseAsync(api, Ben, Course("Gesundheitsbelehrung", "Personalabteilung"));
+        var audit = await CreateCourseAsync(api, Revisor, Course("Revisionsschulung", "Revision"));
+        await HasRoleAsync(api, Erika, "Personalabteilung");
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.TrainingReadResults));
+
+        (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{hr}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{audit}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // not her role
+        (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{Guid.NewGuid()}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     private static object Course(string name = "Gesundheitsbelehrung", string role = "Personalabteilung", int perRun = 0, int threshold = 0, int dueDays = 14, int refresh = 0, bool onHire = true) =>
         new { name, description = "Pflichtschulung", ownerRole = role, questionsPerRun = perRun, passThreshold = threshold, dueDays, refreshMonths = refresh, assignOnHire = onHire };
 

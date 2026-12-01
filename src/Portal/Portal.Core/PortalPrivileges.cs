@@ -82,12 +82,16 @@ public static class PortalPrivileges
     public const string TrainingTake = "training:take-own";
 
     public const string TrainingCreate = "training:create";
+
+    public const string TrainingReadResults = "training:read-results";
     public const string TrainingManageAll = "training:manage-all";
 
     /// <summary>Monthly IT security check of the Head Office (decision 57): the people who take part confirm once a month; the IT sees everybody, handles what needs attention and exports the report.</summary>
     public const string ItCheckSubmit = "itcheck:submit";
 
     public const string ItCheckManage = "itcheck:manage";
+
+    public const string ItCheckReadReport = "itcheck:read-report";
 
     public const string NavigationManage = "navigation:manage";
 
@@ -136,8 +140,10 @@ public static class PortalPrivileges
         (NewsWrite, false, "Beiträge für den Kurier schreiben, die eigenen ändern, an alle freigeben, zurückziehen und löschen."),
         (NewsManage, false, "Alle Beiträge des Kurier ändern, zurückziehen und löschen, auch die von anderen."),
         (TrainingTake, false, "Die eigenen Schulungen ansehen, die Unterlage (PDF) als gelesen bestätigen und das Quiz der Schulung machen."),
+        (TrainingReadResults, false, "Die Statistik der Schulungen im Bereich „Statistik“ ansehen (je Schulung zugewiesen, erledigt, offen, überfällig) und den Nachweis als Datei laden, für die Schulungen der eigenen Rollen (alle Schulungen mit „Alle Schulungen verwalten“)."),
         (TrainingCreate, false, "Schulungen (zusätzliche Quizze mit PDF) anlegen und die Schulungen der eigenen verantwortlichen Rolle pflegen: Fragen, Unterlage, Einstellungen, Zuweisung und Ergebnisse."),
         (TrainingManageAll, false, "Alle Schulungen pflegen, auch die anderer Rollen (Verwaltung)."),
+        (ItCheckReadReport, false, "Die Statistik des IT-Sicherheitschecks im Bereich „Statistik“ ansehen (wer hat bestätigt, wer fehlt, wie viele brauchen Aufmerksamkeit) und den Monatsbericht als PDF laden. Ergebnisse, Notizen und Screenshots einzelner Personen sieht man damit nicht."),
         (ItCheckSubmit, false, "Den monatlichen IT-Sicherheitscheck bestätigen (Virenscan und Updates durchgeführt, ob etwas aufgefallen ist), zwei Screenshots hochladen und den eigenen Verlauf sehen. Für die Rollen des Head Office."),
         (ItCheckManage, false, "Den IT-Sicherheitscheck verwalten: alle Bestätigungen und Screenshots sehen, Meldungen mit Aufmerksamkeit bearbeiten, Erinnerungen einstellen und den Monatsbericht als PDF exportieren (IT)."),
         (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),

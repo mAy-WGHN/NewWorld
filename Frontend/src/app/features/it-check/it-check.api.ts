@@ -86,6 +86,22 @@ export interface Overview {
   rows: Row[];
 }
 
+export interface StatisticRow {
+  name: string;
+  personnelNumber: string;
+  state: 'done' | 'open' | 'overdue';
+  submittedAt: string | null;
+}
+
+export interface ItCheckStatistics {
+  month: string;
+  monthName: string;
+  dueOn: string;
+  overdue: boolean;
+  counts: Counts;
+  rows: StatisticRow[];
+}
+
 export interface Settings {
   enabled: boolean;
   reminderDay: number;
@@ -168,6 +184,11 @@ export class ItCheckApi {
   // ---------------------------------------------------------------- the IT
   overview(month: string): Promise<Overview> {
     return this.get<Overview>(`/overview?month=${month}`);
+  }
+
+  /** The statistic of a month: who confirmed and who did not, without any result. */
+  statistics(month: string): Promise<ItCheckStatistics> {
+    return this.get<ItCheckStatistics>(`/statistics?month=${month}`);
   }
 
   review(id: string, note: string): Promise<ItCheck> {

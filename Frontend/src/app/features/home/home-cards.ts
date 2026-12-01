@@ -103,7 +103,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report'] },
     ],
   },
 ];
