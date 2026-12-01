@@ -40,6 +40,8 @@ public static class PortalPrivileges
 
     public const string CashRegisterRecord = "cashregister:record";
     public const string CashRegisterDelete = "cashregister:delete";
+
+    public const string CashRegisterReadStatistics = "cashregister:read-statistics";
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
 
     /// <summary>Wechselgeld-Bestandsabfrage (decision 58): the daily count of the change money of a store.</summary>
@@ -119,6 +121,7 @@ public static class PortalPrivileges
         (LogbookReadEvaluation, false, "Die Auswertung des Berichtsheftes im Bereich „Statistik“ ansehen (pünktlich abgegeben, Bewertungen, eskaliert, erledigt je Filiale, Region und Bezirk). Welche Filialen, ergibt sich aus der Hierarchie des Berichtsheftes und aus dem Recht zum Ausfüllen."),
         (CashRegisterRead, true, "Das Kassenregister ansehen: die Kassen der Filialen mit Versiegelung, letzter Erfassung und die Filialhistorie, begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterRecord, true, "Kassen erfassen, bearbeiten, das Siegel erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
+        (CashRegisterReadStatistics, true, "Die Statistik des Kassenregisters im Bereich „Statistik“ ansehen: je Filiale versiegelte und nicht versiegelte Kassen, seit wann Kassen nicht versiegelt sind, und wie oft im Monat Siegel angebracht oder aufgehoben wurden, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer ihren Bezirk)."),
         (CashRegisterDelete, true, "Kassen aus dem Kassenregister löschen, begrenzt auf die Filialen, für die das Recht gilt (die Filialhistorie behält den Eintrag)."),
         (CashRegisterManageReminders, false, "Die tägliche Erinnerung an nicht versiegelte Kassen pflegen: ein oder aus und die Uhrzeit (Bezirksleitungen werden immer erinnert; der Text läuft über die Textpflege der Personalabteilung)."),
         (ChangeCountSubmit, true, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Filiale ausfüllen (Anzahl der Rollen je Münzwert und sonstiges Bargeld), begrenzt auf die Filialen, für die das Recht gilt. Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),

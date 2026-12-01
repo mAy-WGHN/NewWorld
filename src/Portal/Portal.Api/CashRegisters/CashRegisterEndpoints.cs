@@ -24,6 +24,14 @@ public sealed record CashRegisterStoreDto(Guid Id, string Number, string Name);
 
 public sealed record CashRegisterSummaryDto(int Stores, int Registers, int Sealed, int NotSealed);
 
+/// <summary>A store in the statistic: its registers, how many are sealed and since when the oldest register without a seal has been without one.</summary>
+public sealed record CashRegisterStoreStatisticDto(Guid StoreId, string StoreNumber, string StoreName, int Registers, int Sealed, int NotSealed, DateTimeOffset? NotSealedSince);
+
+/// <summary>How often a seal was set (<c>Sealed</c>, renewed ones included) and lifted in a month (<c>yyyy-MM</c>, UTC).</summary>
+public sealed record CashRegisterMonthStatisticDto(string Month, int Sealed, int Unsealed);
+
+public sealed record CashRegisterStatisticsDto(CashRegisterSummaryDto Summary, IReadOnlyList<CashRegisterStoreStatisticDto> Stores, IReadOnlyList<CashRegisterMonthStatisticDto> Months);
+
 public sealed record CashRegisterListDto(CashRegisterSummaryDto Summary, IReadOnlyList<CashRegisterStoreDto> Stores, IReadOnlyList<CashRegisterDto> Items);
 
 public sealed record CashRegisterEventDto(
@@ -81,6 +89,35 @@ public static class CashRegisterEndpoints
                     summary,
                     [.. stores.Select(s => new CashRegisterStoreDto(s.StoreId, s.StoreNumber, s.Name))],
                     [.. shown.OrderBy(r => byStore[r.StoreId].StoreNumber, StringComparer.Ordinal).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => ToDto(r, byStore[r.StoreId], names))]));
+            })
+            .RequireAuthorization();
+
+        // The statistic (Statistik > Kassenregister): per store the registers with and without a seal, and the seals set and lifted per month (the last twelve months).
+        app.MapGet("/api/cash-registers/statistics", async (ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var scope = await ReadReachAsync(user, access, structures, ct, PortalPrivileges.CashRegisterReadStatistics);
+                var stores = await StoresInReachAsync(scope, db, ct);
+                var ids = stores.Select(s => s.StoreId).ToList();
+                var registers = await db.CashRegisters.AsNoTracking().Where(r => ids.Contains(r.StoreId)).ToListAsync(ct);
+                var from = new DateTimeOffset(clock.GetUtcNow().Year, clock.GetUtcNow().Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-11);
+                var events = await db.CashRegisterEvents.AsNoTracking()
+                    .Where(e => ids.Contains(e.StoreId) && e.At >= from && (e.Kind == CashRegisterEventKind.Sealed || e.Kind == CashRegisterEventKind.Unsealed))
+                    .Select(e => new { e.At, e.Kind })
+                    .ToListAsync(ct);
+
+                var byStore = registers.GroupBy(r => r.StoreId).ToDictionary(g => g.Key);
+                var rows = stores.Where(s => byStore.ContainsKey(s.StoreId)).Select(s =>
+                {
+                    var own = byStore[s.StoreId].ToList();
+                    var open = own.Where(r => !r.IsSealed).ToList();
+                    return new CashRegisterStoreStatisticDto(s.StoreId, s.StoreNumber, s.Name, own.Count, own.Count - open.Count, open.Count, open.Count == 0 ? null : open.Min(r => r.StateChangedAt));
+                }).ToList();
+                var months = Enumerable.Range(0, 12).Select(i => from.AddMonths(i)).Select(m => new CashRegisterMonthStatisticDto(
+                    m.ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture),
+                    events.Count(e => e.Kind == CashRegisterEventKind.Sealed && e.At.Year == m.Year && e.At.Month == m.Month),
+                    events.Count(e => e.Kind == CashRegisterEventKind.Unsealed && e.At.Year == m.Year && e.At.Month == m.Month))).ToList();
+                return Answer.Ok(new CashRegisterStatisticsDto(
+                    new CashRegisterSummaryDto(stores.Count, registers.Count, registers.Count(r => r.IsSealed), registers.Count(r => !r.IsSealed)), rows, months));
             })
             .RequireAuthorization();
 
@@ -324,9 +361,9 @@ public static class CashRegisterEndpoints
     /// Who may look and where: the stores of the privilege plus <b>always every store of the districts a person leads</b> (the hierarchy of the Berichtsheft),
     /// even without the privilege. Nobody with neither gets 403.
     /// </summary>
-    private static async Task<PrivilegeReach> ReadReachAsync(ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, CancellationToken ct)
+    private static async Task<PrivilegeReach> ReadReachAsync(ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, CancellationToken ct, string privilege = PortalPrivileges.CashRegisterRead)
     {
-        var own = access.ReachOf(user, PortalPrivileges.CashRegisterRead);
+        var own = access.ReachOf(user, privilege);
         if (own is { Unrestricted: true })
         {
             return own;

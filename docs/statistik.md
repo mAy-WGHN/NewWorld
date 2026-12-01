@@ -12,6 +12,7 @@ Alle Auswertungen stehen unter einem Menüpunkt **Statistik** (`/statistics`), s
 | --- | --- | --- | --- |
 | Meldungen | `statistic:read` | Meldungen pro Monat, nach Kategorie, Filiale, Personalnummer | je Filiale begrenzbar |
 | Berichtsheft | `logbook:read-evaluation` | Jahresauswertung je Filiale, Region, Bezirk | aus der Hierarchie des Berichtsheftes |
+| Kassenregister | `cashregister:read-statistics` (neu) | Kassen gesamt, versiegelt und nicht versiegelt mit Quote, je Filiale die Kassen ohne Siegel und seit wann, Siegel angebracht und aufgehoben je Monat (letzte zwölf Monate) | je Filiale begrenzbar, Bezirksleitungen immer ihr Bezirk |
 | Wechselgeld | `changecount:read` | Verlauf der täglichen Zählungen mit Abweichungen | je Filiale begrenzbar, Bezirksleitungen immer ihr Bezirk |
 | Quiz | `quiz:read-status` oder `quiz:read-scores` (zwei Stufen) | Stand der Personen (erledigt, offen, überfällig), mit `read-scores` zusätzlich Punkte und Durchschnitt; nur ansehen, kein Anstoßen | je Filiale und Person begrenzbar |
 | Schulungen | `training:read-results` (neu) | je Schulung zugewiesen, erledigt, offen, überfällig, Quote und der Nachweis als CSV | die Schulungen der eigenen Rollen, alle mit „Alle Schulungen verwalten“ |
@@ -34,4 +35,4 @@ Alle Auswertungen stehen unter einem Menüpunkt **Statistik** (`/statistics`), s
 
 ## Offen
 
-Kassenregister-Übersicht (Siegel) und weitere Auswertungen; die Verwaltungsseiten (Sicherheitscheck verwalten, Quiz verwalten, Schulungen verwalten) behalten ihre Listen für die tägliche Arbeit.
+Weitere Auswertungen; die Verwaltungsseiten (Sicherheitscheck verwalten, Quiz verwalten, Schulungen verwalten) behalten ihre Listen für die tägliche Arbeit.

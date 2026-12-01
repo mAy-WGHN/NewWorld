@@ -2,7 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 import { ConfigService } from '../../core/config';
-import { CashRegister, CashRegisterEvent, CashRegisterList, PersonOption, ReminderSettings, SealPayload } from './cash-register-models';
+import { CashRegister, CashRegisterEvent, CashRegisterList, CashRegisterStatistics, PersonOption, ReminderSettings, SealPayload } from './cash-register-models';
 
 interface Envelope<T> {
   success: boolean;
@@ -21,6 +21,11 @@ export class CashRegisterApi {
 
   list(): Promise<CashRegisterList> {
     return firstValueFrom(this.http.get<Envelope<CashRegisterList>>(this.url()).pipe(map((a) => a.data)));
+  }
+
+  /** The statistic: per store the registers with and without a seal, and the seals set and lifted per month. */
+  statistics(): Promise<CashRegisterStatistics> {
+    return firstValueFrom(this.http.get<Envelope<CashRegisterStatistics>>(this.url('/statistics')).pipe(map((a) => a.data)));
   }
 
   /** "Kasse erfassen"; with the form of a seal the drawer is sealed right away. */

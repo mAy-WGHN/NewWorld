@@ -115,7 +115,8 @@
         "cashregister:read",
         "quiz:read-status",
         "storefolder:read",
-        "logbook:read-evaluation"
+        "logbook:read-evaluation",
+        "cashregister:read-statistics"
       ]
     },
     {
@@ -146,7 +147,8 @@
         "itcheck:submit",
         "changecount:read",
         "logbook:read-evaluation",
-        "training:read-results"
+        "training:read-results",
+        "cashregister:read-statistics"
       ]
     },
     {

@@ -121,6 +121,48 @@ export function kindLabel(kind: string): string {
 }
 
 /** "26.11.26, 12:43" like the list shows it (local time of the browser). */
+/** A store in the statistic of the registers. */
+export interface CashRegisterStoreStatistic {
+  storeId: string;
+  storeNumber: string;
+  storeName: string;
+  registers: number;
+  sealed: number;
+  notSealed: number;
+  /** Since when the oldest register without a seal has been without one; `null` when all are sealed. */
+  notSealedSince: string | null;
+}
+
+export interface CashRegisterMonthStatistic {
+  month: string;
+  sealed: number;
+  unsealed: number;
+}
+
+export interface CashRegisterStatistics {
+  summary: { stores: number; registers: number; sealed: number; notSealed: number };
+  stores: CashRegisterStoreStatistic[];
+  months: CashRegisterMonthStatistic[];
+}
+
+/** The share of sealed registers in percent (0 without registers). */
+export function sealedRate(sealed: number, registers: number): number {
+  return registers === 0 ? 0 : Math.round((sealed / registers) * 100);
+}
+
+/** How many whole days ago something happened, counted in calendar days of the given moment; `null` for no date. */
+export function daysSince(iso: string | null, now: Date): number | null {
+  if (!iso) {
+    return null;
+  }
+  const then = new Date(iso);
+  if (Number.isNaN(then.getTime())) {
+    return null;
+  }
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.max(0, Math.round((day(now) - day(then)) / 86_400_000));
+}
+
 export function formatDateTime(iso: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) {
