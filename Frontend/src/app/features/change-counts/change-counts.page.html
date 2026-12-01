@@ -1,10 +1,10 @@
-<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
-<wghn-page-head title="Wechselgeld-Bestand" />
+<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
+<wghn-page-head title="Wechselgeld zählen" />
 <p class="m-0 mb-5 text-on-surface-variant">Einmal täglich: Anzahl der Wechselgeldrollen je Münzwert und das sonstige Bargeld der Filiale zählen und eintragen.</p>
 
 <wghn-action-messages [state]="action" />
 
-@if (canSubmit() && form(); as f) {
+@if (form(); as f) {
   <section class="mb-8 max-w-3xl" data-testid="count-section">
     @if (f.stores.length === 0) {
       <p class="m-0 text-on-surface-variant" data-testid="no-stores">Für dich ist keine Filiale hinterlegt.</p>
@@ -50,89 +50,6 @@
           <button mat-flat-button type="submit" data-testid="submit" [disabled]="busy()">Absenden</button>
         </div>
       </form>
-    }
-  </section>
-}
-
-@if (canLook() && list(); as l) {
-  <section data-testid="history-section">
-    <h2 class="m-0 mb-3 text-xl font-medium">Verlauf</h2>
-
-    <div class="mb-4 grid gap-3 sm:grid-cols-3" data-testid="summary">
-      <wghn-stat-card label="Filialen" [value]="l.stores.length" valueTestId="stores-total" />
-      <wghn-stat-card label="Heute noch nicht gezählt" [value]="missing().length" tone="attention" valueTestId="missing-total" />
-      <wghn-stat-card label="Abweichungen im Zeitraum" [value]="withDifference()" tone="attention" valueTestId="difference-total" />
-    </div>
-
-    @if (missing().length > 0) {
-      <p class="m-0 mb-4 text-sm text-on-surface-variant" data-testid="missing-list">
-        Heute noch nicht gezählt:
-        @for (s of missing(); track s.id; let last = $last) {
-          {{ s.number }} {{ s.name }}{{ last ? '' : ',' }}
-        }
-      </p>
-    }
-
-    <div class="mb-4 flex flex-wrap items-end gap-3">
-      <mat-form-field class="min-w-64">
-        <mat-label>Filiale</mat-label>
-        <select matNativeControl data-testid="filter-store" [value]="storeFilter()" (change)="setFilter('store', $event)">
-          <option value="">Alle Filialen</option>
-          @for (s of l.stores; track s.id) {
-            <option [value]="s.id">{{ s.number }} {{ s.name }}</option>
-          }
-        </select>
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Von</mat-label>
-        <input matInput type="date" data-testid="filter-from" [value]="from()" (change)="setFilter('from', $event)" />
-      </mat-form-field>
-      <mat-form-field>
-        <mat-label>Bis</mat-label>
-        <input matInput type="date" data-testid="filter-to" [value]="to()" (change)="setFilter('to', $event)" />
-      </mat-form-field>
-    </div>
-
-    @if (l.items.length === 0) {
-      <p class="m-0 text-on-surface-variant" data-testid="no-items">Keine Zählungen im Zeitraum (ohne Angabe die letzten 30 Tage).</p>
-    } @else {
-      <div class="overflow-x-auto rounded-2xl border border-outline-variant">
-        <table class="w-full border-collapse text-sm" data-testid="history-table">
-          <thead class="bg-surface-container text-left">
-            <tr>
-              <th class="px-3 py-2">Datum</th>
-              <th class="px-3 py-2">Filiale</th>
-              <th class="px-3 py-2">Gezählt von</th>
-              @for (d of denominations; track d.key) {
-                <th class="px-2 py-2 text-right whitespace-nowrap">{{ d.label }}</th>
-              }
-              <th class="px-3 py-2 text-right">Sonstiges</th>
-              <th class="px-3 py-2">Stand</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (c of l.items; track c.id) {
-              <tr class="border-t border-outline-variant" [class.opacity-60]="c.superseded" [class.bg-error-container]="c.hasDifference && !c.superseded" data-testid="count-row" [attr.data-difference]="c.hasDifference" [attr.data-superseded]="c.superseded">
-                <td class="px-3 py-2 whitespace-nowrap">{{ formatDay(c.day) }}</td>
-                <td class="px-3 py-2">{{ c.storeNumber }} {{ c.storeName }}</td>
-                <td class="px-3 py-2">{{ c.countedBy ?? '–' }} <small class="text-on-surface-variant">{{ formatTime(c.countedAt) }}</small></td>
-                @for (cell of cells(c); track cell.key) {
-                  <td class="px-2 py-2 text-right whitespace-nowrap" [class.font-bold]="cell.differs" [class.text-error]="cell.differs" [attr.title]="cell.hint" [attr.data-differs]="cell.differs">{{ cell.text }}</td>
-                }
-                <td class="px-3 py-2" data-testid="count-state">
-                  @if (c.superseded) {
-                    ersetzt durch Korrektur
-                  } @else if (c.hasDifference) {
-                    <strong class="text-error">Abweichung</strong>
-                  } @else {
-                    ohne Abweichung
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      </div>
     }
   </section>
 }

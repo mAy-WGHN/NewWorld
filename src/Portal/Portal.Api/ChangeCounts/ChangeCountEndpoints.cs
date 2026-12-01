@@ -44,16 +44,14 @@ public static class ChangeCountEndpoints
 
     public static WebApplication MapChangeCountEndpoints(this WebApplication app)
     {
-        var submit = AppPolicies.Privilege(PortalPrivileges.ChangeCountSubmit);
-
         // The stores a person may count for, with today's state.
         app.MapGet("/api/change-counts/form", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
             {
                 var today = ChangeCountRules.DayOf(clock.GetUtcNow(), options.Zone);
-                var stores = await StoresInReachAsync(access.ReachOf(user, PortalPrivileges.ChangeCountSubmit), db, ct);
+                var stores = await SubmitStoresAsync(user, access, db, ct);
                 return Answer.Ok(new ChangeCountFormDto(today, await StoreStatesAsync(stores, today, db, ct)));
             })
-            .RequireAuthorization(submit);
+            .RequireAuthorization();
 
         app.MapPost("/api/change-counts", async (SubmitChangeCountRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, ChangeCountService service, CancellationToken ct) =>
             {
@@ -68,13 +66,9 @@ public static class ChangeCountEndpoints
                     throw ApiException.Validation([.. problems.Select(p => new ApiError(p.Field, p.Message))]);
                 }
 
-                var reach = access.ReachOf(user, PortalPrivileges.ChangeCountSubmit);
-                if (reach is null || (!reach.Unrestricted && !reach.StoreIds.Contains(request.StoreId!.Value)))
-                {
-                    throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("create"));
-                }
-
-                var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.StoreId == request.StoreId!.Value, ct) ?? throw ApiException.NotFound();
+                var allowed = await SubmitStoresAsync(user, access, db, ct, includeClosed: true);
+                var store = allowed.FirstOrDefault(s => s.StoreId == request.StoreId!.Value)
+                    ?? throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("create"));
                 if (!store.IsActive)
                 {
                     throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
@@ -84,7 +78,7 @@ public static class ChangeCountEndpoints
                 var result = await service.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", Me(user), rolls, request.OtherAmount!.Value, ct);
                 return Answer.Created(new ChangeCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
-            .RequireAuthorization(submit);
+            .RequireAuthorization();
 
         // The history: the counts of the stores in reach, newest first, with the differences to the last count of an earlier day.
         app.MapGet("/api/change-counts", async (Guid? storeId, DateOnly? from, DateOnly? to, int? take, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
@@ -127,6 +121,33 @@ public static class ChangeCountEndpoints
         return new ChangeCountDto(
             c.Id, c.StoreId, store.StoreNumber, store.Name, c.Day, c.CountedAt, names.GetValueOrDefault(c.CountedBy), view.Rolls, c.OtherAmount, c.HasDifference,
             [.. view.Differences.Select(d => new ChangeCountDifferenceDto(d.Key, ChangeCountRules.Label(d.Key), d.Previous, d.Current))], superseded);
+    }
+
+    /// <summary>
+    /// The stores a person may count for: the stores of <c>changecount:submit</c> and, with <c>changecount:submit-own</c> (every employee), the own main store.
+    /// Neither privilege: 403. Without a main store the second kind gives nothing.
+    /// </summary>
+    private static async Task<List<Portal.Infrastructure.Messaging.StoreRecord>> SubmitStoresAsync(ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct, bool includeClosed = false)
+    {
+        var scoped = access.ReachOf(user, PortalPrivileges.ChangeCountSubmit);
+        var own = access.ReachOf(user, PortalPrivileges.ChangeCountSubmitOwn);
+        if (scoped is null && own is null)
+        {
+            throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("create"));
+        }
+
+        var stores = await StoresInReachAsync(scoped, db, ct, includeClosed);
+        if (own is not null && await db.People.AsNoTracking().Where(p => p.EmployeeId == Me(user)).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct) is { } home && stores.All(s => s.StoreId != home))
+        {
+            var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.StoreId == home && (includeClosed || s.IsActive), ct);
+            if (store is not null)
+            {
+                stores.Add(store);
+                stores = [.. stores.OrderBy(s => s.StoreNumber, StringComparer.Ordinal)];
+            }
+        }
+
+        return stores;
     }
 
     private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;

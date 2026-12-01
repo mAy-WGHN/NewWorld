@@ -1,8 +1,6 @@
-import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { AuthService } from '../../core/auth/auth.service';
-import { PrivilegeSet } from '../../core/auth/privileges';
 import { ChangeCountApi, Count, CountForm, CountList, DENOMINATIONS, countProblem, differenceText, formatDay, formatEuro, parseAmount, parseRolls } from './change-count.api';
+import { ChangeCountHistoryPage } from './change-count-history.page';
 import { ChangeCountsPage } from './change-counts.page';
 
 describe('change count helpers', () => {
@@ -48,7 +46,6 @@ describe('change count helpers', () => {
 });
 
 const store = (id: string, number: string, name: string, countedToday = false) => ({ id, number, name, countedToday, lastDay: null });
-const grant = (...keys: string[]) => new PrivilegeSet(keys.map((key) => ({ key, unrestricted: true, storeIds: [], employeeIds: [] })));
 
 const count = (patch: Partial<Count> = {}): Count => ({
   id: 'c1',
@@ -66,20 +63,21 @@ const count = (patch: Partial<Count> = {}): Count => ({
   ...patch,
 });
 
+const settleOf = (fixture: ComponentFixture<unknown>) => async () => {
+  for (let i = 0; i < 4; i++) {
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r));
+  }
+};
+
 describe('ChangeCountsPage', () => {
-  type Api = Record<'form' | 'submit' | 'list', ReturnType<typeof vi.fn>>;
+  type Api = Record<'form' | 'submit', ReturnType<typeof vi.fn>>;
   let api: Api;
   let fixture: ComponentFixture<ChangeCountsPage>;
   let root: HTMLElement;
 
   const q = <T extends Element = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
-  const all = (s: string) => [...root.querySelectorAll<HTMLElement>(s)];
-  const settle = async () => {
-    for (let i = 0; i < 4; i++) {
-      await fixture.whenStable();
-      await new Promise((r) => setTimeout(r));
-    }
-  };
+  const settle = () => settleOf(fixture)();
   const click = async (e: HTMLElement | null) => {
     e!.click();
     await settle();
@@ -99,14 +97,116 @@ describe('ChangeCountsPage', () => {
 
   const formOf = (stores = [store('s1', '017', 'Augsburg')]): CountForm => ({ today: '2026-10-24', stores });
 
-  async function create(...privileges: string[]): Promise<void> {
-    TestBed.configureTestingModule({
-      providers: [
-        { provide: ChangeCountApi, useValue: api },
-        { provide: AuthService, useValue: { privileges: signal(grant(...privileges)), employeeId: signal('e1'), name: signal('Erika Mustermann') } },
-      ],
-    });
+  async function create(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [{ provide: ChangeCountApi, useValue: api }] });
     fixture = TestBed.createComponent(ChangeCountsPage);
+    root = fixture.nativeElement as HTMLElement;
+    await settle();
+  }
+
+  beforeEach(() => {
+    api = {
+      form: vi.fn().mockResolvedValue(formOf()),
+      submit: vi.fn().mockResolvedValue({ id: 'n1', day: '2026-10-24', countedAt: '2026-10-24T09:00:00Z', correction: false }),
+    };
+  });
+
+  it('shows one field for every coin value and the other cash, and nothing of the history', async () => {
+    await create();
+
+    expect(DENOMINATIONS.every((d) => q(`[data-testid="rolls-${d.key}"]`))).toBe(true);
+    expect(q('[data-testid="other"]')).not.toBeNull();
+    expect(q('[data-testid="history-section"]')).toBeNull();
+  });
+
+  it('has the only store chosen from the start and says whether today is counted', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', true)]));
+    await create();
+
+    expect(q<HTMLSelectElement>('[data-testid="form-store"]')!.value).toBe('s1');
+    expect(q('[data-testid="today"] li')!.textContent).toContain('heute gezählt');
+    expect(q('[data-testid="correction-hint"]')).not.toBeNull();
+  });
+
+  it('makes the person choose when there are several stores', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg'), store('s2', '018', 'München')]));
+    await create();
+
+    expect(root.querySelectorAll('[data-testid="form-store"] option').length).toBe(3); // the hint and both stores
+    await fillAll();
+    q('[data-testid="form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+    expect(api.submit).not.toHaveBeenCalled();
+    expect(q('[data-testid="error"]')!.textContent).toContain('Filiale');
+  });
+
+  it('says so when no store is known for the person', async () => {
+    api.form.mockResolvedValue(formOf([]));
+    await create();
+
+    expect(q('[data-testid="no-stores"]')).not.toBeNull();
+    expect(q('[data-testid="form"]')).toBeNull();
+  });
+
+  it('does not send a form with a missing value and says which one', async () => {
+    await create();
+    await type('[data-testid="rolls-200"]', '5');
+
+    // the browser itself stops a form with an empty required field; the page checks again for what the browser lets through
+    q('[data-testid="form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+
+    expect(api.submit).not.toHaveBeenCalled();
+    expect(q('[data-testid="error"]')!.textContent).toContain('1 €');
+  });
+
+  it('sends the numbers, thanks, empties the form and loads the state again', async () => {
+    await create();
+    await fillAll('4');
+
+    await click(q('[data-testid="submit"]'));
+
+    expect(api.submit).toHaveBeenCalledWith('s1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 4])), 120.5);
+    expect(q('[data-testid="status"]')!.textContent).toContain('ist gespeichert');
+    expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('');
+    expect(api.form).toHaveBeenCalledTimes(2);
+  });
+
+  it('says that a second count of the day is a correction', async () => {
+    api.submit.mockResolvedValue({ id: 'n2', day: '2026-10-24', countedAt: '2026-10-24T09:00:00Z', correction: true });
+    await create();
+    await fillAll();
+
+    await click(q('[data-testid="submit"]'));
+
+    expect(q('[data-testid="status"]')!.textContent).toContain('Korrektur');
+  });
+
+  it('keeps what was typed when the service refuses and shows its message', async () => {
+    api.submit.mockRejectedValue({ status: 403, error: { success: false, message: 'Dafür fehlt die Berechtigung.' } });
+    await create();
+    await fillAll();
+
+    await click(q('[data-testid="submit"]'));
+
+    expect(q('[data-testid="error"]')).not.toBeNull();
+    expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('5');
+  });
+});
+
+describe('ChangeCountHistoryPage', () => {
+  type Api = Record<'list', ReturnType<typeof vi.fn>>;
+  let api: Api;
+  let fixture: ComponentFixture<ChangeCountHistoryPage>;
+  let root: HTMLElement;
+
+  const q = <T extends Element = HTMLElement>(s: string): T | null => root.querySelector<T>(s);
+  const all = (s: string) => [...root.querySelectorAll<HTMLElement>(s)];
+  const settle = () => settleOf(fixture)();
+
+  async function create(): Promise<void> {
+    TestBed.configureTestingModule({ providers: [{ provide: ChangeCountApi, useValue: api }] });
+    fixture = TestBed.createComponent(ChangeCountHistoryPage);
     root = fixture.nativeElement as HTMLElement;
     await settle();
   }
@@ -121,80 +221,13 @@ describe('ChangeCountsPage', () => {
         count({ id: 'c1', day: '2026-10-23' }),
       ],
     };
-    api = {
-      form: vi.fn().mockResolvedValue(formOf()),
-      submit: vi.fn().mockResolvedValue({ id: 'n1', day: '2026-10-24', countedAt: '2026-10-24T09:00:00Z', correction: false }),
-      list: vi.fn().mockResolvedValue(list),
-    };
+    api = { list: vi.fn().mockResolvedValue(list) };
   });
 
-  it('shows the form with one field for every coin value and the other cash to somebody who counts, and no history', async () => {
-    await create('changecount:submit');
+  it('shows the counts with the differences marked, the replaced count muted, and who has not counted today', async () => {
+    await create();
 
-    expect(DENOMINATIONS.every((d) => q(`[data-testid="rolls-${d.key}"]`))).toBe(true);
-    expect(q('[data-testid="other"]')).not.toBeNull();
-    expect(q('[data-testid="history-section"]')).toBeNull();
-    expect(api.list).not.toHaveBeenCalled();
-  });
-
-  it('has the only store chosen from the start and says whether today is counted', async () => {
-    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', true)]));
-    await create('changecount:submit');
-
-    expect(q<HTMLSelectElement>('[data-testid="form-store"]')!.value).toBe('s1');
-    expect(q('[data-testid="today"] li')!.textContent).toContain('heute gezählt');
-    expect(q('[data-testid="correction-hint"]')).not.toBeNull();
-  });
-
-  it('does not send a form with a missing value and says which one', async () => {
-    await create('changecount:submit');
-    await type('[data-testid="rolls-200"]', '5');
-
-    // the browser itself stops a form with an empty required field; the page checks again for what the browser lets through
-    q('[data-testid="form"]')!.dispatchEvent(new Event('submit'));
-    await settle();
-
-    expect(api.submit).not.toHaveBeenCalled();
-    expect(q('[data-testid="error"]')!.textContent).toContain('1 €');
-  });
-
-  it('sends the numbers, thanks, empties the form and loads the state again', async () => {
-    await create('changecount:submit');
-    await fillAll('4');
-
-    await click(q('[data-testid="submit"]'));
-
-    expect(api.submit).toHaveBeenCalledWith('s1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 4])), 120.5);
-    expect(q('[data-testid="status"]')!.textContent).toContain('ist gespeichert');
-    expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('');
-    expect(api.form).toHaveBeenCalledTimes(2);
-  });
-
-  it('says that a second count of the day is a correction', async () => {
-    api.submit.mockResolvedValue({ id: 'n2', day: '2026-10-24', countedAt: '2026-10-24T09:00:00Z', correction: true });
-    await create('changecount:submit');
-    await fillAll();
-
-    await click(q('[data-testid="submit"]'));
-
-    expect(q('[data-testid="status"]')!.textContent).toContain('Korrektur');
-  });
-
-  it('keeps what was typed when the service refuses and shows its message', async () => {
-    api.submit.mockRejectedValue({ status: 403, error: { success: false, message: 'Dafür fehlt die Berechtigung.' } });
-    await create('changecount:submit');
-    await fillAll();
-
-    await click(q('[data-testid="submit"]'));
-
-    expect(q('[data-testid="error"]')).not.toBeNull();
-    expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('5');
-  });
-
-  it('shows the history to a reader with the differences marked, the replaced count muted, and who has not counted today', async () => {
-    await create('changecount:read');
-
-    expect(q('[data-testid="count-section"]')).toBeNull(); // may not count
+    expect(q('[data-testid="form"]')).toBeNull();
     const rows = all('[data-testid="count-row"]');
     expect(rows.length).toBe(3);
     expect(rows[0].getAttribute('data-difference')).toBe('true');
@@ -210,7 +243,7 @@ describe('ChangeCountsPage', () => {
   });
 
   it('asks again when the filter changes', async () => {
-    await create('changecount:read');
+    await create();
 
     const select = q<HTMLSelectElement>('[data-testid="filter-store"]')!;
     select.value = 's2';
@@ -220,17 +253,18 @@ describe('ChangeCountsPage', () => {
     expect(api.list).toHaveBeenLastCalledWith({ storeId: 's2', from: '', to: '' });
   });
 
-  it('lets somebody without the privilege to count look, because a district leader may (the service decides)', async () => {
+  it('says so when there are no counts in the period', async () => {
+    api.list.mockResolvedValue({ today: '2026-10-24', stores: [store('s1', '017', 'Augsburg', true)], items: [] });
     await create();
 
-    expect(api.list).toHaveBeenCalled();
-    expect(q('[data-testid="count-section"]')).toBeNull();
+    expect(q('[data-testid="no-items"]')).not.toBeNull();
   });
 
-  it('shows both to somebody who counts and reads', async () => {
-    await create('changecount:submit', 'changecount:read');
+  it('shows the message of the service when it refuses', async () => {
+    api.list.mockRejectedValue({ status: 403, error: { success: false, message: 'Dafür fehlt die Berechtigung.' } });
+    await create();
 
-    expect(q('[data-testid="count-section"]')).not.toBeNull();
-    expect(q('[data-testid="history-section"]')).not.toBeNull();
+    expect(q('[data-testid="error"]')).not.toBeNull();
+    expect(q('[data-testid="history-section"]')).toBeNull();
   });
 });

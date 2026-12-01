@@ -115,7 +115,7 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmit));
 
         await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreD), HttpStatusCode.UnprocessableEntity);
-        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(Guid.NewGuid()), HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(Guid.NewGuid()), HttpStatusCode.Forbidden); // unknown: not in the stores of the person
     }
 
     [Fact]
@@ -131,6 +131,48 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
 
         var second = await CountAsync(api, Erika, StoreA, rolls: 5);
         second.GetProperty("correction").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task Every_employee_with_the_own_privilege_counts_for_the_own_main_store_only()
+    {
+        var api = await StartedAsync();
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn)); // main store A
+        api.Grant(Ben, TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn)); // main store B
+
+        var form = await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Erika, null, HttpStatusCode.OK);
+        form.GetProperty("stores").EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).ShouldBe([StoreA]);
+
+        await CountAsync(api, Erika, StoreA);
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreB), HttpStatusCode.Forbidden); // not the own store
+        (await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Ben, null, HttpStatusCode.OK)).GetProperty("stores")[0].GetProperty("id").GetGuid().ShouldBe(StoreB);
+    }
+
+    [Fact]
+    public async Task The_own_store_comes_on_top_of_the_stores_of_the_scoped_privilege_and_counts_once()
+    {
+        var api = await StartedAsync();
+        api.Grant(Erika, new TestGrant(PortalPrivileges.ChangeCountSubmit, StoreIds: [StoreB, StoreA]), TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn));
+
+        var form = await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Erika, null, HttpStatusCode.OK);
+
+        form.GetProperty("stores").EnumerateArray().Select(x => x.GetProperty("id").GetGuid()).ShouldBe([StoreA, StoreB]);
+    }
+
+    [Fact]
+    public async Task A_person_without_a_main_store_gets_no_store_from_the_own_privilege()
+    {
+        var api = await StartedAsync();
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+            await db.People.Where(p => p.EmployeeId == Erika).ExecuteUpdateAsync(p => p.SetProperty(x => x.HomeStoreId, (Guid?)null));
+        }
+
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn));
+
+        (await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Erika, null, HttpStatusCode.OK)).GetProperty("stores").GetArrayLength().ShouldBe(0);
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreA), HttpStatusCode.Forbidden);
     }
 
     // ------------------------------------------------------------------ differences and who is told

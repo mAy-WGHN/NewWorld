@@ -47,6 +47,7 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'quiz-manage': () => import('./features/quiz/quiz-manage.page').then((m) => m.QuizManagePage),
   'cash-registers': () => import('./features/cash-registers/cash-registers.page').then((m) => m.CashRegistersPage),
   'change-counts': () => import('./features/change-counts/change-counts.page').then((m) => m.ChangeCountsPage),
+  'change-counts/history': () => import('./features/change-counts/change-count-history.page').then((m) => m.ChangeCountHistoryPage),
   'admin/logbook': () => import('./features/logbook/logbook-admin.page').then((m) => m.LogbookAdminPage),
 };
 

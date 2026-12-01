@@ -31,6 +31,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Aufgaben', path: '/tasks' },
       { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
       { label: 'Sicherheitscheck', path: '/it-check', requires: ['itcheck:submit'] },
+      { label: 'Wechselgeld zählen', path: '/change-counts', requires: ['changecount:submit-own', 'changecount:submit'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
@@ -101,6 +102,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
+      { label: 'Wechselgeld-Verlauf', path: '/change-counts/history', requires: ['changecount:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
       { label: 'Statistik', path: '/statistics', requires: ['statistic:read'] },
     ],

@@ -19,7 +19,8 @@
         "quiz:take-own",
         "officehours:request-own",
         "news:read-own",
-        "training:take-own"
+        "training:take-own",
+        "changecount:submit-own"
       ]
     },
     {
@@ -91,8 +92,7 @@
         "cashregister:read",
         "cashregister:record",
         "cashregister:delete",
-        "quiz:read-status",
-        "changecount:submit"
+        "quiz:read-status"
       ]
     },
     {
@@ -160,12 +160,6 @@
         "itcheck:manage",
         "news:write",
         "training:create"
-      ]
-    },
-    {
-      "name": "Filialmitarbeitende",
-      "privileges": [
-        "changecount:submit"
       ]
     },
     {
