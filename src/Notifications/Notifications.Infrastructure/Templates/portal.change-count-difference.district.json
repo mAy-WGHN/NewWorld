@@ -1,0 +1,19 @@
+{
+  "key": "portal.change-count-difference.district",
+  "mandatory": true,
+  "placeholders": {
+    "DP.store": "public"
+  },
+  "inApp": {
+    "title": "Wechselgeld: Abweichung",
+    "body": "Bei der Wechselgeld-Bestandsabfrage der Filiale $DP.store weicht der Bestand vom Vortag ab. Details in der Wechselgeld-Auswertung."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

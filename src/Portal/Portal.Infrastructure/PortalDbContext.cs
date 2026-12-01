@@ -2,6 +2,7 @@ using Shared.Infrastructure.Audit;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.Reports;
 using Portal.Infrastructure.CashRegisters;
+using Portal.Infrastructure.ChangeCounts;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
@@ -47,6 +48,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<CashRegisterRecord> CashRegisters => Set<CashRegisterRecord>();
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
+    public DbSet<ChangeCountRecord> ChangeCounts => Set<ChangeCountRecord>();
     public DbSet<QuizSegmentRecord> QuizSegments => Set<QuizSegmentRecord>();
     public DbSet<QuizQuestionRecord> QuizQuestions => Set<QuizQuestionRecord>();
     public DbSet<QuizOptionRecord> QuizOptions => Set<QuizOptionRecord>();
@@ -244,6 +246,16 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(r => r.Id).ValueGeneratedNever();
             b.Property(r => r.Name).HasMaxLength(100);
             b.HasIndex(r => new { r.StoreId, r.Name }).IsUnique();
+        });
+        modelBuilder.Entity<ChangeCountRecord>(b =>
+        {
+            b.ToTable("change_counts");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.RollsJson).HasColumnType("jsonb");
+            b.Property(c => c.DifferencesJson).HasColumnType("jsonb");
+            b.Property(c => c.OtherAmount).HasPrecision(12, 2);
+            b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
         });
         modelBuilder.Entity<CashRegisterReminderSettingsRecord>(b =>
         {

@@ -68,6 +68,8 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Quiz.QuizReminderService>();
         services.AddHostedService<Quiz.QuizAssignmentBackgroundService>();
         services.AddScoped<CashRegisters.CashRegisterNotifier>();
+        services.AddScoped<ChangeCounts.ChangeCountNotifier>();
+        services.AddScoped<ChangeCounts.ChangeCountService>();
         services.AddScoped<CashRegisters.CashRegisterReminderService>();
         services.AddHostedService<CashRegisters.CashRegisterReminderBackgroundService>();
         var demoSeed = configuration.GetSection(Logbook.LogbookDemoSeedOptions.ConfigurationSection).Get<Logbook.LogbookDemoSeedOptions>() ?? new Logbook.LogbookDemoSeedOptions();

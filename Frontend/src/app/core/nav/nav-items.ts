@@ -67,6 +67,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Berichtsheft', path: 'logbook', requires: ['logbook:write', 'logbook:review'], about: 'Wochenbericht der Filiale ausfüllen, abgeben und nachbereiten; als Leitung die Berichte lesen, beantworten und erinnern.', keywords: ['wochenbericht', 'bericht', 'filialbericht', 'filialleitung', 'regionalleitung', 'bezirksleitung', 'erinnerung'] },
       { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Versiegelung der Filialkassen im Überblick: Kassen erfassen, Siegel erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
+      { label: 'Wechselgeld-Bestand', path: 'change-counts', requires: ['changecount:submit', 'changecount:read'], about: 'Tägliche Bestandsabfrage des Wechselgelds: Rollen je Münzwert und sonstiges Bargeld zählen; Leitung und Revision sehen den Verlauf mit Abweichungen.', keywords: ['wechselgeld', 'bargeld', 'münzen', 'rollen', 'bestand', 'bestandsabfrage', 'kasse', 'zählung', 'abweichung'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
       { label: 'Statistik', path: 'statistics', requires: ['statistic:read'], about: 'Auswertung der Meldungen.', keywords: ['auswertung', 'zahlen', 'kennzahlen'] },
     ],
@@ -139,6 +140,7 @@ export const AREA_ICONS: Record<string, string> = {
   'quiz-manage': 'fact_check',
   logbook: 'menu_book',
   'cash-registers': 'point_of_sale',
+  'change-counts': 'savings',
   reports: 'inbox',
   statistics: 'bar_chart',
   'admin/access': 'key',

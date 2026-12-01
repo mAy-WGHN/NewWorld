@@ -136,6 +136,8 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         db.ItCheckImages.RemoveRange(itImages);
         await db.ItChecks.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ItCheckReminders.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        // the counts of the change money stay (they belong to the store); the person who counted is no longer named
+        await db.ChangeCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         foreach (var image in itImages)
         {

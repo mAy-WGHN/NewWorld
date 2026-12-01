@@ -38,6 +38,12 @@ public static class PortalPrivileges
     public const string CashRegisterDelete = "cashregister:delete";
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
 
+    /// <summary>Wechselgeld-Bestandsabfrage (decision 58): the daily count of the change money of a store.</summary>
+    public const string ChangeCountSubmit = "changecount:submit";
+
+    public const string ChangeCountRead = "changecount:read";
+    public const string ChangeCountReceiveAlerts = "changecount:receive-alerts";
+
     /// <summary>Quiz of the departments (decision 51). The rights to maintain the questions of one segment are made per segment (<c>quiz-&lt;segment&gt;:manage</c>) and registered with Access when segments are added.</summary>
     public const string QuizTake = "quiz:take-own";
 
@@ -103,6 +109,9 @@ public static class PortalPrivileges
         (CashRegisterRecord, true, "Kassen erfassen, bearbeiten, das Siegel erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterDelete, true, "Kassen aus dem Kassenregister löschen, begrenzt auf die Filialen, für die das Recht gilt (die Filialhistorie behält den Eintrag)."),
         (CashRegisterManageReminders, false, "Die tägliche Erinnerung an nicht versiegelte Kassen pflegen: ein oder aus und die Uhrzeit (Bezirksleitungen werden immer erinnert; der Text läuft über die Textpflege der Personalabteilung)."),
+        (ChangeCountSubmit, true, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Filiale ausfüllen (Anzahl der Rollen je Münzwert und sonstiges Bargeld), begrenzt auf die Filialen, für die das Recht gilt. Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),
+        (ChangeCountRead, true, "Die Wechselgeld-Bestandsabfragen ansehen: Zählungen der Filialen im Verlauf mit den Abweichungen zum Vortag, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
+        (ChangeCountReceiveAlerts, false, "Bei einer Abweichung in der Wechselgeld-Bestandsabfrage einer Filiale benachrichtigt werden (Revision und Finanzbuchhaltung; Bezirksleitungen werden immer benachrichtigt)."),
         (QuizTake, false, "Das eigene Quiz absolvieren, die eigene Auswertung mit den richtigen Antworten ansehen und Einspruch einlegen."),
         (QuizAssign, true, "Das ganze Quiz für einzelne Personen anstoßen (zum Beispiel wenn jemand wiederholt dasselbe falsch macht), begrenzt auf die Filialen und Personen, für die das Recht gilt."),
         (QuizReadScores, true, "Die Punktzahlen des Quiz (gesamt und je Segment, ohne die Fragen) der Mitarbeitenden ansehen, begrenzt auf die Filialen und Personen, für die das Recht gilt."),

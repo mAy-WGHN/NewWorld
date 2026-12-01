@@ -91,7 +91,8 @@
         "cashregister:read",
         "cashregister:record",
         "cashregister:delete",
-        "quiz:read-status"
+        "quiz:read-status",
+        "changecount:submit"
       ]
     },
     {
@@ -139,7 +140,8 @@
         "checklist:read-all",
         "news:write",
         "training:create",
-        "itcheck:submit"
+        "itcheck:submit",
+        "changecount:read"
       ]
     },
     {
@@ -158,6 +160,26 @@
         "itcheck:manage",
         "news:write",
         "training:create"
+      ]
+    },
+    {
+      "name": "Filialmitarbeitende",
+      "privileges": [
+        "changecount:submit"
+      ]
+    },
+    {
+      "name": "Revision",
+      "privileges": [
+        "changecount:read",
+        "changecount:receive-alerts"
+      ]
+    },
+    {
+      "name": "Finanzbuchhaltung",
+      "privileges": [
+        "changecount:read",
+        "changecount:receive-alerts"
       ]
     }
   ]

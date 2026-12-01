@@ -218,6 +218,59 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("cash_register_reminder_settings", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.ChangeCounts.ChangeCountRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CountedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("counted_at");
+
+                    b.Property<Guid>("CountedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("counted_by");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("DifferencesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("differences_json");
+
+                    b.Property<bool>("HasDifference")
+                        .HasColumnType("boolean")
+                        .HasColumnName("has_difference");
+
+                    b.Property<decimal>("OtherAmount")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)")
+                        .HasColumnName("other_amount");
+
+                    b.Property<Guid?>("PreviousId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("previous_id");
+
+                    b.Property<string>("RollsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("rolls_json");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_change_counts");
+
+                    b.HasIndex("StoreId", "Day", "CountedAt")
+                        .HasDatabaseName("ix_change_counts_store_id_day_counted_at");
+
+                    b.ToTable("change_counts", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistGroupMemberRecord", b =>
                 {
                     b.Property<Guid>("GroupId")
