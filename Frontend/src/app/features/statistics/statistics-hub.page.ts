@@ -1,0 +1,64 @@
+import { Component, computed, inject } from '@angular/core';
+import { MatTabsModule } from '@angular/material/tabs';
+import { AuthService } from '../../core/auth/auth.service';
+import { PAGE_UI } from '../../shared/wghn/material';
+import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
+import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
+import { StatisticsPage } from './statistics.page';
+
+/** One statistic of the hub and the privilege that shows it (and that the service checks for its data). */
+export interface StatisticTab {
+  id: string;
+  label: string;
+  requires: string;
+}
+
+/** All statistics of the portal in one place; every one has its own privilege, so roles decide which of them a person sees. */
+export const STATISTIC_TABS: StatisticTab[] = [
+  { id: 'reports', label: 'Meldungen', requires: 'statistic:read' },
+  { id: 'logbook', label: 'Berichtsheft', requires: 'logbook:read-evaluation' },
+  { id: 'change-counts', label: 'Wechselgeld', requires: 'changecount:read' },
+];
+
+/**
+ * "Statistik": all evaluations of the portal under one menu item, one sub-page (tab) per topic. A tab only shows with its own privilege, and each tab loads when it is
+ * opened. The screen only guides; the services decide again with the same privilege. The pages to administer things (settings, questions, entries) stay where they are.
+ */
+@Component({
+  selector: 'app-statistics-hub',
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage],
+  template: `
+    <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
+    <wghn-page-head title="Statistik" />
+    @if (tabs().length === 0) {
+      <p class="m-0 text-on-surface-variant" data-testid="no-statistics">Für dich ist keine Statistik freigegeben.</p>
+    } @else {
+      <mat-tab-group animationDuration="0ms" [mat-stretch-tabs]="false" data-testid="statistic-tabs">
+        @for (tab of tabs(); track tab.id) {
+          <mat-tab [label]="tab.label">
+            <ng-template matTabContent>
+              <div class="pt-4" [attr.data-testid]="'statistic-' + tab.id">
+                @switch (tab.id) {
+                  @case ('reports') {
+                    <app-statistics />
+                  }
+                  @case ('logbook') {
+                    <app-logbook-evaluation />
+                  }
+                  @case ('change-counts') {
+                    <app-change-count-history />
+                  }
+                }
+              </div>
+            </ng-template>
+          </mat-tab>
+        }
+      </mat-tab-group>
+    }
+  `,
+})
+export class StatisticsHubPage {
+  private readonly auth = inject(AuthService);
+
+  protected readonly tabs = computed(() => STATISTIC_TABS.filter((t) => this.auth.privileges().has(t.requires)));
+}

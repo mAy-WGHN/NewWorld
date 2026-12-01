@@ -47,6 +47,27 @@ public sealed class StatisticsEndpointTests(PostgresFixture postgres) : IClassFi
 
     private static int[] Numbers(JsonElement row, params string[] fields) => [.. fields.Select(f => row.GetProperty(f).GetInt32())];
 
+    // ------------------------------------------------------------------ virus reports
+
+    [Fact]
+    public async Task Reports_of_the_category_virus_count_only_for_those_who_may_read_them()
+    {
+        await using var api = await StartAsync(postgres);
+        await SeedAsync(api, At(2026, 3, 1), ReportCategory.Virus);
+        await SeedAsync(api, At(2026, 3, 2), ReportCategory.Bug);
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.StatisticRead)); // statistics, but not the virus reports
+        api.Grant(Ben, TestGrant.Everywhere(PortalPrivileges.StatisticRead), TestGrant.Everywhere(PortalPrivileges.StatisticReadVirus));
+
+        var without = (await GetAsync(api, "/api/statistics/monthly-by-category", Erika)).Single();
+        Numbers(without, "bug", "virus", "total").ShouldBe([1, 0, 1]);
+        (await GetAsync(api, "/api/statistics/monthly", Erika)).Single().GetProperty("total").GetInt32().ShouldBe(1);
+        (await GetAsync(api, "/api/statistics/by-personnel-number", Erika)).Single().GetProperty("total").GetInt32().ShouldBe(1);
+
+        var with = (await GetAsync(api, "/api/statistics/monthly-by-category", Ben)).Single();
+        Numbers(with, "bug", "virus", "total").ShouldBe([1, 1, 2]);
+        (await GetAsync(api, "/api/statistics/monthly", Ben)).Single().GetProperty("total").GetInt32().ShouldBe(2);
+    }
+
     // ------------------------------------------------------------------ monthly
 
     [Fact]

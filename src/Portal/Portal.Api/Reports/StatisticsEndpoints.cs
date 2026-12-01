@@ -20,7 +20,8 @@ public sealed record PersonnelNumberStatistic(int PersonnelNumber, int Low, int 
 
 /// <summary>
 /// Statistics of reports by creation time (UTC; archived reports count). Combinations that do not occur are 0, months and stores without reports are
-/// missing. A report with several stores counts in each of them. Only the reports the privilege reaches are counted.
+/// missing. A report with several stores counts in each of them. Only the reports the privilege reaches are counted; reports of the category virus only
+/// for holders of <c>statistic:read-virus</c> (decision 59).
 /// </summary>
 public static class StatisticsEndpoints
 {
@@ -103,6 +104,10 @@ public static class StatisticsEndpoints
         errors.ThrowIfInvalid();
 
         var query = access.Visible(user, PortalPrivileges.StatisticRead);
+        if (access.ReachOf(user, PortalPrivileges.StatisticReadVirus) is null)
+        {
+            query = query.Where(r => r.Category != ReportCategory.Virus); // virus reports count only for those who may see them
+        }
         if (from is { } start)
         {
             query = query.Where(r => r.CreatedAt >= start);

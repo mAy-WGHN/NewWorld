@@ -1,4 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { FilterOption, TABLE_UI, TableState } from '../../shared/wghn/table-state';
 import type { WghnColumn } from '../../shared/wghn/wghn-table';
@@ -67,6 +68,7 @@ export class StatisticsPage {
   ];
 
   private readonly api = inject(StatisticsApi);
+  private readonly auth = inject(AuthService);
 
   protected readonly range = signal<MonthRange>({ from: '', to: '' });
   protected readonly monthly = signal<MonthlyStatistic[]>([]);
@@ -83,6 +85,12 @@ export class StatisticsPage {
   protected readonly personMax = computed(() => maxOf(this.byPerson().map((r) => r.total)));
 
   protected readonly monthLabel = monthLabel;
+
+  /** Whether virus reports are part of the numbers (the privilege <code>statistic:read-virus</code>). */
+  protected readonly canVirus = this.auth.privileges().has('statistic:read-virus');
+
+  /** The virus column only for those who may read virus reports (the service leaves them out of the numbers otherwise). */
+  protected readonly visibleCategoryColumns = computed(() => (this.canVirus ? this.categoryColumns : this.categoryColumns.filter((c) => c.key !== 'virus')));
 
   protected readonly criticalOptions: FilterOption[] = [
     { value: '', label: 'Alle' },

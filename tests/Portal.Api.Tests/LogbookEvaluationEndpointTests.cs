@@ -64,14 +64,14 @@ public sealed class LogbookEvaluationEndpointTests(PostgresFixture postgres) : I
         using var response = await api.SendAsync(HttpMethod.Put, "/api/logbook/structure", Hanna, structure);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
 
-        api.Grant(Erika, new TestGrant(PortalPrivileges.LogbookWrite, [StoreA]));
-        api.Grant(Fiona, new TestGrant(PortalPrivileges.LogbookWrite, [StoreB]));
+        api.Grant(Erika, new TestGrant(PortalPrivileges.LogbookWrite, [StoreA]), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
+        api.Grant(Fiona, new TestGrant(PortalPrivileges.LogbookWrite, [StoreB]), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
         foreach (var leader in new[] { It, Mia, Nils, Revisor, Ben })
         {
-            api.Grant(leader, TestGrant.Everywhere(PortalPrivileges.LogbookReview));
+            api.Grant(leader, TestGrant.Everywhere(PortalPrivileges.LogbookReview), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
         }
 
-        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.LogbookManageStructure), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]));
+        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.LogbookManageStructure), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
         return api;
     }
 
@@ -191,7 +191,7 @@ public sealed class LogbookEvaluationEndpointTests(PostgresFixture postgres) : I
     public async Task Whether_a_report_was_on_time_does_not_change_when_the_due_day_is_changed_later()
     {
         await using var api = await StartUpAsync(postgres);
-        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.LogbookManageStructure), TestGrant.Everywhere(PortalPrivileges.LogbookManageReminders), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]));
+        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.LogbookManageStructure), TestGrant.Everywhere(PortalPrivileges.LogbookManageReminders), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
         Clock(api).SetUtcNow(new DateTimeOffset(2026, 10, 24, 9, 0, 0, TimeSpan.Zero)); // Saturday: late for a Friday deadline
         await HandInAsync(api, Erika, StoreA);
 
@@ -319,13 +319,26 @@ public sealed class LogbookEvaluationEndpointTests(PostgresFixture postgres) : I
     {
         await using var api = await StartUpAsync(postgres);
         await ScenarioAsync(api);
-        api.Grant(It, TestGrant.Everywhere(PortalPrivileges.LogbookReview), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]));
+        api.Grant(It, TestGrant.Everywhere(PortalPrivileges.LogbookReview), new TestGrant(PortalPrivileges.LogbookWrite, [StoreC]), TestGrant.Everywhere(PortalPrivileges.LogbookReadEvaluation));
 
         var evaluation = await EvaluationAsync(api, It);
 
         StoreIds(evaluation).ShouldBe([StoreA, StoreB, StoreC], ignoreOrder: true);
         evaluation.GetProperty("regions").EnumerateArray().Select(r => r.GetProperty("name").GetString()).ShouldBe(["Augsburg"]); // not München: they do not lead it
         evaluation.GetProperty("total").GetProperty("expected").GetInt32().ShouldBe(126);
+    }
+
+    [Fact]
+    public async Task The_evaluation_needs_its_own_privilege_whatever_the_person_leads_or_writes()
+    {
+        await using var api = await StartUpAsync(postgres);
+        (await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation", Erika)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        api.Grant(Erika, new TestGrant(PortalPrivileges.LogbookWrite, [StoreA])); // may write the report, but the evaluation is not part of it
+        (await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.LogbookReview)); // leads the district, but has no right to see the evaluation
+        (await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation", Revisor)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]

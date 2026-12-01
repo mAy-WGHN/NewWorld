@@ -1,6 +1,9 @@
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { AuthService } from '../../core/auth/auth.service';
+import { PrivilegeSet } from '../../core/auth/privileges';
 import { StatisticsPage } from './statistics.page';
 import { StatisticsApi } from './statistics.api';
 import { barPercent, monthLabel, rangeProblem } from './statistics-models';
@@ -79,8 +82,14 @@ describe('StatisticsPage', () => {
     }
   }
 
-  async function create(): Promise<void> {
-    TestBed.configureTestingModule({ providers: [{ provide: StatisticsApi, useValue: api }] });
+  async function create(...privileges: string[]): Promise<void> {
+    const keys = privileges.length > 0 ? privileges : ['statistic:read', 'statistic:read-virus'];
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: StatisticsApi, useValue: api },
+        { provide: AuthService, useValue: { privileges: signal(new PrivilegeSet(keys.map((key) => ({ key, unrestricted: true, storeIds: [], employeeIds: [] })))) } },
+      ],
+    });
     fixture = TestBed.createComponent(StatisticsPage);
     root = fixture.nativeElement as HTMLElement;
     await settle();
@@ -101,10 +110,23 @@ describe('StatisticsPage', () => {
     };
   });
 
+  it('leaves out the virus column without the privilege for virus reports', async () => {
+    await create('statistic:read');
+
+    expect(q('[data-testid="category-row"]')).not.toBeNull();
+    expect(root.textContent).not.toContain('Virus');
+  });
+
+  it('shows the virus column with the privilege', async () => {
+    await create('statistic:read', 'statistic:read-virus');
+
+    expect(root.textContent).toContain('Virus');
+  });
+
   it('shows the four evaluations as tables with all numbers', async () => {
     await create();
 
-    expect(q('h1')!.textContent).toContain('Statistik');
+    expect(q('h2')!.textContent).toContain('Meldungen');
     expect(rows('monthly-row')).toHaveLength(2);
     expect(rows('monthly-row')[1].textContent).toContain('Oktober 2026');
     expect(rows('monthly-row')[1].textContent).toContain('8');

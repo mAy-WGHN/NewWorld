@@ -1,4 +1,4 @@
-<wghn-page-head title="Statistik" />
+<h2 class="m-0 mb-3 text-xl font-medium">Meldungen</h2>
 
 <form class="mb-5 flex flex-wrap items-end gap-3" aria-label="Zeitraum" (submit)="$event.preventDefault(); load()">
   <mat-form-field appearance="outline" subscriptSizing="dynamic">
@@ -38,7 +38,7 @@
       <p class="m-0 text-sm text-on-surface-variant">In diesem Zeitraum gibt es keine Meldungen.</p>
     } @else {
       <div class="mb-2"><wghn-quick-filter [table]="categoryTable" name="year" label="Jahr" [options]="categoryYears()" /></div>
-      <wghn-table [state]="categoryTable" [columns]="categoryColumns" density="compact" rowTestId="category-row" caption="Meldungen pro Monat nach Kategorie">
+      <wghn-table [state]="categoryTable" [columns]="visibleCategoryColumns()" density="compact" rowTestId="category-row" caption="Meldungen pro Monat nach Kategorie">
   <ng-template wghnCell="month" let-r>{{ monthLabel(r.month) }}</ng-template>
   <ng-template wghnCell="total" let-r><span class="font-medium">{{ r.total }}</span></ng-template>
   <ng-template wghnCell="bar" let-r><div class="h-3 rounded-sm bg-primary" [style.width.%]="barPercent(r.total, categoryMax())"></div></ng-template>

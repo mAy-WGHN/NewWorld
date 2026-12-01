@@ -102,9 +102,8 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
-      { label: 'Wechselgeld-Verlauf', path: '/change-counts/history', requires: ['changecount:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Statistik', path: '/statistics', requires: ['statistic:read'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read'] },
     ],
   },
 ];

@@ -23,6 +23,8 @@ public static class PortalPrivileges
 
     public const string StatisticRead = "statistic:read";
 
+    public const string StatisticReadVirus = "statistic:read-virus";
+
     /// <summary>Berichtsheft (decision 49): the weekly report of the store manager. Where regional and district leaders look comes from the hierarchy of the Berichtsheft.</summary>
     public const string LogbookWrite = "logbook:write";
 
@@ -30,6 +32,8 @@ public static class PortalPrivileges
     public const string LogbookManageTemplate = "logbook:manage-template";
     public const string LogbookManageStructure = "logbook:manage-structure";
     public const string LogbookManageReminders = "logbook:manage-reminders";
+
+    public const string LogbookReadEvaluation = "logbook:read-evaluation";
 
     /// <summary>Kassenregister (Filialbetrieb): the seals of the cash registers of the stores. Scopable by store.</summary>
     public const string CashRegisterRead = "cashregister:read";
@@ -102,11 +106,13 @@ public static class PortalPrivileges
         (ReportDelete, true, "Meldungen archivieren (ausblenden) und die Verknüpfung zur übergeordneten Meldung lösen. Nur für Meldungen aus dem eigenen Bereich."),
         (ReportManageRecipients, false, "Festlegen, wer bei neuen Meldungen welcher Kategorie benachrichtigt wird (z. B. Revisor bei Diebstahl, IT bei Fehlern und Viren)."),
         (StatisticRead, true, "Statistiken zu Meldungen ansehen (je Monat, Kategorie, Filiale, Personalnummer), begrenzt auf die Filialen, für die das Recht gilt."),
+        (StatisticReadVirus, false, "Meldungen der Kategorie „Virus“ in den Statistiken mitzählen und sehen. Ohne dieses Recht zählen Viren-Meldungen in keiner Statistik mit (zusätzlich zu „Statistiken ansehen“)."),
         (LogbookWrite, true, "Den Wochenbericht (Berichtsheft) der eigenen Filiale ausfüllen, abgeben und nachbereiten (Filialleitung). Gilt für die Filialen, für die das Recht vergeben ist."),
         (LogbookReview, false, "Wochenberichte der eigenen Region oder des eigenen Bezirks lesen, beantworten, intern kommentieren, Stand setzen, Filialleitungen erinnern und an die Bezirksleitung eskalieren (Regional- und Bezirksleitung). Welche Filialen, ergibt sich aus der Hierarchie im Berichtsheft."),
         (LogbookManageTemplate, false, "Die Vorlage des Wochenberichts pflegen: Abschnitte mit Einzelauswahl, Mehrfachauswahl oder Freitext (Bezirksleitung)."),
         (LogbookManageStructure, false, "Die Hierarchie des Berichtsheftes pflegen: Bezirke, Regionen, Regional- und Bezirksleitungen und die Zuordnung der Filialen."),
         (LogbookManageReminders, false, "Die automatische Erinnerung an den Wochenbericht pflegen: ein oder aus, Fälligkeit, Zeitpunkte und Höchstzahl (der Text der Erinnerung läuft über die Textpflege der Personalabteilung)."),
+        (LogbookReadEvaluation, false, "Die Auswertung des Berichtsheftes im Bereich „Statistik“ ansehen (pünktlich abgegeben, Bewertungen, eskaliert, erledigt je Filiale, Region und Bezirk). Welche Filialen, ergibt sich aus der Hierarchie des Berichtsheftes und aus dem Recht zum Ausfüllen."),
         (CashRegisterRead, true, "Das Kassenregister ansehen: die Kassen der Filialen mit Versiegelung, letzter Erfassung und die Filialhistorie, begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterRecord, true, "Kassen erfassen, bearbeiten, das Siegel erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterDelete, true, "Kassen aus dem Kassenregister löschen, begrenzt auf die Filialen, für die das Recht gilt (die Filialhistorie behält den Eintrag)."),

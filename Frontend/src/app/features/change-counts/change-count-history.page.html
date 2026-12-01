@@ -1,12 +1,9 @@
-<p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
-<wghn-page-head title="Wechselgeld-Verlauf" />
-<p class="m-0 mb-5 text-on-surface-variant">Die täglichen Zählungen des Wechselgelds der Filialen. Abweichungen zum Vortag sind rot markiert.</p>
-
 <wghn-action-messages [state]="action" />
 
 @if (list(); as l) {
   <section data-testid="history-section">
-    <h2 class="m-0 mb-3 text-xl font-medium">Verlauf</h2>
+    <h2 class="m-0 mb-1 text-xl font-medium">Wechselgeld</h2>
+    <p class="m-0 mb-4 text-on-surface-variant">Die täglichen Zählungen der Filialen. Abweichungen zum Vortag sind rot markiert.</p>
 
     <div class="mb-4 grid gap-3 sm:grid-cols-3" data-testid="summary">
       <wghn-stat-card label="Filialen" [value]="l.stores.length" valueTestId="stores-total" />

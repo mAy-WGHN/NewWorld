@@ -1,0 +1,88 @@
+import { signal } from '@angular/core';
+import { TestBed } from '@angular/core/testing';
+import { Component } from '@angular/core';
+import { AuthService } from '../../core/auth/auth.service';
+import { PrivilegeSet } from '../../core/auth/privileges';
+import { NAV, visibleItems } from '../../core/nav/nav-items';
+import { HOME_CARDS } from '../home/home-cards';
+import { STATISTIC_TABS, StatisticsHubPage } from './statistics-hub.page';
+import { StatisticsPage } from './statistics.page';
+import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
+import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
+
+@Component({ selector: 'app-statistics', template: '<p data-testid="stub-reports">Meldungen</p>' })
+class StatisticsStub {}
+@Component({ selector: 'app-logbook-evaluation', template: '<p data-testid="stub-logbook">Berichtsheft</p>' })
+class LogbookStub {}
+@Component({ selector: 'app-change-count-history', template: '<p data-testid="stub-change-counts">Wechselgeld</p>' })
+class ChangeCountStub {}
+
+const grant = (...keys: string[]) => new PrivilegeSet(keys.map((key) => ({ key, unrestricted: true, storeIds: [], employeeIds: [] })));
+
+describe('StatisticsHubPage', () => {
+  async function create(...privileges: string[]): Promise<HTMLElement> {
+    TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { privileges: signal(grant(...privileges)) } }] });
+    TestBed.overrideComponent(StatisticsHubPage, { remove: { imports: [StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage] }, add: { imports: [StatisticsStub, LogbookStub, ChangeCountStub] } });
+    const fixture = TestBed.createComponent(StatisticsHubPage);
+    for (let i = 0; i < 4; i++) {
+      await fixture.whenStable();
+      await new Promise((r) => setTimeout(r));
+    }
+    return fixture.nativeElement as HTMLElement;
+  }
+
+  const labels = (root: HTMLElement) => [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent!.trim());
+
+  it('shows one tab for every statistic the person may see, each with its own privilege', async () => {
+    expect(labels(await create('statistic:read', 'logbook:read-evaluation', 'changecount:read'))).toEqual(['Meldungen', 'Berichtsheft', 'Wechselgeld']);
+  });
+
+  it('shows only the statistics of the privileges a person has', async () => {
+    expect(labels(await create('changecount:read'))).toEqual(['Wechselgeld']);
+  });
+
+  it('shows two tabs for two privileges, in the order of the hub', async () => {
+    expect(labels(await create('changecount:read', 'statistic:read'))).toEqual(['Meldungen', 'Wechselgeld']);
+  });
+
+  it('does not take the data privileges of other areas for a statistic', async () => {
+    const root = await create('logbook:write', 'logbook:review', 'cashregister:read', 'report:read');
+
+    expect(root.querySelector('[data-testid="statistic-tabs"]')).toBeNull();
+    expect(root.querySelector('[data-testid="no-statistics"]')).not.toBeNull();
+  });
+
+  it('opens the first tab with its content', async () => {
+    const root = await create('logbook:read-evaluation');
+
+    expect(root.querySelector('[data-testid="stub-logbook"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="stub-reports"]')).toBeNull();
+  });
+});
+
+describe('statistics in the navigation and on the start page', () => {
+  const keys = STATISTIC_TABS.map((t) => t.requires);
+
+  it('has one item "Statistik" that shows with any of the statistic privileges and not otherwise', () => {
+    const items = (privileges: PrivilegeSet) => NAV.flatMap((g) => g.items).filter((i) => i.path === 'statistics' && privileges.hasAny(i.requires));
+
+    for (const key of keys) {
+      expect(items(grant(key))).toHaveLength(1);
+    }
+    expect(items(grant('logbook:write', 'report:read', 'cashregister:read'))).toHaveLength(0);
+    expect(visibleItems(grant('changecount:read')).map((i) => i.path)).toContain('statistics');
+  });
+
+  it('has no separate entries any more for the statistics that moved into it', () => {
+    const paths = NAV.flatMap((g) => g.items).map((i) => i.path);
+
+    expect(paths).not.toContain('change-counts/history');
+    expect(HOME_CARDS.flatMap((c) => c.chips).map((c) => c.path)).not.toContain('/change-counts/history');
+  });
+
+  it('shows the statistics chip on the start page for the same privileges', () => {
+    const chip = HOME_CARDS.flatMap((c) => c.chips).find((c) => c.path === '/statistics')!;
+
+    expect([...chip.requires!].sort()).toEqual([...keys].sort());
+  });
+});

@@ -16,7 +16,7 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'employee-card': () => import('./features/employee-card/employee-card.page').then((m) => m.EmployeeCardPage),
   'team-absences': () => import('./features/team-absences/team-absences.page').then((m) => m.TeamAbsencesPage),
   faq: () => import('./features/faq/faq.page').then((m) => m.FaqPage),
-  statistics: () => import('./features/statistics/statistics.page').then((m) => m.StatisticsPage),
+  statistics: () => import('./features/statistics/statistics-hub.page').then((m) => m.StatisticsHubPage),
   employees: () => import('./features/employees/employees.page').then((m) => m.EmployeesPage),
   'admin/hr': () => import('./features/admin-hr/admin-hr.page').then((m) => m.AdminHrPage),
   'admin/access': () => import('./features/admin-access/admin-access.page').then((m) => m.AdminAccessPage),
@@ -47,7 +47,6 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'quiz-manage': () => import('./features/quiz/quiz-manage.page').then((m) => m.QuizManagePage),
   'cash-registers': () => import('./features/cash-registers/cash-registers.page').then((m) => m.CashRegistersPage),
   'change-counts': () => import('./features/change-counts/change-counts.page').then((m) => m.ChangeCountsPage),
-  'change-counts/history': () => import('./features/change-counts/change-count-history.page').then((m) => m.ChangeCountHistoryPage),
   'admin/logbook': () => import('./features/logbook/logbook-admin.page').then((m) => m.LogbookAdminPage),
 };
 

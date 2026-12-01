@@ -1,6 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
-import { LogbookEvaluationView } from './logbook-evaluation';
 import { LogbookInbox } from './logbook-inbox';
 import { LogbookMine } from './logbook-mine';
 import { LogbookMissing } from './logbook-missing';
@@ -15,7 +14,7 @@ import { LogbookApi } from './logbook.api';
  */
 @Component({
   selector: 'app-logbook',
-  imports: [LogbookMine, LogbookInbox, LogbookMissing, LogbookEvaluationView, ...LOGBOOK_UI],
+  imports: [LogbookMine, LogbookInbox, LogbookMissing, ...LOGBOOK_UI],
   template: `
     <wghn-page-head title="Berichtsheft" />
     @if (reachesNothing()) {
@@ -42,13 +41,6 @@ import { LogbookApi } from './logbook.api';
         <mat-tab label="Fehlende Berichte">
           <ng-template matTabContent>
             <div class="pt-4"><app-logbook-missing /></div>
-          </ng-template>
-        </mat-tab>
-      }
-      @if (canWrite() || canReview()) {
-        <mat-tab label="Auswertung">
-          <ng-template matTabContent>
-            <div class="pt-4"><app-logbook-evaluation /></div>
           </ng-template>
         </mat-tab>
       }

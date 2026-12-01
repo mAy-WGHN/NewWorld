@@ -79,7 +79,7 @@ public static class LogbookEvaluationEndpoints
                     [.. structure.Regions.Where(r => leadsRegion.Contains(r.Id)).Select(r => Group(r.Id, r.Name, assignments.Where(a => a.RegionId == r.Id), figures)).Where(g => g.Stores > 0).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)],
                     [.. structure.Districts.Where(d => leadsDistrict.Contains(d.Id)).Select(d => Group(d.Id, d.Name, assignments.Where(a => a.DistrictId == d.Id), figures)).Where(g => g.Stores > 0).OrderBy(g => g.Name, StringComparer.CurrentCultureIgnoreCase)]));
             })
-            .RequireAuthorization();
+            .RequireAuthorization(AppPolicies.Privilege(PortalPrivileges.LogbookReadEvaluation));
 
         return app;
     }

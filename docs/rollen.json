@@ -92,7 +92,8 @@
         "cashregister:read",
         "cashregister:record",
         "cashregister:delete",
-        "quiz:read-status"
+        "quiz:read-status",
+        "logbook:read-evaluation"
       ]
     },
     {
@@ -112,7 +113,8 @@
         "logbook:review",
         "cashregister:read",
         "quiz:read-status",
-        "storefolder:read"
+        "storefolder:read",
+        "logbook:read-evaluation"
       ]
     },
     {
@@ -141,7 +143,8 @@
         "news:write",
         "training:create",
         "itcheck:submit",
-        "changecount:read"
+        "changecount:read",
+        "logbook:read-evaluation"
       ]
     },
     {
