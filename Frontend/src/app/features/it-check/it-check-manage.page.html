@@ -46,7 +46,7 @@
             </small>
           </button>
           <div class="flex shrink-0 items-center gap-2">
-            @if (selected()?.employeeId === r.employeeId && r.checkId && editing() !== r.employeeId) {
+            @if (r.checkId && editing() !== r.employeeId) {
               <button mat-stroked-button type="button" data-action="edit" [disabled]="busy()" (click)="startEdit(r)">Eintrag bearbeiten</button>
             }
             <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="r.state === 'attention' || r.state === 'overdue'" data-testid="row-state">{{ stateLabels[r.state] }}</span>

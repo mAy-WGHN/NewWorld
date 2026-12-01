@@ -91,6 +91,8 @@ export class ItCheckManagePage {
   // ---------------------------------------------------------------- editing an entry (any direction)
   protected startEdit(row: Row): void {
     this.action.clear();
+    this.selectedId.set(row.employeeId); // opens the detail, so the form shows at once
+    this.reviewNote.set('');
     this.editing.set(row.employeeId);
     this.draft.set({ scan: row.scan ?? 'clean', updates: row.updates ?? 'uptodate', note: row.note ?? '', review: row.review, reviewNote: row.reviewNote ?? '' });
   }

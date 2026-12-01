@@ -392,9 +392,7 @@ describe('ItCheckManagePage', () => {
 
   it('edits an entry in any direction: a false alarm becomes handled and all fine, and the results can be changed', async () => {
     await create();
-    await click(all('[data-testid="row"]')[0].querySelector<HTMLElement>('[data-action="select"]')); // Ben: threat found, open
-
-    await click(q('[data-action="edit"]'));
+    await click(all('[data-testid="row"]')[0].querySelector<HTMLElement>('[data-action="edit"]')); // Ben: threat found, open
     expect(q<HTMLInputElement>('[data-testid="edit-scan-threatfound"]')!.checked).toBe(true); // starts with what is stored
     expect(q<HTMLInputElement>('[data-testid="edit-review-open"]')!.checked).toBe(true);
 
@@ -410,8 +408,7 @@ describe('ItCheckManagePage', () => {
 
   it('does not save an edit that the service would refuse: a threat cannot be "no handling needed", and opening needs a note', async () => {
     await create();
-    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]')); // Erika: all fine
-    await click(q('[data-action="edit"]'));
+    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="edit"]')); // Erika: all fine
 
     await click(q('[data-testid="edit-updates-problems"]')); // a problem, the state is still "no handling needed"
     await click(q('[data-testid="edit-save"]'));
@@ -429,10 +426,17 @@ describe('ItCheckManagePage', () => {
     expect(api.edit).toHaveBeenCalledWith('k1', { scan: 'clean', updates: 'uptodate', note: '', review: 'open', reviewNote: 'Warnung im Screenshot' });
   });
 
+  it('shows the edit button on every entry that has a confirmation, without opening it first', async () => {
+    await create();
+
+    const withButton = all('[data-testid="row"]').filter((r) => r.querySelector('[data-action="edit"]'));
+    expect(withButton.length).toBe(rows.filter((r) => r.checkId).length);
+    expect(q('[data-testid="detail"]')).toBeNull();
+  });
+
   it('cancels an edit without saving', async () => {
     await create();
-    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]'));
-    await click(q('[data-action="edit"]'));
+    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="edit"]'));
 
     await click(q('[data-action="cancel-edit"]'));
 
