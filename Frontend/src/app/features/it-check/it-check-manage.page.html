@@ -45,7 +45,12 @@
               }
             </small>
           </button>
-          <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="r.state === 'attention' || r.state === 'overdue'" data-testid="row-state">{{ stateLabels[r.state] }}</span>
+          <div class="flex shrink-0 items-center gap-2">
+            @if (selected()?.employeeId === r.employeeId && r.checkId && editing() !== r.employeeId) {
+              <button mat-stroked-button type="button" data-action="edit" [disabled]="busy()" (click)="startEdit(r)">Eintrag bearbeiten</button>
+            }
+            <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="r.state === 'attention' || r.state === 'overdue'" data-testid="row-state">{{ stateLabels[r.state] }}</span>
+          </div>
         </div>
 
         @if (selected()?.employeeId === r.employeeId && r.checkId) {
@@ -59,9 +64,6 @@
               <button mat-stroked-button type="button" data-action="view-scan" [disabled]="busy()" (click)="openScreenshot(r.scanImageId!)">Screenshot Virenscan</button>
               <button mat-stroked-button type="button" data-action="view-updates" [disabled]="busy()" (click)="openScreenshot(r.updatesImageId!)">Screenshot Updates</button>
             </div>
-            @if (r.checkId && editing() !== r.employeeId) {
-              <button mat-stroked-button type="button" class="mb-3" data-action="edit" [disabled]="busy()" (click)="startEdit(r)">Eintrag bearbeiten</button>
-            }
             @if (editing() === r.employeeId && draft(); as d) {
               <form class="mb-3 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3" data-testid="edit-form" (submit)="$event.preventDefault(); saveEdit(r)">
                 <h3 class="m-0 mb-2 text-base font-medium">Eintrag bearbeiten</h3>
@@ -106,15 +108,6 @@
               <button mat-flat-button type="button" data-action="resolve" [disabled]="busy()" (click)="resolve(r)">Als erledigt markieren</button>
             } @else if (r.review === 'resolved') {
               <p class="m-0 font-semibold text-ok" data-testid="resolved-info">✓ Erledigt{{ r.reviewNote ? ': ' + r.reviewNote : '' }}</p>
-            }
-            @if (r.review !== 'open' && editing() !== r.employeeId) {
-              <div class="mt-3 border-t border-outline-variant pt-3" data-testid="flag-box">
-                <label class="mb-2 block font-medium">
-                  {{ r.review === 'resolved' ? 'Wieder öffnen: was ist (noch) aufgefallen?' : 'Auf den Screenshots ist doch etwas aufgefallen?' }}
-                  <textarea class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2" rows="2" maxlength="1000" data-testid="flag-note" [value]="flagNote()" (input)="setFlagNote($event)"></textarea>
-                </label>
-                <button mat-stroked-button type="button" data-action="flag" [disabled]="busy()" (click)="flag(r)">{{ r.review === 'resolved' ? 'Erneut als „braucht Aufmerksamkeit“ markieren' : 'Als „braucht Aufmerksamkeit“ markieren' }}</button>
-              </div>
             }
           </div>
         }

@@ -304,7 +304,7 @@ const overview = (rows: Row[]): Overview => ({
 });
 
 describe('ItCheckManagePage', () => {
-  type Api = Record<'overview' | 'settings' | 'saveSettings' | 'review' | 'flag' | 'edit' | 'image' | 'report', ReturnType<typeof vi.fn>>;
+  type Api = Record<'overview' | 'settings' | 'saveSettings' | 'review' | 'edit' | 'image' | 'report', ReturnType<typeof vi.fn>>;
   let api: Api;
   let fixture: ComponentFixture<ItCheckManagePage>;
   let root: HTMLElement;
@@ -341,7 +341,6 @@ describe('ItCheckManagePage', () => {
       settings: vi.fn().mockResolvedValue({ enabled: false, reminderDay: 1, dueDay: 10 }),
       saveSettings: vi.fn().mockImplementation(async (s) => s),
       review: vi.fn().mockResolvedValue(check()),
-      flag: vi.fn().mockResolvedValue(check({ review: 'open' })),
       edit: vi.fn().mockResolvedValue(check()),
       image: vi.fn().mockResolvedValue(new Blob(['x'])),
       report: vi.fn().mockResolvedValue(new Blob(['%PDF-'])),
@@ -391,36 +390,6 @@ describe('ItCheckManagePage', () => {
     expect(all('[data-testid="row"]')[0].getAttribute('data-state')).toBe('resolved');
   });
 
-  it('lets the IT flag an entry that looked fine after looking at the screenshots, with a note', async () => {
-    await create();
-    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]')); // Erika: all fine
-
-    await click(q('[data-action="flag"]'));
-    expect(api.flag).not.toHaveBeenCalled(); // a note is needed
-    expect(q('[data-testid="error"]')!.textContent).toContain('beschreiben');
-
-    api.overview.mockResolvedValue(overview([rows[0], row({ employeeId: 'e2', name: 'Erika Mustermann', state: 'attention', review: 'open', reviewNote: 'Warnung auf dem Screenshot' }), rows[2]]));
-    await type('[data-testid="flag-note"]', 'Warnung auf dem Screenshot');
-    await click(q('[data-action="flag"]'));
-
-    expect(api.flag).toHaveBeenCalledWith('k1', 'Warnung auf dem Screenshot');
-    expect(q('[data-testid="status"]')!.textContent).toContain('Erika Mustermann braucht Aufmerksamkeit');
-    expect(all('[data-testid="row"]')[1].getAttribute('data-state')).toBe('attention');
-  });
-
-  it('offers to flag a handled entry again and does not offer it for an entry that is open already', async () => {
-    api.overview.mockResolvedValue(overview([row({ employeeId: 'e1', name: 'Ben Beispiel', state: 'resolved', review: 'resolved', reviewNote: 'Neu aufgesetzt' }), row({ employeeId: 'e7', checkId: 'k7', name: 'Rita Revisorin', state: 'attention', review: 'open', scan: 'threatfound' })]));
-    await create();
-
-    await click(all('[data-testid="row"]')[0].querySelector<HTMLElement>('[data-action="select"]'));
-    expect(q('[data-testid="resolved-info"]')).not.toBeNull();
-    expect(q('[data-action="flag"]')!.textContent).toContain('Erneut');
-
-    await click(all('[data-testid="row"]')[1].querySelector<HTMLElement>('[data-action="select"]')); // attention, open
-    expect(q('[data-testid="flag-box"]')).toBeNull();
-    expect(q('[data-action="resolve"]')).not.toBeNull();
-  });
-
   it('edits an entry in any direction: a false alarm becomes handled and all fine, and the results can be changed', async () => {
     await create();
     await click(all('[data-testid="row"]')[0].querySelector<HTMLElement>('[data-action="select"]')); // Ben: threat found, open
@@ -428,7 +397,6 @@ describe('ItCheckManagePage', () => {
     await click(q('[data-action="edit"]'));
     expect(q<HTMLInputElement>('[data-testid="edit-scan-threatfound"]')!.checked).toBe(true); // starts with what is stored
     expect(q<HTMLInputElement>('[data-testid="edit-review-open"]')!.checked).toBe(true);
-    expect(q('[data-testid="flag-box"]')).toBeNull(); // the quick actions give way to the form
 
     await click(q('[data-testid="edit-scan-clean"]'));
     await click(q('[data-testid="edit-review-resolved"]'));

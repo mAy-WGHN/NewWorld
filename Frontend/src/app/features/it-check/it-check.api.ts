@@ -181,11 +181,6 @@ export class ItCheckApi {
     );
   }
 
-  /** The IT flags an entry that looked fine (after looking at the screenshots), or opens a handled one again; the note says what was found. */
-  flag(id: string, note: string): Promise<ItCheck> {
-    return firstValueFrom(this.http.post<Envelope<ItCheck>>(this.url(`/${id}/flag`), { note: note.trim() }).pipe(map((a) => a.data)));
-  }
-
   settings(): Promise<Settings> {
     return this.get<Settings>('/settings');
   }
