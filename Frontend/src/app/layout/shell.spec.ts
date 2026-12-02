@@ -173,7 +173,7 @@ describe('Shell', () => {
   it('has the fixed entries of the side bar', async () => {
     await create();
 
-    for (const label of ['Startseite', 'Alle Bereiche', 'Favoriten', 'Einstellungen', 'Hilfe']) {
+    for (const label of ['Startseite', 'Alle Bereiche', 'Favoriten', 'Hilfe']) {
       expect(root.querySelector('.side')!.textContent).toContain(label);
     }
   });
@@ -265,6 +265,19 @@ describe('Shell', () => {
     expect(root.querySelector('.side [data-testid="favorites-title"]')!.textContent).toContain('Favoriten');
     expect(root.querySelector('.side [data-testid="favorite-link"]')!.textContent).toContain('Arbeitszeitkonto');
     expect(root.querySelector('.side [data-area="working-time"] mat-icon')!.textContent?.trim()).toBe('schedule');
+  });
+
+  it('has the own settings in the account menu and no longer in the side bar', async () => {
+    await create();
+    expect(root.querySelector('.side')!.textContent).not.toContain('Einstellungen');
+
+    root.querySelector<HTMLButtonElement>('[aria-label="Benutzermenü"]')!.click();
+    await fixture.whenStable();
+    await new Promise((r) => setTimeout(r, 20));
+
+    const item = TestBed.inject(OverlayContainer).getContainerElement().querySelector<HTMLAnchorElement>('[data-action="settings"]')!;
+    expect(item.textContent).toContain('Einstellungen');
+    expect(item.getAttribute('href')).toBe('/settings');
   });
 
   it('signs out, forgets the person and goes to the login page', async () => {

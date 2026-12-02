@@ -57,6 +57,10 @@
           <span>Ansicht als Rolle</span>
         </button>
       }
+      <a mat-menu-item routerLink="/settings" data-action="settings" (click)="closeMenu()">
+        <mat-icon>tune</mat-icon>
+        <span>Einstellungen</span>
+      </a>
       <button mat-menu-item type="button" data-action="logout" (click)="logout()">
         <mat-icon>logout</mat-icon>
         <span>Abmelden</span>
@@ -157,10 +161,6 @@
         </div>
 
         <mat-nav-list class="shrink-0 border-t border-outline-variant">
-          <a mat-list-item routerLink="/settings" routerLinkActive #settings="routerLinkActive" [activated]="settings.isActive" (click)="closeMenu()">
-            <mat-icon matListItemIcon>tune</mat-icon>
-            <span matListItemTitle>Einstellungen</span>
-          </a>
           <a mat-list-item routerLink="/help" routerLinkActive #help="routerLinkActive" [activated]="help.isActive" (click)="closeMenu()">
             <mat-icon matListItemIcon>help_outline</mat-icon>
             <span matListItemTitle>Hilfe</span>
