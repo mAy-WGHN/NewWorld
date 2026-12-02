@@ -33,6 +33,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Aufgaben', path: '/tasks' },
       { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
       { label: 'Sicherheitscheck', path: '/it-check', requires: ['itcheck:submit'] },
+      { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Wechselgeld zählen', path: '/change-counts', requires: ['changecount:submit-own', 'changecount:submit'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
@@ -99,7 +100,6 @@ export const HOME_CARDS: HomeCard[] = [
     icon: 'storefront',
     extra: true,
     chips: [
-      { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
       { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report'] },
