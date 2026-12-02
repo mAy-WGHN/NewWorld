@@ -64,6 +64,9 @@ export class ProfileService {
   /** The main store with number and name (`GET /api/me/profile`, no privilege needed); null where the person has none or the call fails. */
   readonly storeName = signal<string | null>(null);
 
+  /** The id of the main store (the one Workforce uses); null where the person has none. */
+  readonly mainStoreId = signal<string | null>(null);
+
   async load(): Promise<void> {
     void this.loadMainStore(); // not awaited: the name does not wait for the store
     if (!this.auth.privileges().has('employee:read-own')) {
@@ -83,6 +86,7 @@ export class ProfileService {
     try {
       const profile = await firstValueFrom(this.http.get<ProfileResponse>(this.config.url('workforce', '/api/me/profile')));
       this.storeName.set(profile.mainStore ? `${profile.mainStore.name} (${profile.mainStore.number})` : null);
+      this.mainStoreId.set(profile.mainStore?.storeId ?? null);
     } catch {
       // no copy of the person in Workforce yet, or the service is not reachable: the page works without a store
     }
@@ -90,6 +94,7 @@ export class ProfileService {
 
   clear(): void {
     this.storeName.set(null);
+    this.mainStoreId.set(null);
     this.cardFirstName.set(null);
     this.cardLastName.set(null);
     this.cardNumber.set(null);

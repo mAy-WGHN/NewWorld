@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ProfileService } from '../../core/profile.service';
 import { ThemeMode, ThemeService } from '../../core/theme.service';
 import { PAGE_UI } from '../../shared/wghn/material';
+import { AgendaSettings } from '../agenda/agenda-settings';
 import { NotificationPreferences } from '../notifications/notification-preferences';
 import { groupPrivileges } from './settings-models';
 
@@ -13,7 +14,7 @@ import { groupPrivileges } from './settings-models';
  */
 @Component({
   selector: 'app-settings',
-  imports: [MatTabsModule, NotificationPreferences, ...PAGE_UI],
+  imports: [MatTabsModule, NotificationPreferences, AgendaSettings, ...PAGE_UI],
   templateUrl: './settings.page.html',
 })
 export class SettingsPage {

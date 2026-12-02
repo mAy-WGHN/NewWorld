@@ -1,6 +1,3 @@
-import { Absence, formatPeriod, statusLabel } from '../absences/absence-models';
-import { Upcoming, dateTimeLabel, localDate } from '../office-hours/office-hours.api';
-
 export type TaskTone = 'danger' | 'info' | 'ok';
 
 export interface Task {
@@ -90,55 +87,4 @@ export function buildTasks(input: TaskInput): Task[] {
     });
   }
   return tasks.length > 0 ? tasks : [{ id: 'done', tone: 'ok', title: 'Alles erledigt', subtitle: 'Keine offenen Aufgaben' }];
-}
-
-export interface Appointment {
-  id: string;
-  month: string;
-  day: number;
-  title: string;
-  detail: string;
-  note: string;
-  /** When it starts (ISO, date or moment): vacation and office hours are sorted together by it. */
-  when: string;
-}
-
-const MONTHS = ['JAN', 'FEB', 'MÄR', 'APR', 'MAI', 'JUN', 'JUL', 'AUG', 'SEP', 'OKT', 'NOV', 'DEZ'];
-
-/** Vacation that is running or still to come (requested or approved), soonest first. `today` is an ISO date. */
-export function upcomingAppointments(absences: readonly Absence[], today: string, limit = 3): Appointment[] {
-  return absences
-    .filter((a) => a.type === 'Vacation' && (a.status === 'Approved' || a.status === 'Requested') && a.to !== null && a.to >= today)
-    .sort((a, b) => a.from.localeCompare(b.from))
-    .slice(0, limit)
-    .map((a) => {
-      const [, month, day] = a.from.split('-').map(Number);
-      return { id: a.id, month: MONTHS[month - 1], day, title: 'Urlaub', detail: formatPeriod(a.from, a.to), note: statusLabel(a.status), when: a.from };
-    });
-}
-
-/** Confirmed office hours (asked for or confirmed by the person) as appointments; ones that are over (before `now`) are left out. */
-export function officeHourAppointments(items: readonly Upcoming[], now: Date): Appointment[] {
-  return items
-    .filter((u) => new Date(u.end).getTime() >= now.getTime())
-    .map((u) => {
-      const [, month, day] = localDate(u.start).split('-').map(Number);
-      return {
-        id: u.id,
-        month: MONTHS[month - 1],
-        day,
-        title: `Sprechstunde ${u.departmentName}: ${u.topicName}`,
-        detail: `${dateTimeLabel(u.start)} · telefonisch`,
-        note: u.role === 'confirmer' ? `Du hast bestätigt: ${u.otherName}, Rückruf unter ${u.callbackNumber}` : `Bestätigt von ${u.otherName}, du wirst angerufen`,
-        when: localDate(u.start) + 'T' + new Date(u.start).toTimeString().slice(0, 5),
-      };
-    });
-}
-
-/** The next appointments of all kinds, soonest first. */
-export function nextAppointments(...lists: Appointment[][]): Appointment[] {
-  return lists
-    .flat()
-    .sort((a, b) => a.when.localeCompare(b.when))
-    .slice(0, 4);
 }

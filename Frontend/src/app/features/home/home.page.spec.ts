@@ -8,7 +8,8 @@ import { ProfileService } from '../../core/profile.service';
 import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { NewsApi, NewsPeriod, NewsPost } from '../news/news.api';
-import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
+import { AgendaService } from '../agenda/agenda.service';
+import { OfficeHoursApi } from '../office-hours/office-hours.api';
 import { HomeApi } from './home.api';
 import { HomePage } from './home.page';
 
@@ -39,6 +40,7 @@ describe('HomePage', () => {
         { provide: AbsencesApi, useValue: { list: absences } },
         { provide: HomeApi, useValue: { pendingApprovals: pending } },
         { provide: OfficeHoursApi, useValue: { upcoming } },
+        { provide: AgendaService, useValue: { groups: signal([]), entries: signal([]), all: signal([]), load: vi.fn().mockResolvedValue(undefined), kinds: () => [] } },
         { provide: NewsApi, useValue: newsApi },
       ],
     });
@@ -159,39 +161,10 @@ describe('HomePage', () => {
     expect(text()).not.toContain('Alles erledigt');
   });
 
-  it('shows the next vacation as an appointment', async () => {
-    absences.mockResolvedValue([vacation]);
+  it('has the card with the dates and deadlines (it has its own tests)', async () => {
     await create();
 
-    const appointment = q('[data-testid="appointment"]')!;
-    expect(appointment.textContent).toContain('APR');
-    expect(appointment.textContent).toContain('24');
-    expect(appointment.textContent).toContain('Urlaub');
-    expect(appointment.textContent).toContain('24.04.2099 – 28.04.2099');
-  });
-
-  it('lists a confirmed office hour for the person who asked and for the one who confirmed it, sorted with the vacation', async () => {
-    const asked: Upcoming = { id: 'u1', start: '2099-04-10T11:00:00Z', end: '2099-04-10T11:20:00Z', departmentName: 'Personal', topicName: 'Urlaub', role: 'requester', otherName: 'Anna Admin', callbackNumber: '0821 1', outlookLink: 'x' };
-    const confirmed: Upcoming = { ...asked, id: 'u2', start: '2099-04-30T11:00:00Z', end: '2099-04-30T11:20:00Z', role: 'confirmer', otherName: 'Erika Mustermann', callbackNumber: '0821 2' };
-    absences.mockResolvedValue([vacation]);
-    upcoming.mockResolvedValue([confirmed, asked]);
-    await create();
-
-    const items = [...root.querySelectorAll('[data-testid="appointment"]')];
-    expect(items.map((i) => i.textContent)).toEqual([
-      expect.stringContaining('Sprechstunde Personal: Urlaub'),
-      expect.stringContaining('Urlaub'),
-      expect.stringContaining('Sprechstunde Personal: Urlaub'),
-    ]);
-    expect(items[0].textContent).toContain('Bestätigt von Anna Admin, du wirst angerufen');
-    expect(items[0].textContent).toContain('telefonisch');
-    expect(items[2].textContent).toContain('Du hast bestätigt: Erika Mustermann, Rückruf unter 0821 2');
-  });
-
-  it('says so when there are no appointments', async () => {
-    await create();
-
-    expect(text()).toContain('Keine anstehenden Termine');
+    expect(q('app-agenda-card')).not.toBeNull();
   });
 
   it('does not ask for absences or approvals without the privilege', async () => {

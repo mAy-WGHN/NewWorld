@@ -118,35 +118,7 @@
       </mat-card>
     }
 
-    <mat-card appearance="outlined">
-      <mat-card-content class="!p-5">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="m-0 text-lg font-medium">Meine nächsten Termine</h2>
-          @if (appointments().length) {
-            <a class="inline-flex shrink-0 items-center text-sm whitespace-nowrap" routerLink="/my-vacation">Alle anzeigen <mat-icon class="!size-4 !text-base">chevron_right</mat-icon></a>
-          }
-        </div>
-        @if (appointments().length) {
-          <ul class="m-0 mt-3 flex list-none flex-col p-0">
-            @for (a of appointments(); track a.id) {
-              <li class="flex gap-3.5 border-t border-outline-variant py-3 first:border-t-0 first:pt-0" data-testid="appointment">
-                <span class="flex h-14 w-13 shrink-0 flex-col items-center justify-center rounded-xl bg-tile-orange">
-                  <small class="text-[11px] font-bold text-error">{{ a.month }}</small>
-                  <strong class="text-xl leading-none">{{ a.day }}</strong>
-                </span>
-                <div class="flex min-w-0 flex-col text-sm">
-                  <strong class="text-base">{{ a.title }}</strong>
-                  <span class="text-on-surface-variant">{{ a.detail }}</span>
-                  <small class="text-on-surface-variant">{{ a.note }}</small>
-                </div>
-              </li>
-            }
-          </ul>
-        } @else {
-          <p class="mt-3 mb-0 text-sm text-on-surface-variant">Keine anstehenden Termine.</p>
-        }
-      </mat-card-content>
-    </mat-card>
+    <app-agenda-card />
 
     @if (hasNews()) {
       <section class="flex flex-col gap-5" data-testid="news" aria-labelledby="news-title">

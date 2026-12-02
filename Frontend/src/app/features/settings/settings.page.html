@@ -23,6 +23,10 @@
     </section>
   </mat-tab>
 
+  <mat-tab label="Meine Termine">
+    <div class="py-5"><app-agenda-settings /></div>
+  </mat-tab>
+
   @if (canReadChoices()) {
     <mat-tab label="Mitteilungen">
       <div class="py-5"><app-notification-preferences /></div>

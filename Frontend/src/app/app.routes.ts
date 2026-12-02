@@ -13,6 +13,7 @@ import { PlaceholderPage } from './pages/placeholder/placeholder';
 /** Areas that are built; they replace the placeholder of the same path. Loaded on demand. */
 const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   absences: () => import('./features/absences/absences.page').then((m) => m.AbsencesPage),
+  appointments: () => import('./features/agenda/appointments.page').then((m) => m.AppointmentsPage),
   'employee-card': () => import('./features/employee-card/employee-card.page').then((m) => m.EmployeeCardPage),
   'team-absences': () => import('./features/team-absences/team-absences.page').then((m) => m.TeamAbsencesPage),
   faq: () => import('./features/faq/faq.page').then((m) => m.FaqPage),

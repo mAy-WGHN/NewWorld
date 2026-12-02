@@ -48,11 +48,11 @@ describe('SettingsPage', () => {
     await settle();
   }
 
-  it('is titled "Einstellungen" with the four tabs', async () => {
+  it('is titled "Einstellungen" with its tabs', async () => {
     await create();
 
     expect(q('h1')!.textContent).toContain('Einstellungen');
-    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Darstellung', 'Mitteilungen', 'Anmeldung', 'Rollen und Rechte']);
+    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Darstellung', 'Meine Termine', 'Mitteilungen', 'Anmeldung', 'Rollen und Rechte']);
   });
 
   it('changes the appearance and remembers it', async () => {

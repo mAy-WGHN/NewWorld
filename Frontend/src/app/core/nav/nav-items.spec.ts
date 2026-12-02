@@ -6,7 +6,7 @@ const paths = (set: PrivilegeSet) => visibleNav(set).flatMap((g) => g.items.map(
 
 describe('visibleNav', () => {
   it('shows only open areas to a person without privileges', () => {
-    expect(paths(PrivilegeSet.empty)).toEqual(['report-issue', 'tasks', 'faq', 'store-folders']);
+    expect(paths(PrivilegeSet.empty)).toEqual(['appointments', 'report-issue', 'tasks', 'faq', 'store-folders']);
   });
 
   it('shows an area if one of its privileges is granted', () => {
@@ -31,7 +31,7 @@ describe('visibleNav', () => {
   });
 
   it('drops groups without entries', () => {
-    expect(visibleNav(PrivilegeSet.empty).map((g) => g.title)).toEqual(['Erledigen', 'Finden und Lernen']);
+    expect(visibleNav(PrivilegeSet.empty).map((g) => g.title)).toEqual(['Mein Bereich', 'Erledigen', 'Finden und Lernen']);
   });
 
   it('has unique paths', () => {

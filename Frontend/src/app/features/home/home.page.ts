@@ -10,12 +10,12 @@ import { ProfileService } from '../../core/profile.service';
 import { Absence } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
 import { HOME_CARDS } from './home-cards';
-import { buildTasks, nextAppointments, officeHourAppointments, upcomingAppointments } from './home-logic';
+import { buildTasks } from './home-logic';
+import { AgendaCard } from '../agenda/agenda-card';
 import { FaqContentView } from '../faq/faq-content-view';
 import { ItCheckApi, MyItCheck } from '../it-check/it-check.api';
 import { docToText } from '../faq/faq-models';
 import { NewsApi, NewsPost, NewsScope, NewsUnreadService, formatDay, scopeLabel } from '../news/news.api';
-import { OfficeHoursApi, Upcoming } from '../office-hours/office-hours.api';
 import { HiddenAreas } from '../../core/nav/hidden-areas.service';
 import { ChecklistApi } from '../checklists/checklist.api';
 import { QuizApi } from '../quiz/quiz.api';
@@ -32,7 +32,7 @@ const TONE: Record<string, string> = {
 /** The start page: greeting, the four areas, what needs attention, next appointments. Nothing here is invented: no data, no tile. */
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, FaqContentView],
+  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, FaqContentView, AgendaCard],
   templateUrl: './home.page.html',
 })
 export class HomePage {
@@ -44,8 +44,6 @@ export class HomePage {
   protected readonly firstName = inject(ProfileService).firstName;
 
   private readonly absences = signal<Absence[]>([]);
-  private readonly officeHours = signal<Upcoming[]>([]);
-  private readonly officeHoursApi = inject(OfficeHoursApi);
   private readonly newsApi = inject(NewsApi);
   private readonly itCheckApi = inject(ItCheckApi);
   private readonly itCheck = signal<MyItCheck | null>(null);
@@ -104,8 +102,6 @@ export class HomePage {
   protected readonly tilesRow = computed(() => (this.hasTop() ? 'xl:row-start-3' : 'xl:row-start-2'));
   protected readonly asideRows = computed(() => (this.hasTop() ? 'xl:row-span-3' : 'xl:row-span-2'));
 
-  protected readonly appointments = computed(() => nextAppointments(upcomingAppointments(this.absences(), todayIso()), officeHourAppointments(this.officeHours(), new Date())));
-
   /** A short text of an ordinary post (the important ones are shown in full). */
   protected excerpt(post: NewsPost): string {
     const text = docToText(post.content).replace(/\s+/g, ' ').trim();
@@ -146,7 +142,6 @@ export class HomePage {
         () => undefined,
       );
     }
-    void this.officeHoursApi.upcoming().then((list) => this.officeHours.set(list), () => undefined);
     void this.checklistApi.myTasks().then((list) => this.openTasks.set(list.length), () => undefined);
     if (privileges.has('quiz:take-own')) {
       void this.quizApi.mine().then(

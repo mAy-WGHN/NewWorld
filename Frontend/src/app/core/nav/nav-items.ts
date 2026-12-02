@@ -48,6 +48,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Meine Krankmeldungen', path: 'my-sick-notes', requires: ['absence:read-own', 'absence:create-own'], about: 'Krank melden, eigene Krankmeldungen ansehen und die AU nachreichen.', keywords: ['krank', 'krankmelden', 'krankmeldung', 'au', 'bescheinigung', 'gelber schein'] },
       { label: 'Mein Urlaub', path: 'my-vacation', requires: ['absence:read-own', 'absence:create-own'], about: 'Urlaub beantragen, Urlaubskonto und eigene Urlaubsanträge.', keywords: ['urlaub', 'urlaub beantragen', 'urlaubskonto', 'urlaubstage', 'ferien'] },
+      { label: 'Meine Termine', path: 'appointments', about: 'Urlaub, Sprechstunden und Fristen an einem Ort, als Liste und im Monat, mit Kalenderdatei.', keywords: ['termine', 'fristen', 'kalender', 'urlaub', 'sprechstunde', 'ics', 'wann'] },
       { label: 'Meine Abwesenheiten', path: 'absences', requires: ['absence:read-own', 'absence:create-own'], about: 'Alle eigenen Abwesenheiten auf einen Blick: Urlaub und Krankmeldungen.', keywords: ['fehlen', 'abwesend'] },
       { label: 'Arbeitszeitkonto', path: 'working-time', requires: ['workingtime:read-own'], about: 'Saldo und Buchungen des eigenen Arbeitszeitkontos.', keywords: ['stunden', 'überstunden', 'arbeitszeit', 'saldo'] },
       { label: 'Meine Karte', path: 'employee-card', requires: ['employee:read-own'], about: 'Eigene Stammdaten und Änderungsanträge.', keywords: ['daten', 'adresse', 'stammdaten', 'profil'] },
@@ -157,6 +158,7 @@ export const AREA_ICONS: Record<string, string> = {
   logbook: 'menu_book',
   'cash-registers': 'point_of_sale',
   'change-counts': 'savings',
+  appointments: 'event',
   reports: 'inbox',
   statistics: 'bar_chart',
   'admin/access': 'key',
