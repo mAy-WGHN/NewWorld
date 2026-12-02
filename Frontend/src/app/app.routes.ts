@@ -1,7 +1,7 @@
 import { Type } from '@angular/core';
 import { Routes } from '@angular/router';
 import { authGuard, loginGuard, privilegeGuard, visibleAreaGuard } from './core/auth/guards';
-import { ALL_ITEMS } from './core/nav/nav-items';
+import { ALL_ITEMS, MANAGE_ITEMS, MANAGE_REQUIRES } from './core/nav/nav-items';
 import { HomePage } from './features/home/home.page';
 import { Shell } from './layout/shell';
 import { AreasPage } from './pages/areas/areas';
@@ -51,7 +51,7 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
 };
 
 /** Every area of the navigation is a placeholder page until it is built; the privilege guard applies to both. */
-const areaRoutes: Routes = ALL_ITEMS.map((item) => {
+const areaRoutes: Routes = ALL_ITEMS.filter((item) => item.path !== 'manage').map((item) => {
   const load = builtAreas[item.path];
   return {
     path: item.path,
@@ -61,6 +61,31 @@ const areaRoutes: Routes = ALL_ITEMS.map((item) => {
     data: { requires: item.requires, title: item.label, about: item.about },
   };
 });
+
+/**
+ * "Verwalten" (decision 60): one menu entry with a sub-navigation; the areas inside are children of it and keep their own privileges. The old addresses of these areas
+ * still work and lead to the new ones.
+ */
+const manageRoutes: Routes = [
+  {
+    path: 'manage',
+    loadComponent: () => import('./features/manage/manage-shell.page').then((m) => m.ManageShellPage),
+    canActivate: [privilegeGuard, visibleAreaGuard],
+    title: 'Verwalten',
+    data: { requires: MANAGE_REQUIRES, title: 'Verwalten' },
+    children: [
+      { path: '', loadComponent: () => import('./features/manage/manage-landing.page').then((m) => m.ManageLandingPage), title: 'Verwalten' },
+      ...MANAGE_ITEMS.map((item) => ({
+        path: item.path.slice('manage/'.length),
+        loadComponent: builtAreas[item.legacy],
+        canActivate: [privilegeGuard],
+        title: item.label,
+        data: { requires: item.requires, title: item.label, about: item.about },
+      })),
+    ],
+  },
+  ...MANAGE_ITEMS.map((item) => ({ path: item.legacy, redirectTo: '/' + item.path, pathMatch: 'full' as const })),
+];
 
 export const routes: Routes = [
   { path: 'login', component: LoginPage, canActivate: [loginGuard], title: 'Anmelden' },
@@ -75,6 +100,7 @@ export const routes: Routes = [
       { path: 'settings', loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage), title: 'Einstellungen' },
       { path: 'help', component: PlaceholderPage, title: 'Hilfe', data: { title: 'Hilfe', about: 'Anleitungen und Ansprechpersonen.' } },
       ...areaRoutes,
+      ...manageRoutes,
       {
         path: 'logbook/reports/:id',
         loadComponent: () => import('./features/logbook/logbook-detail.page').then((m) => m.LogbookDetailPage),

@@ -1,3 +1,5 @@
+import { MANAGE_REQUIRES } from '../../core/nav/nav-items';
+
 export interface HomeChip {
   label: string;
   path: string;
@@ -83,13 +85,10 @@ export const HOME_CARDS: HomeCard[] = [
     extra: true,
     chips: [
       { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
-      { label: 'Kurier schreiben', path: '/news-write', requires: ['news:write', 'news:manage'] },
-      { label: 'Sicherheitscheck verwalten', path: '/it-check/manage', requires: ['itcheck:manage'] },
+      { label: 'Verwalten', path: '/manage', requires: MANAGE_REQUIRES },
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
       { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
-      { label: 'On-/Offboarding', path: '/checklists', requires: ['checklist:read-all', 'checklist:manage-templates'] },
-      { label: 'Quiz verwalten', path: '/quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'] },
     ],
   },
   {

@@ -75,6 +75,42 @@ describe('SearchBox', () => {
     expect(input().value).toBe('');
   });
 
+  describe('shortcut Strg+Umschalt+F', () => {
+    const press = (init: KeyboardEventInit, target: EventTarget = document.body) => {
+      const event = new KeyboardEvent('keydown', { code: 'KeyF', key: 'F', bubbles: true, cancelable: true, ...init });
+      target.dispatchEvent(event);
+      return event;
+    };
+
+    beforeEach(() => document.body.appendChild(root));
+    afterEach(() => root.remove());
+
+    it('focuses the search from anywhere, also out of another field, and keeps the browser from reacting', () => {
+      const other = document.createElement('textarea');
+      document.body.appendChild(other);
+      other.focus();
+
+      const event = press({ ctrlKey: true, shiftKey: true }, other);
+
+      expect(document.activeElement).toBe(input());
+      expect(event.defaultPrevented).toBe(true);
+      other.remove();
+    });
+
+    it('also works with Cmd (Mac)', () => {
+      press({ metaKey: true, shiftKey: true });
+
+      expect(document.activeElement).toBe(input());
+    });
+
+    it('ignores other combinations', () => {
+      for (const init of [{ ctrlKey: true }, { shiftKey: true }, { ctrlKey: true, shiftKey: true, altKey: true }, { ctrlKey: true, shiftKey: true, repeat: true }]) {
+        expect(press(init).defaultPrevented).toBe(false);
+      }
+      expect(document.activeElement).not.toBe(input());
+    });
+  });
+
   it('does not offer anything for an empty field', async () => {
     await type('');
 

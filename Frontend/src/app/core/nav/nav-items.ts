@@ -16,6 +16,31 @@ export interface NavGroup {
   items: NavItem[];
 }
 
+/**
+ * An area inside "Verwalten" (decision 60): everything somebody sets up for others. It has its own privileges like any area; `legacy` is the path it had before (it still works and
+ * leads here). It is not a menu entry of its own: the menu has one entry, "Verwalten", and the area is reached through the sub-navigation of that page.
+ */
+export interface ManageItem extends NavItem {
+  legacy: string;
+}
+
+/** The areas of "Verwalten", in the order of the sub-navigation. */
+export const MANAGE_ITEMS: ManageItem[] = [
+      { label: 'Rollen und Rechte', path: 'manage/access', legacy: 'admin/access', requires: ['access:role:read', 'access:assignment:read'], about: 'Rollen, Rechte, Zuständigkeiten und Hauptfilialen.', keywords: ['rollen', 'rechte', 'berechtigung', 'zuständigkeit'] },
+      { label: 'Personal-Einstellungen', path: 'manage/hr', legacy: 'admin/hr', requires: ['absence:manage-vacation-rules', 'workingtime:manage-rules', 'employee:manage-lists'], about: 'Urlaubs- und Arbeitszeitregeln, Auswahllisten, Nummernkreis.', keywords: ['urlaubsregeln', 'nummernkreis', 'auswahllisten', 'regeln'] },
+      { label: 'On-/Offboarding', path: 'manage/onboarding', legacy: 'checklists', requires: ['checklist:read-all', 'checklist:manage-templates'], about: 'Listen zu Eintritt und Austritt, Vorlagen, Gruppen der Zuständigen und die automatische Anlage.', keywords: ['onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'neue mitarbeiter', 'vorlage'] },
+      { label: 'Kurier schreiben', path: 'manage/news', legacy: 'news-write', requires: ['news:write', 'news:manage'], about: 'Beiträge für den Tages-, Wochen- und Monatskurier schreiben und an alle freigeben.', keywords: ['news', 'beitrag', 'schreiben', 'kurier', 'neuigkeiten', 'redaktion'] },
+      { label: 'Quiz verwalten', path: 'manage/quiz', legacy: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
+      { label: 'Schulungen verwalten', path: 'manage/trainings', legacy: 'trainings-manage', requires: ['training:create', 'training:manage-all'], about: 'Schulungen anlegen: PDF-Unterlage, Fragen, Wiederholung, Zuweisung und wer sie erledigt hat.', keywords: ['schulung', 'belehrung', 'quiz anlegen', 'unterlage', 'nachweis', 'pdf'] },
+      { label: 'Sicherheitscheck verwalten', path: 'manage/it-check', legacy: 'it-check/manage', requires: ['itcheck:manage'], about: 'Wer hat den monatlichen Sicherheitscheck bestätigt, was braucht Aufmerksamkeit, Erinnerungen und der Monatsbericht als PDF.', keywords: ['virenscan', 'sicherheit', 'it', 'bericht', 'pdf', 'monatsbericht', 'updates'] },
+      { label: 'Berichtsheft-Verwaltung', path: 'manage/logbook', legacy: 'admin/logbook', requires: ['logbook:manage-structure', 'logbook:manage-template', 'logbook:manage-reminders'], about: 'Bezirke, Regionen und Leitungen, die Vorlage des Wochenberichts und die automatische Erinnerung pflegen.', keywords: ['berichtsheft', 'hierarchie', 'bezirk', 'region', 'vorlage', 'erinnerung'] },
+      { label: 'Sprechstunden-Abteilungen', path: 'manage/office-hours', legacy: 'admin/office-hours', requires: ['officehours:manage'], about: 'Abteilungen der Sprechstunden anlegen, mit einer Rolle verknüpfen und Themenbereiche mit Zuständigen pflegen.', keywords: ['sprechstunde', 'abteilung', 'rolle', 'themen'] },
+      { label: 'Benachrichtigungstexte', path: 'manage/templates', legacy: 'admin/templates', requires: ['template:manage'], about: 'Texte der Benachrichtigungen pflegen.', keywords: ['texte', 'vorlagen', 'mitteilungstexte'] },
+];
+
+/** Any of these privileges shows the menu entry "Verwalten". */
+export const MANAGE_REQUIRES: string[] = [...new Set(MANAGE_ITEMS.flatMap((i) => i.requires ?? []))];
+
 /** The areas of the portal and who sees them. Keys are the privileges the services register in Access. */
 export const NAV: NavGroup[] = [
   {
@@ -56,11 +81,6 @@ export const NAV: NavGroup[] = [
       { label: 'Genehmigungen', path: 'approvals', requires: ['absence:approve'], about: 'Offene Urlaubsanträge entscheiden.', keywords: ['genehmigen', 'antrag', 'urlaubsantrag', 'freigeben'] },
       { label: 'Krankmeldungen und AU', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
       { label: 'Mitarbeitende', path: 'employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'], about: 'Mitarbeiterkarten ansehen und anlegen.', keywords: ['personal', 'mitarbeiter', 'anlegen', 'neue mitarbeiter'] },
-      { label: 'On-/Offboarding', path: 'checklists', requires: ['checklist:read-all', 'checklist:manage-templates'], about: 'Listen zu Eintritt und Austritt, Vorlagen, Gruppen der Zuständigen und die automatische Anlage.', keywords: ['onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'neue mitarbeiter', 'vorlage'] },
-      { label: 'Kurier schreiben', path: 'news-write', requires: ['news:write', 'news:manage'], about: 'Beiträge für den Tages-, Wochen- und Monatskurier schreiben und an alle freigeben.', keywords: ['news', 'beitrag', 'schreiben', 'kurier', 'neuigkeiten', 'redaktion'] },
-      { label: 'Schulungen verwalten', path: 'trainings-manage', requires: ['training:create', 'training:manage-all'], about: 'Schulungen anlegen: PDF-Unterlage, Fragen, Wiederholung, Zuweisung und wer sie erledigt hat.', keywords: ['schulung', 'belehrung', 'quiz anlegen', 'unterlage', 'nachweis', 'pdf'] },
-      { label: 'Sicherheitscheck verwalten', path: 'it-check/manage', requires: ['itcheck:manage'], about: 'Wer hat den monatlichen Sicherheitscheck bestätigt, was braucht Aufmerksamkeit, Erinnerungen und der Monatsbericht als PDF.', keywords: ['virenscan', 'sicherheit', 'it', 'bericht', 'pdf', 'monatsbericht', 'updates'] },
-      { label: 'Quiz verwalten', path: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
     ],
   },
   {
@@ -75,12 +95,8 @@ export const NAV: NavGroup[] = [
   {
     title: 'Verwaltung',
     items: [
-      { label: 'Rollen und Rechte', path: 'admin/access', requires: ['access:role:read', 'access:assignment:read'], about: 'Rollen, Rechte, Zuständigkeiten und Hauptfilialen.', keywords: ['rollen', 'rechte', 'berechtigung', 'zuständigkeit'] },
-      { label: 'Personal-Einstellungen', path: 'admin/hr', requires: ['absence:manage-vacation-rules', 'workingtime:manage-rules', 'employee:manage-lists'], about: 'Urlaubs- und Arbeitszeitregeln, Auswahllisten, Nummernkreis.', keywords: ['urlaubsregeln', 'nummernkreis', 'auswahllisten', 'regeln'] },
-      { label: 'Berichtsheft-Verwaltung', path: 'admin/logbook', requires: ['logbook:manage-structure', 'logbook:manage-template', 'logbook:manage-reminders'], about: 'Bezirke, Regionen und Leitungen, die Vorlage des Wochenberichts und die automatische Erinnerung pflegen.', keywords: ['berichtsheft', 'hierarchie', 'bezirk', 'region', 'vorlage', 'erinnerung'] },
+      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
       { label: 'Bereiche ein- und ausblenden', path: 'admin/navigation', requires: ['navigation:manage'], about: 'Festlegen, welche Bereiche des Portals für alle sichtbar sind.', keywords: ['ausblenden', 'einblenden', 'sichtbar', 'bereiche', 'reiter', 'navigation'] },
-      { label: 'Sprechstunden-Abteilungen', path: 'admin/office-hours', requires: ['officehours:manage'], about: 'Abteilungen der Sprechstunden anlegen, mit einer Rolle verknüpfen und Themenbereiche mit Zuständigen pflegen.', keywords: ['sprechstunde', 'abteilung', 'rolle', 'themen'] },
-      { label: 'Benachrichtigungstexte', path: 'admin/templates', requires: ['template:manage'], about: 'Texte der Benachrichtigungen pflegen.', keywords: ['texte', 'vorlagen', 'mitteilungstexte'] },
       { label: 'Änderungsprotokoll', path: 'admin/audit', requires: ['access-audit:read', 'workforce-audit:read', 'portal-audit:read', 'notification-audit:read'], about: 'Wer wann was angelegt, geändert oder gelöscht hat.', keywords: ['protokoll', 'audit', 'änderungen', 'log'] },
     ],
   },
@@ -96,9 +112,9 @@ export function visibleNav(privileges: PrivilegeSet, hidden: ReadonlySet<string>
   return NAV.map((g) => ({ ...g, items: g.items.filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path)) })).filter((g) => g.items.length > 0);
 }
 
-/** Every area this person may see, flat (for the search and the home page). */
+/** Every area this person may see, flat (for the search and the favorites; the areas inside "Verwalten" are found by their own names). */
 export function visibleItems(privileges: PrivilegeSet, hidden: ReadonlySet<string> = NOTHING_HIDDEN): NavItem[] {
-  return ALL_ITEMS.filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path));
+  return [...ALL_ITEMS, ...MANAGE_ITEMS].filter((i) => privileges.hasAny(i.requires) && !hidden.has(i.path));
 }
 
 /** The icon of a group of the side bar (the same as on the start page where the groups meet). */
@@ -150,6 +166,11 @@ export const AREA_ICONS: Record<string, string> = {
   'admin/templates': 'edit_note',
   'admin/audit': 'history',
 };
+
+AREA_ICONS['manage'] = 'tune';
+for (const item of MANAGE_ITEMS) {
+  AREA_ICONS[item.path] = AREA_ICONS[item.legacy] ?? 'chevron_right';
+}
 
 export function areaIcon(path: string): string {
   return AREA_ICONS[path] ?? 'chevron_right';

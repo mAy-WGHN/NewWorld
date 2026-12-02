@@ -218,7 +218,7 @@ describe('Shell', () => {
     expect(texts).toContain('Störung melden');
     expect(texts).toContain('FAQ');
     expect(texts).not.toContain('Meine Krankmeldungen');
-    expect(texts).not.toContain('Rollen und Rechte');
+    expect(texts).not.toContain('Verwalten');
   });
 
   it('shows the administration group to the people who may administer', async () => {
@@ -227,7 +227,8 @@ describe('Shell', () => {
 
     await openAll();
     expect(groupTitles()).toContain('Verwaltung');
-    expect(sideLinks().map((l) => l.text)).toContain('Rollen und Rechte');
+    expect(sideLinks().map((l) => l.text)).toContain('Verwalten'); // one entry for everything somebody sets up for others
+    expect(sideLinks().map((l) => l.text)).not.toContain('Rollen und Rechte');
   });
 
   it('names the messages once in the side bar', async () => {
