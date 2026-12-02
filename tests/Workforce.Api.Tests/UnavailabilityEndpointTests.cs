@@ -189,15 +189,15 @@ public sealed class UnavailabilityEndpointTests(PostgresFixture postgres) : ICla
     }
 
     [Fact]
-    public async Task The_store_view_shows_the_kind_for_supervisors_and_is_closed_to_other_stores()
+    public async Task The_store_view_shows_no_kind_to_anybody_and_is_closed_to_other_stores()
     {
         await using var api = await StartAsync(postgres);
         var special = await KindAsync(api, "SONDERURLAUB");
         await EnterAsync(api, Hanna, Erika, special.Id, "2026-11-02", "2026-11-03");
         var url = $"/api/stores/{StoreA}/unavailabilities?from=2026-11-01&to=2026-11-30";
 
-        (await api.GetAsync<List<StoreUnavailabilityDto>>(url, Max)).Single().Period.Kind.ShouldBe("SONDERURLAUB");
-        (await api.GetAsync<List<StoreUnavailabilityDto>>(url, Hanna)).Single().Period.Kind.ShouldBe("SONDERURLAUB");
+        (await api.GetAsync<List<StoreUnavailabilityDto>>(url, Max)).Single().Period.Kind.ShouldBeNull(); // supervisors and HR too (data protection officer)
+        (await api.GetAsync<List<StoreUnavailabilityDto>>(url, Hanna)).Single().Period.Kind.ShouldBeNull();
         var colleague = (await api.GetAsync<List<StoreUnavailabilityDto>>(url, Ben)).Single();
         (colleague.EmployeeName, colleague.Period.Kind).ShouldBe(("Erika Mustermann", null));
         (await api.GetAsync<List<StoreUnavailabilityDto>>($"/api/stores/{StoreA}/unavailabilities?from=2026-12-01&to=2026-12-31", Hanna)).ShouldBeEmpty();
@@ -273,7 +273,7 @@ public sealed class UnavailabilityEndpointTests(PostgresFixture postgres) : ICla
     }
 
     [Fact]
-    public async Task The_own_view_of_a_store_also_shows_the_own_periods_in_full()
+    public async Task The_view_of_a_store_shows_even_the_own_periods_only_as_absent()
     {
         await using var api = await StartAsync(postgres);
         await EnterAsync(api, Hanna, Erika, (await KindAsync(api, "REHA")).Id, "2026-11-10", "2026-11-12");
@@ -281,7 +281,7 @@ public sealed class UnavailabilityEndpointTests(PostgresFixture postgres) : ICla
 
         var own = (await api.GetAsync<List<StoreUnavailabilityDto>>($"/api/stores/{StoreA}/unavailabilities?from=2026-11-01&to=2026-11-30", Erika)).Single();
 
-        own.Period.Kind.ShouldBe("REHA"); // the person knows their own reason
+        own.Period.Kind.ShouldBeNull(); // decision 62: the kind is in the own view, not in the team view
     }
 
     [Fact]

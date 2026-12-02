@@ -262,8 +262,8 @@ public sealed class AbsenceEndpointTests(PostgresFixture postgres) : IClassFixtu
         colleague.EmployeeName.ShouldBe("Erika Mustermann");
         colleague.Type.ShouldBeNull();
         colleague.Status.ShouldBe("Absent");
-        manager.Type.ShouldBe("Sickness");
-        manager.Status.ShouldBe("Reported");
+        manager.Type.ShouldBeNull(); // decision 62: the team view shows "absent" to everybody
+        manager.Status.ShouldBe("Absent");
     }
 
     [Fact]
@@ -308,7 +308,7 @@ public sealed class AbsenceEndpointTests(PostgresFixture postgres) : IClassFixtu
 
         // PermissionsChanged at the start of the substitution (Access decides by time, the copy carries the result) ...
         api.Grant(Sven, new TestGrant(AbsencePrivileges.ReadReason, [StoreB], [Lena]));
-        (await api.GetAsync<List<StoreAbsenceDto>>(url, Sven)).Single().Type.ShouldBe("Sickness");
+        (await api.GetAsync<List<StoreAbsenceDto>>(url, Sven)).Single().Type.ShouldBeNull();
 
         // ... and at its end.
         api.Grant(Sven);

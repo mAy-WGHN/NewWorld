@@ -81,13 +81,14 @@ export class TeamAbsencesPage {
     return this.members().map((m) => ({
       member: m,
       cells: cellsFor(
-        this.rows().filter((r) => r.period.employeeId === m.employeeId).map((r) => r.period),
+        // Decision 62 (data protection officer): the team view shows "absent" only; a kind that might still arrive is not shown.
+        this.rows().filter((r) => r.period.employeeId === m.employeeId).map((r) => ({ ...r.period, kind: null, description: null, scheduleSymbol: null })),
         days,
       ),
     }));
   });
-  /** What the legend shows: only what appears in the grid would hide the meaning of a colour, so all kinds are listed. */
-  protected readonly legend = CELL_KINDS.map((k) => ({ kind: k, label: CELL_LABELS[k] }));
+  /** The team view knows one colour only: "Abwesend" (decision 62). */
+  protected readonly legend = CELL_KINDS.filter((k) => k === 'unavailable').map((k) => ({ kind: k, label: CELL_LABELS[k] }));
 
   // HR: entries.
   protected readonly kinds = signal<UnavailabilityKind[]>([]);
@@ -102,9 +103,13 @@ export class TeamAbsencesPage {
 
   protected readonly selectedPerson = computed(() => this.members().find((m) => m.employeeId === this.personId()) ?? null);
   /** The entries of the chosen person in the shown month that HR entered by hand (the only ones that can be deleted). */
+  protected readonly personPeriods = signal<UnavailabilityPeriod[]>([]);
   protected readonly personEntries = computed(() => {
     const id = this.personId();
-    return this.rows().map((r) => r.period).filter((p) => p.employeeId === id && isManualEntry(p));
+    const days = this.days();
+    const first = days[0]?.iso;
+    const last = days[days.length - 1]?.iso;
+    return this.personPeriods().filter((p) => p.employeeId === id && isManualEntry(p) && (!last || p.from <= last) && (!first || p.to === null || p.to >= first));
   });
   protected readonly enterableKinds = computed(() => enterableKinds(this.kinds()));
 
@@ -154,6 +159,7 @@ export class TeamAbsencesPage {
   protected async chooseStore(event: Event): Promise<void> {
     this.storeId.set((event.target as HTMLSelectElement).value || null);
     this.personId.set(null);
+    this.personPeriods.set([]);
     await this.load();
   }
 
@@ -230,6 +236,21 @@ export class TeamAbsencesPage {
   protected setPerson(event: Event): void {
     this.personId.set((event.target as HTMLSelectElement).value || null);
     this.deleting.set(null);
+    void this.loadPerson();
+  }
+
+  /** The entries of the chosen person come from the own view of HR, because the team view shows "absent" only (decision 62). */
+  private async loadPerson(): Promise<void> {
+    const id = this.personId();
+    if (!id || !this.manage()) {
+      this.personPeriods.set([]);
+      return;
+    }
+    try {
+      this.personPeriods.set(await this.api.person(id));
+    } catch {
+      this.personPeriods.set([]);
+    }
   }
 
   protected setKind(event: Event): void {
@@ -261,6 +282,7 @@ export class TeamAbsencesPage {
       this.from.set('');
       this.to.set('');
       await this.load();
+      await this.loadPerson();
     }, 'Eintrag gespeichert.');
   }
 
@@ -281,6 +303,7 @@ export class TeamAbsencesPage {
       await this.api.remove(entry.employeeId, entry.id!);
       this.deleting.set(null);
       await this.load();
+      await this.loadPerson();
     }, 'Eintrag gelöscht.');
   }
 

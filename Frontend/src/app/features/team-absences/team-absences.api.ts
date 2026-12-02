@@ -46,6 +46,11 @@ export class TeamAbsencesApi {
     return firstValueFrom(this.http.get<UnavailabilityPeriod[]>(this.url('/me/unavailabilities'), { params }));
   }
 
+  /** The full timeline of one person (kind and ids): only for the person themself and holders of the reason privilege; HR needs it to delete entries. */
+  person(employeeId: string): Promise<UnavailabilityPeriod[]> {
+    return firstValueFrom(this.http.get<UnavailabilityPeriod[]>(this.url(`/employees/${employeeId}/unavailabilities`)));
+  }
+
   kinds(): Promise<UnavailabilityKind[]> {
     return firstValueFrom(this.http.get<UnavailabilityKind[]>(this.url('/unavailability-kinds')));
   }

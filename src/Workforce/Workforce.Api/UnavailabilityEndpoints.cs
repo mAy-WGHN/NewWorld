@@ -115,7 +115,6 @@ public static class UnavailabilityEndpoints
                 }
 
                 var window = new DateRange(start, end);
-                var me = Endpoints.Me(user);
                 var result = new List<StoreUnavailabilityDto>();
                 foreach (var person in await db.People.AsNoTracking().Where(p => p.HomeStoreId == storeId).OrderBy(p => p.Name).ToListAsync(ct))
                 {
@@ -125,14 +124,8 @@ public static class UnavailabilityEndpoints
                         continue;
                     }
 
-                    if (me == person.EmployeeId || await Endpoints.Allows(auth, user, new EmployeeResource(person.EmployeeId), AbsencePrivileges.ReadReason))
-                    {
-                        result.AddRange(items.Select(i => new StoreUnavailabilityDto(person.Name, Full(i))));
-                    }
-                    else if (availability)
-                    {
-                        result.AddRange(Colleague(person.EmployeeId, items).Select(p => new StoreUnavailabilityDto(person.Name, p)));
-                    }
+                    // Decision 62: outside the schedule only "absent", for everybody (also supervisors, HR and the person themself); the kind is in the person's own view.
+                    result.AddRange(Colleague(person.EmployeeId, items).Select(p => new StoreUnavailabilityDto(person.Name, p)));
                 }
 
                 return Results.Ok(result);

@@ -41,7 +41,7 @@ const kind = (over: Partial<UnavailabilityKind> = {}): UnavailabilityKind => ({
 const problem = (title: string, status = 409) => new HttpErrorResponse({ status, error: { title } });
 
 describe('TeamAbsencesPage', () => {
-  let api: Record<'stores' | 'store' | 'people' | 'mine' | 'kinds' | 'add' | 'remove', ReturnType<typeof vi.fn>>;
+  let api: Record<'stores' | 'store' | 'people' | 'person' | 'mine' | 'kinds' | 'add' | 'remove', ReturnType<typeof vi.fn>>;
   const privileges = signal(grant('absence:read-availability'));
   const mainStoreId = signal<string | null>(null);
   let fixture: ComponentFixture<TeamAbsencesPage>;
@@ -90,6 +90,7 @@ describe('TeamAbsencesPage', () => {
     api = {
       stores: vi.fn().mockResolvedValue(stores),
       people: vi.fn().mockResolvedValue([]),
+      person: vi.fn().mockResolvedValue([]),
       store: vi.fn().mockResolvedValue([row('Erika Mustermann'), row('Erika Mustermann', { from: '2026-11-10', to: '2026-11-10', kind: 'URLAUB' })]),
       mine: vi.fn().mockResolvedValue([period({ from: '2026-10-01', to: '2026-10-02', kind: 'URLAUB' }), period()]),
       kinds: vi.fn().mockResolvedValue([kind(), kind({ id: 'k2', code: 'KRANK', description: 'Krank', isSystem: true })]),
@@ -100,17 +101,17 @@ describe('TeamAbsencesPage', () => {
 
   afterEach(() => vi.useRealTimers());
 
-  it('loads the first store for the current month and shows the colours with letters', async () => {
+  it('loads the first store for the current month and shows only "Abwesend", whatever the service sends (decision 62)', async () => {
     await create();
 
     expect(api['store']).toHaveBeenCalledWith('s1', '2026-11-01', '2026-11-30');
     expect(q('[data-testid="month"]')!.textContent).toContain('November 2026');
     expect(qa('[data-testid="person-row"]').length).toBe(1);
     const cells = qa('[data-testid="cell"]');
-    expect(cells.filter((c) => c.dataset['kind'] === 'sick').length).toBe(3);
-    expect(cells.filter((c) => c.dataset['kind'] === 'vacation').length).toBe(1);
-    expect(cells[0].getAttribute('aria-label')).toBe('Krank');
-    expect(qa('[data-testid="legend"] li').length).toBe(5);
+    expect(cells.length).toBe(4);
+    expect(cells.every((c) => c.dataset['kind'] === 'unavailable' && c.getAttribute('aria-label') === 'Abwesend')).toBe(true);
+    expect(qa('[data-testid="legend"] li').map((l) => l.textContent!.trim())).toEqual(['A Abwesend']);
+    expect(root.textContent).not.toContain('Krank');
   });
 
   it('shows a row for every active person of the store, also those without an entry', async () => {
@@ -148,12 +149,13 @@ describe('TeamAbsencesPage', () => {
     expect(cells.every((c) => c.dataset['kind'] === 'unavailable' && c.getAttribute('aria-label') === 'Abwesend')).toBe(true);
   });
 
-  it('shows another kind with its description when the viewer may see it', async () => {
+  it('does not show another kind with its description, not even to someone who may see it', async () => {
     api['store'].mockResolvedValue([row('Ben Beispiel', { kind: 'SOND', description: 'Sonderurlaub' })]);
     await create();
 
-    expect(qa('[data-testid="cell"]')[0].dataset['kind']).toBe('other');
-    expect(qa('[data-testid="cell"]')[0].getAttribute('aria-label')).toBe('Sonderurlaub');
+    expect(qa('[data-testid="cell"]')[0].dataset['kind']).toBe('unavailable');
+    expect(qa('[data-testid="cell"]')[0].getAttribute('aria-label')).toBe('Abwesend');
+    expect(root.textContent).not.toContain('Sonderurlaub');
   });
 
   it('goes to the next and previous month and asks again', async () => {
@@ -272,9 +274,11 @@ describe('TeamAbsencesPage', () => {
   describe('HR entries', () => {
     beforeEach(() => {
       privileges.set(grant('absence:read-reason', 'unavailability:create', 'unavailability:delete'));
-      api['store'].mockResolvedValue([
-        row('Erika Mustermann', { id: 'm1', kind: 'SOND', description: 'Sonderurlaub', origin: 'Manual', afterExit: true }),
-        row('Erika Mustermann', { id: null, origin: 'Absence' }),
+      // The team view shows "absent" only; HR's entries come from the full view of the chosen person.
+      api['store'].mockResolvedValue([row('Erika Mustermann', { kind: null, description: null, id: null, origin: null })]);
+      api['person'].mockResolvedValue([
+        period({ id: 'm1', kind: 'SOND', description: 'Sonderurlaub', origin: 'Manual', afterExit: true }),
+        period({ id: null, origin: 'Absence' }),
       ]);
     });
 

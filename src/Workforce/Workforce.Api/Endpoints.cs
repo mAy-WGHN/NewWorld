@@ -114,11 +114,7 @@ public static class Endpoints
                 var result = new List<StoreAbsenceDto>();
                 foreach (var a in rows)
                 {
-                    if (await Allows(auth, user, new EmployeeResource(a.EmployeeId), AbsencePrivileges.ReadReason))
-                    {
-                        result.Add(new StoreAbsenceDto(a.EmployeeId, people[a.EmployeeId].Name, a.From, a.To, a.Status.ToString(), a.Type.ToString()));
-                    }
-                    else if (availability && a.Status is AbsenceStatus.Reported or AbsenceStatus.Approved)
+                    if (a.Status is AbsenceStatus.Reported or AbsenceStatus.Approved)
                     {
                         // Sickness (Reported) and vacation (Approved) look the same, and pending requests are not shown at all.
                         result.Add(new StoreAbsenceDto(a.EmployeeId, people[a.EmployeeId].Name, a.From, a.To, "Absent", null));
