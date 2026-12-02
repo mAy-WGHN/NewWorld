@@ -98,7 +98,6 @@ export const routes: Routes = [
       { path: 'areas', component: AreasPage, title: 'Alle Bereiche' },
       { path: 'favorites', component: FavoritesPage, title: 'Favoriten' },
       { path: 'settings', loadComponent: () => import('./features/settings/settings.page').then((m) => m.SettingsPage), title: 'Einstellungen' },
-      { path: 'help', component: PlaceholderPage, title: 'Hilfe', data: { title: 'Hilfe', about: 'Anleitungen und Ansprechpersonen.' } },
       ...areaRoutes,
       ...manageRoutes,
       {

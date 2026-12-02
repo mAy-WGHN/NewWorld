@@ -173,9 +173,11 @@ describe('Shell', () => {
   it('has the fixed entries of the side bar', async () => {
     await create();
 
-    for (const label of ['Startseite', 'Alle Bereiche', 'Favoriten', 'Hilfe']) {
+    for (const label of ['Startseite', 'Alle Bereiche', 'Favoriten']) {
       expect(root.querySelector('.side')!.textContent).toContain(label);
     }
+    expect(root.querySelector('.side')!.textContent).not.toContain('Hilfe');
+    expect(root.querySelector('.side a[href="/help"]')).toBeNull();
   });
 
   const sideLinks = () => [...root.querySelectorAll('.side a')].map((a) => ({ text: (a.querySelector('.mdc-list-item__primary-text') ?? a).textContent?.trim() ?? '', href: a.getAttribute('href') }));
