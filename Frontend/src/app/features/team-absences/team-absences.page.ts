@@ -1,5 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
+import { ProfileService } from '../../core/profile.service';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { problemTitle } from '../absences/absence-models';
 import {
@@ -37,7 +38,7 @@ type View = 'team' | 'mine';
 
 /**
  * "Team-Abwesenheiten": who is not available when, as a month grid per store (rows = people, columns = days), and the own timeline. What a
- * viewer sees of a period (the kind or only "nicht verfügbar") is decided by the service; the grid shows exactly what it sends. HR (with
+ * viewer sees of a period (the kind, or only "abwesend": that is all colleagues see, decision 62) is decided by the service; the grid shows exactly what it sends. HR (with
  * `unavailability:create` / `unavailability:delete`) can also enter and delete entries; the service enforces the reach.
  */
 @Component({
@@ -48,6 +49,7 @@ type View = 'team' | 'mine';
 export class TeamAbsencesPage {
   private readonly api = inject(TeamAbsencesApi);
   private readonly auth = inject(AuthService);
+  private readonly profile = inject(ProfileService);
 
   protected readonly canCreate = computed(() => this.auth.privileges().has('unavailability:create'));
   protected readonly canDelete = computed(() => this.auth.privileges().has('unavailability:delete'));
@@ -134,6 +136,7 @@ export class TeamAbsencesPage {
     await this.load();
   }
 
+  /** The stores the person may look at: those of the two privileges, plus the own main store for everybody (the privilege `absence:read-team-own`). */
   private allowedStores(all: StoreOption[]): StoreOption[] {
     const privileges = this.auth.privileges();
     const grants = ['absence:read-availability', 'absence:read-reason'].map((k) => privileges.get(k)).filter((g) => !!g);
@@ -141,6 +144,10 @@ export class TeamAbsencesPage {
       return all;
     }
     const ids = new Set(grants.flatMap((g) => g.storeIds));
+    const own = privileges.has('absence:read-team-own') ? this.profile.mainStoreId() : null;
+    if (own) {
+      ids.add(own);
+    }
     return all.filter((s) => ids.has(s.id));
   }
 

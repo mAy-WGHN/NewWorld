@@ -16,7 +16,7 @@ import {
   officeHourEntries,
   quizEntries,
   taskEntries,
-  teamVacationEntries,
+  teamAbsenceEntries,
   tileOf,
   trainingEntries,
   vacationEntries,
@@ -103,31 +103,31 @@ describe('deadlines', () => {
   });
 });
 
-describe('teamVacationEntries', () => {
-  const row = (employeeId: string, name: string, kind: string | null, from: string, to: string | null) => ({ employeeName: name, period: { employeeId, from, to, status: 'Approved', kind } });
+describe('teamAbsenceEntries', () => {
+  const row = (employeeId: string, name: string, kind: string | null, from: string, to: string | null) => ({ employeeName: name, period: { employeeId, from, to, status: 'Unavailable', kind } });
 
-  it('shows the vacation of the others and leaves out the own, other kinds, what is over and open ends', () => {
-    const result = teamVacationEntries(
+  it('shows who is absent as "abwesend" only, whatever the kind, and leaves out the own and what is over', () => {
+    const result = teamAbsenceEntries(
       [
-        row('e2', 'Ben Beispiel', 'URLAUB', '2026-11-09', '2026-11-13'),
-        row('e1', 'Ich selbst', 'URLAUB', '2026-11-09', '2026-11-13'),
+        row('e2', 'Ben Beispiel', null, '2026-11-09', '2026-11-13'),
         row('e3', 'Rita Revisorin', 'KRANK', '2026-11-09', '2026-11-13'),
-        row('e4', 'Vor Tagen', 'URLAUB', '2026-10-01', '2026-10-05'),
-        row('e5', 'Ohne Art', null, '2026-11-09', '2026-11-13'),
-        row('e6', 'Offen', 'URLAUB', '2026-11-09', null),
+        row('e1', 'Ich selbst', null, '2026-11-09', '2026-11-13'),
+        row('e4', 'Vor Tagen', null, '2026-10-01', '2026-10-05'),
+        row('e6', 'Offen', null, '2026-11-09', null),
       ],
       TODAY,
       'e1',
     );
 
-    expect(result).toHaveLength(1);
-    expect(result[0]).toMatchObject({ kind: 'team-vacation', title: 'Ben Beispiel: Urlaub', detail: '09.11.2026 – 13.11.2026', link: '/team-absences', date: '2026-11-09', endDate: '2026-11-13' });
+    expect(result.map((e) => e.title)).toEqual(['Ben Beispiel: abwesend', 'Rita Revisorin: abwesend', 'Offen: abwesend']);
+    expect(result[0]).toMatchObject({ kind: 'team-absence', detail: '09.11.2026 – 13.11.2026', link: '/team-absences', date: '2026-11-09', endDate: '2026-11-13', note: '' });
+    expect(JSON.stringify(result)).not.toContain('KRANK'); // a kind that is sent is never passed on
   });
 });
 
 describe('kinds', () => {
   it('are the same everywhere: only the vacation of the team is about others, and the deadlines are marked', () => {
-    expect(AGENDA_KINDS.filter((k) => KIND_META[k].team)).toEqual(['team-vacation']);
+    expect(AGENDA_KINDS.filter((k) => KIND_META[k].team)).toEqual(['team-absence']);
     expect(AGENDA_KINDS.filter((k) => KIND_META[k].deadline)).toEqual(['quiz', 'training', 'it-check', 'task']);
     for (const kind of AGENDA_KINDS) {
       expect(KIND_META[kind].label.length).toBeGreaterThan(0);

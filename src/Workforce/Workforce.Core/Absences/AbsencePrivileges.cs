@@ -17,6 +17,9 @@ public static class AbsencePrivileges
     /// <summary>Sees that colleagues are absent ("abwesend"), nothing more.</summary>
     public const string ReadAvailability = "absence:read-availability";
 
+    /// <summary>Sees who of the own main store is absent ("Abwesend", nothing more): for every employee, no reach needed (the reach is the own main store).</summary>
+    public const string ReadTeamOwn = "absence:read-team-own";
+
     /// <summary>
     /// Full view: period, status and type (sickness/vacation): the person themself, supervisors and HR. There is deliberately no
     /// level in between: the status of a sick note ("reported") would reveal the type.
@@ -48,7 +51,8 @@ public static class AbsencePrivileges
         (ReadOwn, false, "Eigene Abwesenheiten und das eigene Urlaubskonto ansehen."),
         (CreateOwn, false, "Eine eigene Krankmeldung erfassen oder Urlaub beantragen."),
         (UpdateOwn, false, "Einen eigenen Urlaubsantrag zurückziehen oder eine offene Krankmeldung beenden."),
-        (ReadAvailability, true, "Sehen, dass Kolleginnen und Kollegen der Filiale abwesend sind – ohne Grund und ohne Art."),
+        (ReadAvailability, true, "Sehen, dass Kolleginnen und Kollegen der Filialen in der Reichweite abwesend sind – nur als „Abwesend“, ohne Grund und ohne Art."),
+        (ReadTeamOwn, false, "Sehen, wer in der eigenen Hauptfiliale abwesend ist – nur als „Abwesend“, ohne Grund und ohne Art (Rolle „Public User“: jede Person einer Filiale)."),
         (ReadReason, true, "Zeitraum, Status und Art (Krank oder Urlaub) der Abwesenheiten von Personen in der Reichweite sehen (Vorgesetzte, HR)."),
         (ReadSync, true, "Den Übertragungsstatus der Abwesenheiten nach Business Central sehen."),
         (Create, true, "Krankmeldungen für Mitarbeitende in der Reichweite erfassen."),

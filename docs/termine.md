@@ -24,9 +24,9 @@ Alles mit einem Datum in der Zukunft, das mich betrifft, an einem Ort: als Karte
 | Schulung | offene Zuweisung, nicht überfällig | `training:take-own` | ja |
 | Sicherheitscheck | offener Monat, vor dem Fälligkeitstag | `itcheck:submit` | ja |
 | Aufgabe | Aufgaben zu Eintritt und Austritt, nicht überfällig | jede Person | ja |
-| Urlaub im Team | Urlaub der Kolleginnen und Kollegen, nächste 14 Tage | `absence:read-availability` oder `absence:read-reason` (Leitungen) | nein |
+| Abwesenheiten im Team | Wer in den Filialen der Reichweite abwesend ist, nächste 14 Tage, nur „Name: abwesend“ (kein Grund) | `absence:read-availability` oder `absence:read-reason` (Leitungen) | nein |
 
-**Team:** Bei begrenzter Reichweite werden die Filialen der Reichweite gefragt (höchstens drei), bei weiter Reichweite die Hauptfiliale. Der eigene Urlaub steht dort nicht doppelt. Es steht nur der Urlaub, keine Krankheit und keine anderen Gründe.
+**Team:** Bei begrenzter Reichweite werden die Filialen der Reichweite gefragt (höchstens drei), bei weiter Reichweite die Hauptfiliale. Die eigenen Abwesenheiten stehen dort nicht doppelt. Es steht nur „abwesend“, nie ein Grund (Entscheidung 62).
 
 ## Anzeige
 

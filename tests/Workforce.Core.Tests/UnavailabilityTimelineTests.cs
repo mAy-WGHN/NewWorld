@@ -138,19 +138,26 @@ public class UnavailabilityTimelineTests
     }
 
     [Fact]
-    public void Colleagues_see_sickness_vacation_and_KU_by_kind_and_the_rest_neutral_and_merged()
+    public void Colleagues_see_no_kind_at_all_only_that_the_person_is_absent_with_the_periods_merged()
     {
         var sick = Sick("2026-08-01", "2026-08-20");
         var ku = Entry("KRANK I URLAUB", "2026-08-05", "2026-08-10", EntrySource.System, sick.Id);
         var items = UnavailabilityTimeline.Build(
             Erika, [sick, Vacation("2026-09-01", "2026-09-05")], [ku, Entry("REHA", "2026-10-01", "2026-10-02"), Entry("FREI", "2026-10-03", "2026-10-03")], Kinds);
 
-        UnavailabilityTimeline.ForColleagues(items).Select(c => (c.KindCode, c.From, c.To)).ShouldBe([
-            ("KRANK", D("2026-08-01"), (DateOnly?)D("2026-08-04")),
-            ("KRANK I URLAUB", D("2026-08-05"), D("2026-08-10")),
-            ("KRANK", D("2026-08-11"), D("2026-08-20")),
-            ("URLAUB", D("2026-09-01"), D("2026-09-05")),
-            (null, D("2026-10-01"), D("2026-10-03"))]);
+        var view = UnavailabilityTimeline.ForColleagues(items);
+
+        view.Select(c => (c.From, c.To)).ShouldBe([
+            (D("2026-08-01"), (DateOnly?)D("2026-08-20")), // sickness and KU: one period
+            (D("2026-09-01"), D("2026-09-05")),
+            (D("2026-10-01"), D("2026-10-03"))]); // REHA and FREI touch
+        view.ShouldAllBe(c => c.KindCode == null && c.KindDescription == null && c.ScheduleSymbol == null);
+    }
+
+    [Fact]
+    public void Colleagues_see_nothing_for_a_person_without_periods()
+    {
+        UnavailabilityTimeline.ForColleagues([]).ShouldBeEmpty();
     }
 
     [Fact]

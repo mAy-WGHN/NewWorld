@@ -124,9 +124,9 @@ describe('the agenda', () => {
 
     it('reads the choice again and ignores what is not a kind', () => {
       configure();
-      localStorage.setItem('nw.agenda.hidden', JSON.stringify(['team-vacation', 'nonsense', 3]));
+      localStorage.setItem('nw.agenda.hidden', JSON.stringify(['team-absence', 'nonsense', 3]));
 
-      expect(new AgendaPreferences().hidden()).toEqual(['team-vacation']);
+      expect(new AgendaPreferences().hidden()).toEqual(['team-absence']);
       localStorage.setItem('nw.agenda.hidden', 'kaputt');
       expect(new AgendaPreferences().hidden()).toEqual([]);
     });
@@ -137,11 +137,11 @@ describe('the agenda', () => {
       expect(agenda.kinds()).toEqual(['vacation', 'office-hours', 'quiz', 'training', 'it-check', 'task']);
 
       privileges.set(grant({ key: 'absence:read-availability' }));
-      expect(agenda.kinds()).toEqual(['office-hours', 'task', 'team-vacation']);
+      expect(agenda.kinds()).toEqual(['office-hours', 'task', 'team-absence']);
     });
 
-    describe('the vacation of the team (leaders)', () => {
-      const row = (employeeId: string, name: string) => ({ employeeName: name, period: { employeeId, from: plus(3), to: plus(5), status: 'Approved', kind: 'URLAUB' } });
+    describe('the absences of the team (leaders)', () => {
+      const row = (employeeId: string, name: string) => ({ employeeName: name, period: { employeeId, from: plus(3), to: plus(5), status: 'Unavailable', kind: null } });
 
       it('asks the stores of a limited reach, at most three, for the next two weeks, and leaves out the own vacation', async () => {
         configure();
@@ -153,7 +153,7 @@ describe('the agenda', () => {
 
         expect(apis.team['store']).toHaveBeenCalledTimes(3);
         expect(apis.team['store']).toHaveBeenCalledWith('s1', todayIso(), plus(TEAM_DAYS));
-        expect(agenda.all().filter((e) => e.kind === 'team-vacation').map((e) => e.title)).toEqual(['Ben Beispiel: Urlaub', 'Ben Beispiel: Urlaub', 'Ben Beispiel: Urlaub']);
+        expect(agenda.all().filter((e) => e.kind === 'team-absence').map((e) => e.title)).toEqual(['Ben Beispiel: abwesend', 'Ben Beispiel: abwesend', 'Ben Beispiel: abwesend']);
       });
 
       it('asks only the main store for a wide reach, and nothing without one', async () => {
@@ -177,9 +177,9 @@ describe('the agenda', () => {
         const agenda = TestBed.inject(AgendaService);
         await agenda.load();
 
-        TestBed.inject(AgendaPreferences).toggle('team-vacation');
+        TestBed.inject(AgendaPreferences).toggle('team-absence');
 
-        expect(agenda.entries().map((e) => e.kind)).not.toContain('team-vacation');
+        expect(agenda.entries().map((e) => e.kind)).not.toContain('team-absence');
       });
     });
   });
@@ -316,12 +316,12 @@ describe('the agenda', () => {
       privileges.set(grant({ key: 'absence:read-own' }, { key: 'absence:read-availability' }));
       const { fixture, root } = await settings();
 
-      expect([...root.querySelectorAll('mat-checkbox')].map((c) => c.getAttribute('data-kind'))).toEqual(['vacation', 'office-hours', 'task', 'team-vacation']);
+      expect([...root.querySelectorAll('mat-checkbox')].map((c) => c.getAttribute('data-kind'))).toEqual(['vacation', 'office-hours', 'task', 'team-absence']);
       expect(root.textContent).toContain('Für mein Team');
 
-      root.querySelector<HTMLInputElement>('mat-checkbox[data-kind="team-vacation"] input')!.click();
+      root.querySelector<HTMLInputElement>('mat-checkbox[data-kind="team-absence"] input')!.click();
       await settle(fixture);
-      expect(TestBed.inject(AgendaPreferences).hidden()).toEqual(['team-vacation']);
+      expect(TestBed.inject(AgendaPreferences).hidden()).toEqual(['team-absence']);
     });
 
     it('does not show the team to somebody who is no leader', async () => {
@@ -329,7 +329,7 @@ describe('the agenda', () => {
       const { root } = await settings();
 
       expect(root.textContent).not.toContain('Für mein Team');
-      expect(root.querySelector('mat-checkbox[data-kind="team-vacation"]')).toBeNull();
+      expect(root.querySelector('mat-checkbox[data-kind="team-absence"]')).toBeNull();
     });
   });
 });

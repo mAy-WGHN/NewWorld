@@ -8,7 +8,7 @@ import { UnavailabilityPeriod } from '../team-absences/team-absences-models';
 import { MyTraining } from '../trainings/trainings.api';
 
 /** What a date in "Meine Termine und Fristen" is about (decision 61). */
-export type AgendaKind = 'vacation' | 'office-hours' | 'quiz' | 'training' | 'it-check' | 'task' | 'team-vacation';
+export type AgendaKind = 'vacation' | 'office-hours' | 'quiz' | 'training' | 'it-check' | 'task' | 'team-absence';
 
 export type AgendaTone = 'blue' | 'orange' | 'purple' | 'green';
 
@@ -33,7 +33,7 @@ export const KIND_META: Record<AgendaKind, AgendaKindMeta> = {
   training: { label: 'Schulung', icon: 'workspace_premium', tone: 'purple', requires: ['training:take-own'], team: false, deadline: true, description: 'Fristen deiner Schulungen.' },
   'it-check': { label: 'Sicherheitscheck', icon: 'shield', tone: 'blue', requires: ['itcheck:submit'], team: false, deadline: true, description: 'Die Frist des monatlichen Sicherheitschecks.' },
   task: { label: 'Aufgabe', icon: 'task_alt', tone: 'blue', team: false, deadline: true, description: 'Fristen deiner Aufgaben zu Eintritt und Austritt.' },
-  'team-vacation': { label: 'Urlaub im Team', icon: 'groups', tone: 'green', requires: ['absence:read-availability', 'absence:read-reason'], team: true, deadline: false, description: 'Urlaub der Kolleginnen und Kollegen deiner Filialen in den nächsten zwei Wochen.' },
+  'team-absence': { label: 'Abwesenheiten im Team', icon: 'groups', tone: 'green', requires: ['absence:read-availability', 'absence:read-reason'], team: true, deadline: false, description: 'Wer in deinen Filialen in den nächsten zwei Wochen abwesend ist (nur „Abwesend“, ohne Grund).' },
 };
 
 export const AGENDA_KINDS = Object.keys(KIND_META) as AgendaKind[];
@@ -134,11 +134,14 @@ export function taskEntries(tasks: readonly MyTask[], today: string): AgendaEntr
     .map((t) => entry('task', t.itemId, '/tasks', t.dueOn, { title: t.title, detail: `bis ${formatDate(t.dueOn)}`, note: `${t.kind === 'onboarding' ? 'Eintritt' : 'Austritt'}: ${t.personName}` }));
 }
 
-/** Vacation of the team (leaders): the periods of the kind vacation that are running or still to come, without the own ones. */
-export function teamVacationEntries(rows: readonly { employeeName: string; period: UnavailabilityPeriod }[], today: string, ownId: string | null): AgendaEntry[] {
+/**
+ * Absences of the team (leaders): who is absent, as "abwesend" only (decision 62: no kind, not even vacation), for the periods that are running or still to come, without the own ones.
+ * What the service sends for colleagues has no kind; a person with the reason privilege would get one, which is ignored here on purpose.
+ */
+export function teamAbsenceEntries(rows: readonly { employeeName: string; period: UnavailabilityPeriod }[], today: string, ownId: string | null): AgendaEntry[] {
   return rows
-    .filter((r) => /urlaub/i.test(r.period.kind ?? '') && r.period.employeeId !== ownId && r.period.to !== null && r.period.to >= today)
-    .map((r) => entry('team-vacation', `${r.period.employeeId}:${r.period.from}`, '/team-absences', r.period.from, { title: `${r.employeeName}: Urlaub`, detail: formatPeriod(r.period.from, r.period.to), endDate: r.period.to }));
+    .filter((r) => r.period.employeeId !== ownId && (r.period.to === null || r.period.to >= today))
+    .map((r) => entry('team-absence', `${r.period.employeeId}:${r.period.from}`, '/team-absences', r.period.from, { title: `${r.employeeName}: abwesend`, detail: formatPeriod(r.period.from, r.period.to), endDate: r.period.to }));
 }
 
 // ---------------------------------------------------------------- grouping

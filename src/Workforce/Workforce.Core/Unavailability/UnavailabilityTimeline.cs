@@ -114,19 +114,11 @@ public static class UnavailabilityTimeline
     }
 
     /// <summary>
-    /// The view for colleagues who see the same schedule (the availability privilege): what the schedule shows anyway, i.e. sickness, vacation and KU,
-    /// by kind; every other kind only as "not available", with touching and overlapping periods of those merged (no kind guessable from a split).
+    /// The view for colleagues (decision 62): <b>only that the person is absent</b>, whatever the kind (also sickness, vacation and KU): touching and overlapping periods are merged, so no kind can
+    /// be guessed from a split. The kind is for the person, HR and supervisors (the reason privilege).
     /// </summary>
-    public static IReadOnlyList<ColleagueItem> ForColleagues(IEnumerable<UnavailabilityItem> items)
-    {
-        var list = items.ToList();
-        var shown = list.Where(IsShownToColleagues).Select(i => new ColleagueItem(i.From, i.To, i.KindCode, i.KindDescription, i.ScheduleSymbol));
-        var neutral = Neutralise(list.Where(i => !IsShownToColleagues(i))).Select(p => new ColleagueItem(p.From, p.To, null, null, null));
-        return [.. shown.Concat(neutral).OrderBy(i => i.From).ThenBy(i => i.KindCode, StringComparer.Ordinal)];
-    }
-
-    private static bool IsShownToColleagues(UnavailabilityItem item) =>
-        item.KindCode is UnavailabilityKinds.Sickness or UnavailabilityKinds.Vacation or UnavailabilityKinds.SickInVacation;
+    public static IReadOnlyList<ColleagueItem> ForColleagues(IEnumerable<UnavailabilityItem> items) =>
+        [.. Neutralise(items).Select(p => new ColleagueItem(p.From, p.To, null, null, null))];
 
     private static UnavailabilityItem Item(Guid id, Guid employeeId, DateOnly from, DateOnly? to, UnavailabilityKind kind, UnavailabilityOrigin origin) =>
         new(id, employeeId, from, to, kind.Code, kind.Description, kind.PaidTime, kind.ScheduleSymbol, origin);

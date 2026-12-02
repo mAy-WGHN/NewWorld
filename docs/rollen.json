@@ -20,7 +20,8 @@
         "officehours:request-own",
         "news:read-own",
         "training:take-own",
-        "changecount:submit-own"
+        "changecount:submit-own",
+        "absence:read-team-own"
       ]
     },
     {

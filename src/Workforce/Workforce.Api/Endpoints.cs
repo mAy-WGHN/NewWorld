@@ -90,7 +90,7 @@ public static class Endpoints
         api.MapGet("/stores/{storeId:guid}/absences", async (
                 Guid storeId, DateOnly? from, DateOnly? to, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, AbsenceService service, CancellationToken ct) =>
             {
-                var availability = await Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadAvailability);
+                var availability = await Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadAvailability) || await Endpoints.SeesOwnStoreAsync(auth, user, db, storeId, ct);
                 var detail = await Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadReason);
                 if (!availability && !detail)
                 {
@@ -484,6 +484,15 @@ public static class Endpoints
 
     internal static async Task<bool> Allows(IAuthorizationService auth, ClaimsPrincipal user, object resource, string privilege) =>
         (await auth.AuthorizeAsync(user, resource, AppPolicies.Privilege(privilege))).Succeeded;
+
+    /// <summary>
+    /// Whether the person may see who of the store is absent because it is their own main store (the privilege <see cref="AbsencePrivileges.ReadTeamOwn"/> held by every employee). The
+    /// view is "absent" only, like that of the availability privilege.
+    /// </summary>
+    internal static async Task<bool> SeesOwnStoreAsync(IAuthorizationService auth, ClaimsPrincipal user, WorkforceDbContext db, Guid storeId, CancellationToken ct) =>
+        Me(user) is { } me
+        && await Allows(auth, user, new object(), AbsencePrivileges.ReadTeamOwn)
+        && await db.People.AsNoTracking().AnyAsync(p => p.EmployeeId == me && p.HomeStoreId == storeId, ct);
 
     internal static Guid? Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
 }

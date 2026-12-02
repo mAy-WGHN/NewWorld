@@ -9,7 +9,7 @@ import { OfficeHoursApi } from '../office-hours/office-hours.api';
 import { QuizApi } from '../quiz/quiz.api';
 import { TeamAbsencesApi } from '../team-absences/team-absences.api';
 import { TrainingsApi } from '../trainings/trainings.api';
-import { AGENDA_KINDS, AgendaEntry, AgendaKind, KIND_META, groupEntries, itCheckEntries, officeHourEntries, quizEntries, taskEntries, teamVacationEntries, trainingEntries, vacationEntries } from './agenda-models';
+import { AGENDA_KINDS, AgendaEntry, AgendaKind, KIND_META, groupEntries, itCheckEntries, officeHourEntries, quizEntries, taskEntries, teamAbsenceEntries, trainingEntries, vacationEntries } from './agenda-models';
 
 const KEY = 'nw.agenda.hidden';
 
@@ -96,7 +96,7 @@ export class AgendaService {
       can('training') ? this.trainings.mine().then((list) => trainingEntries(list, today)) : Promise.resolve([]),
       can('it-check') ? this.itCheck.mine().then((info) => itCheckEntries(info, today)) : Promise.resolve([]),
       this.checklists.myTasks().then((list) => taskEntries(list, today)),
-      can('team-vacation') ? this.teamEntries(today) : Promise.resolve([]),
+      can('team-absence') ? this.teamEntries(today) : Promise.resolve([]),
     ];
     const results = await Promise.allSettled(jobs);
     this.all.set(results.flatMap((r) => (r.status === 'fulfilled' ? r.value : [])));
@@ -112,6 +112,6 @@ export class AgendaService {
     until.setDate(until.getDate() + TEAM_DAYS);
     const to = todayIso(until);
     const lists = await Promise.all(stores.map((id) => this.team.store(id, today, to).catch(() => [])));
-    return teamVacationEntries(lists.flat(), today, this.auth.employeeId());
+    return teamAbsenceEntries(lists.flat(), today, this.auth.employeeId());
   }
 }

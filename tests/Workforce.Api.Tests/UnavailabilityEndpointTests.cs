@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Shared.Testing;
 using Workforce.Api;
+using Workforce.Core.Absences;
 using Workforce.Core.Unavailability;
 using Workforce.Infrastructure;
 using static Workforce.Api.Tests.WorkforceApi;
@@ -226,15 +227,15 @@ public sealed class UnavailabilityEndpointTests(PostgresFixture postgres) : ICla
             ("URLAUB", new DateOnly(2026, 11, 6), new DateOnly(2026, 11, 13))]);
         own.Select(i => i.ScheduleSymbol).ShouldBe(["U", "KU", "U"]);
 
-        // The colleague sees what the schedule shows: vacation and KU as such, but nothing that is not shown (no id, no origin).
+        // The colleague sees only that Erika is absent (one period, no kind, not even vacation or KU), and nothing else (no id, no origin).
         var colleague = await api.GetAsync<List<UnavailabilityDto>>($"/api/employees/{Erika}/unavailabilities", Ben);
-        colleague.Select(i => (i.Kind, i.ScheduleSymbol)).ShouldBe([("URLAUB", "U"), ("KRANK I URLAUB", "KU"), ("URLAUB", "U")]);
+        colleague.Select(i => (i.From, i.To, i.Kind, i.ScheduleSymbol)).ShouldBe([(new DateOnly(2026, 11, 2), (DateOnly?)new DateOnly(2026, 11, 13), (string?)null, (string?)null)]);
         colleague.ShouldAllBe(i => i.Id == null && i.Origin == null && i.PaidTime == null);
         (await api.SendAsync(HttpMethod.Get, $"/api/employees/{Erika}/unavailabilities", Lena)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // not in this schedule: nothing
     }
 
     [Fact]
-    public async Task Colleagues_see_sickness_by_name_but_every_other_kind_only_as_unavailable()
+    public async Task Colleagues_see_no_kind_at_all_not_even_sickness_only_that_the_person_is_absent()
     {
         await using var api = await StartAsync(postgres);
         await api.PostAbsenceAsync("/api/me/absences/sick", Erika, new ReportSickRequest(new DateOnly(2026, 10, 23), new DateOnly(2026, 10, 24), "First"));
@@ -244,8 +245,43 @@ public sealed class UnavailabilityEndpointTests(PostgresFixture postgres) : ICla
         var colleague = await api.GetAsync<List<UnavailabilityDto>>($"/api/employees/{Erika}/unavailabilities", Ben);
 
         colleague.Select(i => (i.From, i.To, i.Kind)).ShouldBe([
-            (new DateOnly(2026, 10, 23), (DateOnly?)new DateOnly(2026, 10, 24), (string?)"KRANK"),
-            (new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 4), null)]); // REHA and FREI touch: one neutral period
+            (new DateOnly(2026, 10, 23), (DateOnly?)new DateOnly(2026, 10, 24), (string?)null),
+            (new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 4), null)]); // REHA and FREI touch: one period
+    }
+
+    [Fact]
+    public async Task Every_employee_sees_who_of_the_own_main_store_is_absent_as_absent_only_and_nothing_of_other_stores()
+    {
+        await using var api = await StartAsync(postgres);
+        await api.PostAbsenceAsync("/api/me/absences/sick", Ben, new ReportSickRequest(new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 3), "First"));
+        await EnterAsync(api, Hanna, Max, (await KindAsync(api, "REHA")).Id, "2026-11-10", "2026-11-12");
+        api.Grant(Erika, new TestGrant(AbsencePrivileges.ReadTeamOwn)); // no reach, no other privilege: the own store comes from the main store
+        var url = $"/api/stores/{StoreA}/unavailabilities?from=2026-11-01&to=2026-11-30";
+
+        var rows = await api.GetAsync<List<StoreUnavailabilityDto>>(url, Erika);
+
+        rows.Select(r => (r.EmployeeName, r.Period.From, r.Period.To, r.Period.Kind)).ShouldBe([
+            ("Ben Beispiel", new DateOnly(2026, 11, 2), (DateOnly?)new DateOnly(2026, 11, 3), (string?)null),
+            ("Max Leiter", new DateOnly(2026, 11, 10), new DateOnly(2026, 11, 12), null)]);
+        (await api.GetAsync<List<StorePersonDto>>($"/api/stores/{StoreA}/people", Erika)).Select(p => p.Name).ShouldBe(["Ben Beispiel", "Erika Mustermann", "Max Leiter"]);
+
+        // Another store: nothing, not even its people. Without the privilege: nothing, either.
+        (await api.SendAsync(HttpMethod.Get, $"/api/stores/{StoreB}/unavailabilities?from=2026-11-01&to=2026-11-30", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await api.SendAsync(HttpMethod.Get, $"/api/stores/{StoreB}/people", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await api.SendAsync(HttpMethod.Get, url, Lena)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // main store B
+        (await api.SendAsync(HttpMethod.Get, url, Sven)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // no main store
+    }
+
+    [Fact]
+    public async Task The_own_view_of_a_store_also_shows_the_own_periods_in_full()
+    {
+        await using var api = await StartAsync(postgres);
+        await EnterAsync(api, Hanna, Erika, (await KindAsync(api, "REHA")).Id, "2026-11-10", "2026-11-12");
+        api.Grant(Erika, new TestGrant(AbsencePrivileges.ReadTeamOwn));
+
+        var own = (await api.GetAsync<List<StoreUnavailabilityDto>>($"/api/stores/{StoreA}/unavailabilities?from=2026-11-01&to=2026-11-30", Erika)).Single();
+
+        own.Period.Kind.ShouldBe("REHA"); // the person knows their own reason
     }
 
     [Fact]

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { AuthService } from '../../core/auth/auth.service';
+import { ProfileService } from '../../core/profile.service';
 import { PrivilegeGrant, PrivilegeSet } from '../../core/auth/privileges';
 import {
   StoreUnavailability,
@@ -42,11 +43,12 @@ const problem = (title: string, status = 409) => new HttpErrorResponse({ status,
 describe('TeamAbsencesPage', () => {
   let api: Record<'stores' | 'store' | 'people' | 'mine' | 'kinds' | 'add' | 'remove', ReturnType<typeof vi.fn>>;
   const privileges = signal(grant('absence:read-availability'));
+  const mainStoreId = signal<string | null>(null);
   let fixture: ComponentFixture<TeamAbsencesPage>;
   let root: HTMLElement;
 
   async function create(): Promise<void> {
-    TestBed.configureTestingModule({ providers: [{ provide: TeamAbsencesApi, useValue: api }, { provide: AuthService, useValue: { privileges } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: TeamAbsencesApi, useValue: api }, { provide: AuthService, useValue: { privileges } }, { provide: ProfileService, useValue: { mainStoreId } }] });
     fixture = TestBed.createComponent(TeamAbsencesPage);
     root = fixture.nativeElement as HTMLElement;
     await settle();
@@ -84,6 +86,7 @@ describe('TeamAbsencesPage', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2026, 10, 15, 12) });
     privileges.set(grant('absence:read-availability', 'absence:read-own'));
+    mainStoreId.set(null);
     api = {
       stores: vi.fn().mockResolvedValue(stores),
       people: vi.fn().mockResolvedValue([]),
@@ -136,13 +139,13 @@ describe('TeamAbsencesPage', () => {
     expect(days.filter((d) => d.dataset['weekend'] === 'true').length).toBe(9);
   });
 
-  it('shows what the service sends: only "nicht verfügbar" where no kind is given, never a guessed reason', async () => {
+  it('shows what the service sends: only "Abwesend" where no kind is given, never a guessed reason', async () => {
     api['store'].mockResolvedValue([row('Ben Beispiel', { kind: null, description: null, id: null, origin: null })]);
     await create();
 
     const cells = qa('[data-testid="cell"]');
     expect(cells.length).toBe(3);
-    expect(cells.every((c) => c.dataset['kind'] === 'unavailable' && c.getAttribute('aria-label') === 'Nicht verfügbar')).toBe(true);
+    expect(cells.every((c) => c.dataset['kind'] === 'unavailable' && c.getAttribute('aria-label') === 'Abwesend')).toBe(true);
   });
 
   it('shows another kind with its description when the viewer may see it', async () => {
@@ -186,6 +189,37 @@ describe('TeamAbsencesPage', () => {
     await create();
 
     expect(qa('[data-testid="store"] option').length).toBe(2);
+  });
+
+  it('offers every employee the own main store and no other one (the privilege for the own store, no reach)', async () => {
+    privileges.set(new PrivilegeSet([{ key: 'absence:read-team-own', unrestricted: true, storeIds: [], employeeIds: [] }]));
+    mainStoreId.set('s2');
+    await create();
+
+    expect(qa('[data-testid="store"] option').map((o) => o.textContent!.trim())).toEqual(['München Mitte']);
+    expect(api['store']).toHaveBeenCalledWith('s2', '2026-11-01', '2026-11-30');
+  });
+
+  it('adds the own main store to the stores of a limited reach', async () => {
+    privileges.set(new PrivilegeSet([scoped('absence:read-availability', ['s1']), { key: 'absence:read-team-own', unrestricted: true, storeIds: [], employeeIds: [] }]));
+    mainStoreId.set('s2');
+    await create();
+
+    expect(qa('[data-testid="store"] option').length).toBe(2);
+  });
+
+  it('shows nothing without a main store and without the privilege for the own store', async () => {
+    privileges.set(new PrivilegeSet([{ key: 'absence:read-team-own', unrestricted: true, storeIds: [], employeeIds: [] }]));
+    await create();
+    expect(q('[data-testid="no-stores"]')).not.toBeNull();
+  });
+
+  it('does not add the main store without the privilege for the own store', async () => {
+    privileges.set(new PrivilegeSet([scoped('absence:read-availability', ['s1'])]));
+    mainStoreId.set('s2');
+    await create();
+
+    expect(qa('[data-testid="store"] option').map((o) => o.textContent!.trim())).toEqual(['Augsburg Hbf']);
   });
 
   it('says so and asks for nothing if no store is allowed', async () => {

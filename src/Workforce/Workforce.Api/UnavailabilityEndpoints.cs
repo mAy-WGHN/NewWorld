@@ -12,7 +12,8 @@ namespace Workforce.Api;
 /// <summary>
 /// Unavailability: the kinds HR maintains, entries of HR and the combined timeline (sickness, vacation, entries, KU). Who sees which kind is the
 /// same question as for sickness and vacation: the person themself and holders of <see cref="AbsencePrivileges.ReadReason"/> see the kind, holders of
-/// <see cref="AbsencePrivileges.ReadAvailability"/> only "unavailable". This is enforced here, not in the frontend.
+/// <see cref="AbsencePrivileges.ReadAvailability"/> and every employee for the own main store (<see cref="AbsencePrivileges.ReadTeamOwn"/>) only "absent" (decision 62).
+/// This is enforced here, not in the frontend.
 /// </summary>
 public static class UnavailabilityEndpoints
 {
@@ -95,11 +96,11 @@ public static class UnavailabilityEndpoints
             })
             .RequireAuthorization();
 
-        // Colleagues of a store (for the schedule): "unavailable" only; with the reason privilege for a person also the kind.
+        // Colleagues of a store (team view): "absent" only, never the kind; with the reason privilege for a person also the kind. Everybody sees the own main store.
         app.MapGet("/api/stores/{storeId:guid}/unavailabilities", async (
                 Guid storeId, DateOnly? from, DateOnly? to, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, UnavailabilityService service, AbsenceService absences, CancellationToken ct) =>
             {
-                var availability = await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadAvailability);
+                var availability = await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadAvailability) || await Endpoints.SeesOwnStoreAsync(auth, user, db, storeId, ct);
                 var detail = await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadReason);
                 if (!availability && !detail)
                 {

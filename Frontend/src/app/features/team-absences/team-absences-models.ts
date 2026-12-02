@@ -4,7 +4,7 @@ export { formatDate };
 
 /**
  * A period in which a person is not available, as the viewer may see it (`UnavailabilityDto` of Workforce). Dates are ISO dates, the open end
- * (`to` = `null`) is a sick note without an end. `kind` is `null` when the viewer only sees "nicht verfügbar"; then the other fields are empty, too.
+ * (`to` = `null`) is a sick note without an end. `kind` is `null` when the viewer only sees "abwesend"; then the other fields are empty, too.
  */
 export interface UnavailabilityPeriod {
   employeeId: string;
@@ -80,7 +80,7 @@ export const CELL_LABELS: Record<CellKind, string> = {
   vacation: 'Urlaub',
   ku: 'Krank im Urlaub',
   other: 'Sonstige Abwesenheit',
-  unavailable: 'Nicht verfügbar',
+  unavailable: 'Abwesend',
 };
 
 export const CELL_KINDS: readonly CellKind[] = ['sick', 'vacation', 'ku', 'other', 'unavailable'];
@@ -178,7 +178,7 @@ export const CELL_CLASS: Record<CellKind, string> = {
   unavailable: 'bg-outline-variant text-on-surface',
 };
 
-export const CELL_TEXT: Record<CellKind, string> = { sick: 'K', vacation: 'U', ku: 'KU', other: 'S', unavailable: 'n' };
+export const CELL_TEXT: Record<CellKind, string> = { sick: 'K', vacation: 'U', ku: 'KU', other: 'S', unavailable: 'A' };
 
 /** The people of a store that appear in the answer (the service only lists people with a period), each once, sorted by name. */
 export function membersOf(rows: readonly StoreUnavailability[]): TeamMember[] {

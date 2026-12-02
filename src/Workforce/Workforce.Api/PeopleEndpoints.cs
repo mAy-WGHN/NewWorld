@@ -71,7 +71,8 @@ public static class PeopleEndpoints
                 Guid storeId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, AbsenceService absences, CancellationToken ct) =>
             {
                 if (!await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadAvailability)
-                    && !await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadReason))
+                    && !await Endpoints.Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ReadReason)
+                    && !await Endpoints.SeesOwnStoreAsync(auth, user, db, storeId, ct))
                 {
                     return Results.Forbid();
                 }

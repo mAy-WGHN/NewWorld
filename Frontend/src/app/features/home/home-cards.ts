@@ -87,7 +87,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
       { label: 'Verwalten', path: '/manage', requires: MANAGE_REQUIRES },
-      { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason'] },
+      { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason', 'absence:read-team-own'] },
       { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
     ],
