@@ -81,6 +81,69 @@ export interface AdminModule {
   storeIds: string[];
 }
 
+export interface ClosingToday {
+  expected: number;
+  completed: number;
+  started: number;
+  notYet: number;
+}
+
+export interface ClosingRange {
+  evaluated: number;
+  completed: number;
+  started: number;
+  missed: number;
+  completedPercent: number | null;
+}
+
+export interface ClosingStoreStat {
+  storeId: string;
+  number: string;
+  name: string;
+  evaluated: number;
+  completed: number;
+  started: number;
+  missed: number;
+  completedPercent: number | null;
+  /** `done`, `open` or `none`, empty if today is not in the range. */
+  todayState: string;
+}
+
+export interface ClosingDayStat {
+  day: string;
+  expected: number;
+  completed: number;
+  started: number;
+  missed: number;
+  notYet: number;
+}
+
+export interface ClosingRunStat {
+  id: string;
+  storeId: string;
+  number: string;
+  name: string;
+  day: string;
+  startedAt: string;
+  completedAt: string | null;
+  completedBy: string | null;
+  completed: boolean;
+  needsSignature: boolean;
+  signedAt: string | null;
+  signedBy: string | null;
+}
+
+export interface ClosingStatistics {
+  today: string;
+  from: string;
+  to: string;
+  todayStat: ClosingToday;
+  range: ClosingRange;
+  stores: ClosingStoreStat[];
+  days: ClosingDayStat[];
+  runs: ClosingRunStat[];
+}
+
 export interface SaveModule {
   name: string;
   kind: ClosingModuleKind;
@@ -158,6 +221,29 @@ export class ClosingApi {
     return this.send('post', `/runs/${runId}/complete`);
   }
 
+  // ------------------------------------------------------------------ statistics
+
+  /** How many stores did the closing in the range (default: the last 30 days), by day and by store, with the runs. */
+  statistics(from?: string, to?: string, storeId?: string): Promise<ClosingStatistics> {
+    const query = new URLSearchParams();
+    if (from) {
+      query.set('from', from);
+    }
+    if (to) {
+      query.set('to', to);
+    }
+    if (storeId) {
+      query.set('storeId', storeId);
+    }
+    const text = query.toString();
+    return this.get(`/statistics${text ? '?' + text : ''}`);
+  }
+
+  /** The picture of the signature of a closing (the request carries the sign-in, so it is loaded here and handed to the browser). */
+  signature(runId: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(this.url(`/runs/${runId}/signature`), { responseType: 'blob' }));
+  }
+
   // ------------------------------------------------------------------ maintaining
 
   modules(): Promise<AdminModule[]> {
@@ -191,6 +277,13 @@ export class ClosingApi {
   setStores(id: string, storeIds: string[]): Promise<AdminModule> {
     return this.send('put', `/modules/${id}/stores`, { storeIds });
   }
+}
+
+/** Opens a picture in a new tab (the object URL lives for a minute, long enough for the tab to load it). */
+export function openPicture(blob: Blob): void {
+  const url = URL.createObjectURL(new Blob([blob], { type: 'image/png' }));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** What is still open in a run, for the last step: the title of every module that is not done. */

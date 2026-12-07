@@ -222,16 +222,6 @@ public static class ClosingEndpoints
             })
             .RequireAuthorization(run);
 
-        app.MapGet("/api/closing/runs/{id:guid}/signature", async (Guid id, HttpContext http, PortalDbContext db, CancellationToken ct) =>
-            {
-                var signature = await db.ClosingRunSignatures.AsNoTracking().FirstOrDefaultAsync(s => s.RunId == id, ct) ?? throw ApiException.NotFound("Es gibt keine Unterschrift.");
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
-                return Results.File(signature.Png, "image/png");
-            })
-            .RequireAuthorization(manage);
-
         app.MapPost("/api/closing/runs/{id:guid}/complete", async (Guid id, ClaimsPrincipal user, PortalDbContext db, ClosingService service, CancellationToken ct) =>
             {
                 var result = await service.CompleteAsync(id, Me(user), ct) ?? throw ApiException.NotFound();

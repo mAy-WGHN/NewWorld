@@ -69,6 +69,9 @@ public static class PortalPrivileges
 
     public const string ClosingManageModules = "closing:manage-modules";
 
+    /// <summary>Statistics of the closing wizard and the signatures of the closings (scopable by store; the leaders of a district always see their stores).</summary>
+    public const string ClosingReadStatistics = "closing:read-statistics";
+
     /// <summary>Quiz of the departments (decision 51). The rights to maintain the questions of one segment are made per segment (<c>quiz-&lt;segment&gt;:manage</c>) and registered with Access when segments are added.</summary>
     public const string QuizTake = "quiz:take-own";
 
@@ -155,6 +158,7 @@ public static class PortalPrivileges
         (MoneyCountRead, true, "Die Geldzählungen ansehen: Zählungen der Filialen im Verlauf, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
         (LotteryStockRead, true, "Die Losbestände ansehen: Zählungen der Filialen im Verlauf, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
         (ClosingRunOwn, false, "Den Ladenschluss einer Filiale durchführen: die Module der Filiale (Checklisten und eingebettete Formulare wie das Wechselgeld) Schritt für Schritt abarbeiten und abschließen (Rolle „Public User“; die Einschränkung auf anwesende Personen folgt)."),
+        (ClosingReadStatistics, true, "Die Statistik des Ladenschlusses im Bereich „Statistik“ ansehen (wie viele Filialen ihn gemacht, nur angefangen oder ausgelassen haben, je Tag und je Filiale) und die Unterschriften der Ladenschlüsse öffnen, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer ihren Bezirk)."),
         (ClosingManageModules, false, "Die Module des Ladenschlusses pflegen (Checklisten mit Punkten, eingebettete Formulare, Reihenfolge) und je Filiale ein- oder ausblenden. Alle eingeblendeten Module sind für die Filiale Pflicht (Head Office)."),
         (QuizTake, false,"Das eigene Quiz absolvieren, die eigene Auswertung mit den richtigen Antworten ansehen und Einspruch einlegen."),
         (QuizAssign, true, "Das ganze Quiz für einzelne Personen anstoßen (zum Beispiel wenn jemand wiederholt dasselbe falsch macht), begrenzt auf die Filialen und Personen, für die das Recht gilt."),

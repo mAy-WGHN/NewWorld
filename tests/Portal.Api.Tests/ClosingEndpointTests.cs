@@ -446,4 +446,96 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
         using var scope = api.Services.CreateScope();
         (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().ClosingRunSignatures.CountAsync()).ShouldBe(0);
     }
+
+    // ------------------------------------------------------------------ statistics
+
+    private static async Task<Guid> CompletedWithSignatureAsync(PortalApi api, Guid person, Guid store)
+    {
+        var run = await StartRunAsync(api, person, store);
+        var runId = run.GetProperty("id").GetGuid();
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{ItemIds(run).Single()}", person, new { @checked = true }, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", person, Sign(), HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", person, null, HttpStatusCode.OK);
+        return runId;
+    }
+
+    [Fact]
+    public async Task The_statistics_need_their_own_privilege_and_nobody_else_gets_them()
+    {
+        var api = await StartedAsync();
+
+        await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", null, null, HttpStatusCode.Unauthorized);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", Erika, null, HttpStatusCode.Forbidden); // may run, may not read
+        await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", It, null, HttpStatusCode.Forbidden); // maintains the modules, may not read the statistics
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ClosingReadStatistics));
+        await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", Revisor, null, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task The_statistics_count_the_stores_that_completed_only_began_or_did_not_start_and_show_who_signed()
+    {
+        var api = await StartedAsync();
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ClosingReadStatistics));
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA, StoreB);
+        await CreateModuleAsync(api, new { name = "Unterschrift", kind = "Embedded", embeddedKey = "signature" }, StoreA);
+
+        var runA = await CompletedWithSignatureAsync(api, Erika, StoreA);
+        await StartRunAsync(api, Ben, StoreB); // began, did not complete
+
+        var stat = await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", Revisor, null, HttpStatusCode.OK);
+        var today = stat.GetProperty("todayStat");
+        today.GetProperty("expected").GetInt32().ShouldBe(2);
+        today.GetProperty("completed").GetInt32().ShouldBe(1);
+        today.GetProperty("started").GetInt32().ShouldBe(1);
+        today.GetProperty("notYet").GetInt32().ShouldBe(0);
+        stat.GetProperty("range").GetProperty("completedPercent").GetInt32().ShouldBe(2); // 1 completed of 60 store days: 29 days gone without a run for both stores, plus today for both (both started)
+
+        var stores = stat.GetProperty("stores").EnumerateArray().ToDictionary(s => s.GetProperty("number").GetString()!);
+        stores["017"].GetProperty("todayState").GetString().ShouldBe("done");
+        stores["018"].GetProperty("todayState").GetString().ShouldBe("open");
+        stores["018"].GetProperty("completed").GetInt32().ShouldBe(0);
+
+        var runs = stat.GetProperty("runs").EnumerateArray().ToList();
+        runs.Count.ShouldBe(2);
+        var signed = runs.Single(r => r.GetProperty("id").GetGuid() == runA);
+        signed.GetProperty("needsSignature").GetBoolean().ShouldBeTrue();
+        signed.GetProperty("signedBy").GetString().ShouldBe("Erika Mustermann");
+        signed.GetProperty("completed").GetBoolean().ShouldBeTrue();
+        var open = runs.Single(r => r.GetProperty("id").GetGuid() != runA);
+        open.GetProperty("needsSignature").GetBoolean().ShouldBeFalse();
+        open.GetProperty("signedAt").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task The_statistics_and_the_signature_are_limited_to_the_stores_of_the_privilege()
+    {
+        var api = await StartedAsync();
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ClosingReadStatistics));
+        var onlyA = Guid.Parse("00000000-0000-0000-0000-0000000000f9");
+        api.Grant(onlyA, new TestGrant(PortalPrivileges.ClosingReadStatistics, StoreIds: [StoreA]));
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA, StoreB);
+        await CreateModuleAsync(api, new { name = "Unterschrift", kind = "Embedded", embeddedKey = "signature" }, StoreA, StoreB);
+        var runA = await CompletedWithSignatureAsync(api, Erika, StoreA);
+        var runB = await CompletedWithSignatureAsync(api, Ben, StoreB);
+
+        var stat = await SendAsync(api, HttpMethod.Get, "/api/closing/statistics", onlyA, null, HttpStatusCode.OK);
+        stat.GetProperty("stores").EnumerateArray().Select(s => s.GetProperty("number").GetString()).ToArray().ShouldBe(["017"]);
+        stat.GetProperty("runs").EnumerateArray().Select(r => r.GetProperty("id").GetGuid()).ToArray().ShouldBe([runA]);
+        await SendAsync(api, HttpMethod.Get, $"/api/closing/statistics?storeId={StoreB}", onlyA, null, HttpStatusCode.Forbidden);
+
+        using (var own = await api.SendAsync(HttpMethod.Get, $"/api/closing/runs/{runA}/signature", onlyA))
+        {
+            own.StatusCode.ShouldBe(HttpStatusCode.OK);
+            own.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+        }
+
+        await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runB}/signature", onlyA, null, HttpStatusCode.NotFound); // another store
+        foreach (var reader in new[] { Revisor, It }) // everywhere, and the Head Office of the modules
+        {
+            using var picture = await api.SendAsync(HttpMethod.Get, $"/api/closing/runs/{runB}/signature", reader);
+            picture.StatusCode.ShouldBe(HttpStatusCode.OK);
+        }
+
+        await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runB}/signature", Erika, null, HttpStatusCode.Forbidden);
+    }
 }

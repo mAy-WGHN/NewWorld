@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
+import { ClosingStatisticView } from '../closing/closing-statistic.view';
 import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
 import { LotteryStockHistoryPage } from '../lottery-stocks/lottery-stock-history.page';
 import { MoneyCountHistoryPage } from '../money-counts/money-count-history.page';
@@ -26,6 +27,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
   { id: 'reports', label: 'Meldungen', requires: ['statistic:read'] },
   { id: 'logbook', label: 'Berichtsheft', requires: ['logbook:read-evaluation'] },
   { id: 'cash-registers', label: 'Kassenregister', requires: ['cashregister:read-statistics'] },
+  { id: 'closing', label: 'Ladenschluss', requires: ['closing:read-statistics'] },
   { id: 'change-counts', label: 'Wechselgeld', requires: ['changecount:read'] },
   { id: 'lottery-stocks', label: 'Losbestand', requires: ['lotterystock:read'] },
   { id: 'money-counts', label: 'Geldzählung', requires: ['moneycount:read'] },
@@ -41,7 +43,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView, ClosingStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -59,6 +61,9 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   }
                   @case ('logbook') {
                     <app-logbook-evaluation />
+                  }
+                  @case ('closing') {
+                    <app-closing-statistic />
                   }
                   @case ('change-counts') {
                     <app-change-count-history />

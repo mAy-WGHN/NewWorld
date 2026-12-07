@@ -155,6 +155,7 @@
         "changecount:read",
         "lotterystock:read",
         "moneycount:read",
+        "closing:read-statistics",
         "logbook:read-evaluation",
         "training:read-results",
         "cashregister:read-statistics"
@@ -188,6 +189,7 @@
         "changecount:read",
         "lotterystock:read",
         "moneycount:read",
+        "closing:read-statistics",
         "changecount:receive-alerts",
         "closing:manage-modules"
       ]
@@ -198,6 +200,7 @@
         "changecount:read",
         "lotterystock:read",
         "moneycount:read",
+        "closing:read-statistics",
         "changecount:receive-alerts",
         "closing:manage-modules"
       ]

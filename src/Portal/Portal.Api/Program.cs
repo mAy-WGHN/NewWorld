@@ -103,6 +103,7 @@ app.MapChangeCountEndpoints();
 app.MapLotteryStockEndpoints();
 app.MapMoneyCountEndpoints();
 app.MapClosingEndpoints();
+app.MapClosingStatisticsEndpoints();
 app.MapQuizSegmentEndpoints();
 app.MapQuizRunEndpoints();
 app.MapQuizAssignmentEndpoints();

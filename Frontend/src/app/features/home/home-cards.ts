@@ -105,7 +105,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'] },
     ],
   },
 ];
