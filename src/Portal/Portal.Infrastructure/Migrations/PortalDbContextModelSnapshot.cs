@@ -2754,6 +2754,10 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("integer")
                         .HasColumnName("refresh_months");
 
+                    b.Property<bool>("RequiresSignature")
+                        .HasColumnType("boolean")
+                        .HasColumnName("requires_signature");
+
                     b.Property<DateTimeOffset>("UpdatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("updated_at");
@@ -2935,6 +2939,49 @@ namespace Portal.Infrastructure.Migrations
                         .HasDatabaseName("ix_training_runs_employee_id_course_id");
 
                     b.ToTable("training_runs", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingSignatureRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AssignmentId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("assignment_id");
+
+                    b.Property<Guid>("CourseId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("course_id");
+
+                    b.Property<int>("DocumentVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("document_version");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<byte[]>("Png")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("png");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.HasKey("Id")
+                        .HasName("pk_training_signatures");
+
+                    b.HasIndex("AssignmentId")
+                        .HasDatabaseName("ix_training_signatures_assignment_id");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_training_signatures_employee_id");
+
+                    b.ToTable("training_signatures", "portal");
                 });
 
             modelBuilder.Entity("Shared.Infrastructure.Audit.AuditEntryRecord", b =>

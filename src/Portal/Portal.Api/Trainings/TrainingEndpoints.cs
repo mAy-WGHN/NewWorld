@@ -21,10 +21,10 @@ public sealed record TrainingParticipantsDto(int Assigned, int Open, int Overdue
 
 public sealed record TrainingCourseDto(
     Guid Id, string Name, string Description, string OwnerRole, bool IsActive, int QuestionsPerRun, int PassThreshold, int RefreshMonths, int DueDays, bool AssignOnHire,
-    bool HasDocument, string? DocumentName, long? DocumentLength, int ActiveQuestions, int TotalQuestions, bool BankIsSmall, bool HasContent, TrainingParticipantsDto Participants);
+    bool HasDocument, string? DocumentName, long? DocumentLength, int ActiveQuestions, int TotalQuestions, bool BankIsSmall, bool HasContent, TrainingParticipantsDto Participants, bool RequiresSignature);
 
 public sealed record SaveTrainingRequest(
-    string? Name, string? Description, string? OwnerRole, bool? IsActive, int? QuestionsPerRun, int? PassThreshold, int? RefreshMonths, int? DueDays, bool? AssignOnHire);
+    string? Name, string? Description, string? OwnerRole, bool? IsActive, int? QuestionsPerRun, int? PassThreshold, int? RefreshMonths, int? DueDays, bool? AssignOnHire, bool? RequiresSignature = null);
 
 public sealed record TrainingOptionDto(Guid Id, string Text, bool Correct);
 
@@ -43,7 +43,10 @@ public sealed record TrainingPersonDto(Guid EmployeeId, string Name, string Pers
 /// <summary>A training of the person: <c>Step</c> says what is next (<c>read</c>, <c>quiz</c>, <c>done</c>).</summary>
 public sealed record MyTrainingDto(
     Guid AssignmentId, Guid CourseId, string Name, string Description, DateOnly DueOn, string State, bool Overdue, string Reason, bool HasDocument, string? DocumentName, bool NeedsReading,
-    DateTimeOffset? ReadAt, bool HasQuiz, int QuestionsPerRun, int PassThreshold, string Step, DateTimeOffset? CompletedAt, Guid? OpenRunId, int? LastCorrect, int? LastAsked, bool? LastPassed);
+    DateTimeOffset? ReadAt, bool HasQuiz, int QuestionsPerRun, int PassThreshold, string Step, DateTimeOffset? CompletedAt, Guid? OpenRunId, int? LastCorrect, int? LastAsked, bool? LastPassed, bool RequiresSignature);
+
+/// <summary>Confirming the reading; <c>Signature</c> is the drawn signature as a PNG in base64 (a data URL is fine), required when the training asks for it.</summary>
+public sealed record ReadTrainingRequest(string? Signature);
 
 public sealed record TrainingRunOptionDto(Guid Id, string Text, bool Selected, bool? Correct);
 
@@ -60,7 +63,7 @@ public sealed record SaveTrainingAnswersRequest(List<TrainingAnswerRequest>? Ans
 
 public sealed record TrainingParticipantDto(
     Guid AssignmentId, Guid EmployeeId, string Name, string PersonnelNumber, string Reason, DateTimeOffset AssignedAt, DateOnly DueOn, string State, DateTimeOffset? ReadAt,
-    DateTimeOffset? CompletedAt, int? LastCorrect, int? LastAsked);
+    DateTimeOffset? CompletedAt, int? LastCorrect, int? LastAsked, DateTimeOffset? SignedAt);
 
 /// <summary>
 /// The trainings (decision 56): additional quizzes of the Head Office with a PDF that is read first. The roles of the Head Office (<c>training:create</c>) create
@@ -161,7 +164,7 @@ public static class TrainingEndpoints
                 {
                     Name = name, Description = request.Description?.Trim() ?? string.Empty, OwnerRole = request.OwnerRole!.Trim(), IsActive = request.IsActive ?? true,
                     QuestionsPerRun = perRun, PassThreshold = threshold, RefreshMonths = request.RefreshMonths ?? 0, DueDays = request.DueDays ?? 14, AssignOnHire = request.AssignOnHire ?? true,
-                    CreatedBy = me, CreatedAt = now, UpdatedAt = now,
+                    RequiresSignature = request.RequiresSignature ?? false, CreatedBy = me, CreatedAt = now, UpdatedAt = now,
                 };
                 db.TrainingCourses.Add(row);
                 await db.SaveChangesAsync(ct);
@@ -182,6 +185,7 @@ public static class TrainingEndpoints
                     problems.Add(new("ownerRole", "Diese Rolle hast du nicht. Bitte eine deiner Rollen wählen."));
                 }
 
+                var requiresSignature = request.RequiresSignature ?? row.RequiresSignature;
                 ThrowIfProblems(problems);
                 var name = (request.Name ?? row.Name).Trim();
                 if (await db.TrainingCourses.AnyAsync(c => c.Id != id && EF.Functions.ILike(c.Name, EscapeLike(name), "\\"), ct))
@@ -198,6 +202,12 @@ public static class TrainingEndpoints
                 row.RefreshMonths = request.RefreshMonths ?? row.RefreshMonths;
                 row.DueDays = request.DueDays ?? row.DueDays;
                 row.AssignOnHire = request.AssignOnHire ?? row.AssignOnHire;
+                if (requiresSignature && !row.RequiresSignature && row.HasDocument)
+                {
+                    row.DocumentVersion++; // switched on later: whoever has not finished confirms the document again, now with a signature
+                }
+
+                row.RequiresSignature = requiresSignature;
                 row.UpdatedAt = clock.GetUtcNow();
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok((await ToDtosAsync([row], db, service.Today, ct))[0]);
@@ -394,15 +404,28 @@ public static class TrainingEndpoints
             })
             .RequireAuthorization(create);
 
+        // The drawn signature of a participant: only the team that maintains the training (anybody else: not found).
+        app.MapGet("/api/trainings/{id:guid}/participants/{assignmentId:guid}/signature", async (Guid id, Guid assignmentId, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, CancellationToken ct) =>
+            {
+                await MaintainedAsync(id, user, access, db, ct);
+                var signature = await db.TrainingSignatures.AsNoTracking().Where(s => s.CourseId == id && s.AssignmentId == assignmentId).OrderByDescending(s => s.SignedAt).FirstOrDefaultAsync(ct)
+                    ?? throw ApiException.NotFound("Es gibt keine Unterschrift.");
+                http.Response.Headers.XContentTypeOptions = "nosniff";
+                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+                http.Response.Headers.CacheControl = "private, no-store";
+                return Results.File(signature.Png, "image/png");
+            })
+            .RequireAuthorization(create);
+
         // The proof as a file: who did the training and when (opens in Excel; cells that look like formulas are defused).
         app.MapGet("/api/trainings/{id:guid}/participants.csv", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
                 var course = await ReadableAsync(id, user, access, db, ct);
                 var rows = await ParticipantsAsync(course, db, service.Today, ct);
-                var text = new StringBuilder("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Erledigt am;Ergebnis\r\n");
+                var text = new StringBuilder("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Unterschrieben am;Erledigt am;Ergebnis\r\n");
                 foreach (var p in rows)
                 {
-                    text.Append(string.Join(';', Cell(p.Name), Cell(p.PersonnelNumber), Cell(Day(p.AssignedAt)), Cell(p.DueOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)), Cell(StateText(p.State)), Cell(Day(p.ReadAt)), Cell(Day(p.CompletedAt)),
+                    text.Append(string.Join(';', Cell(p.Name), Cell(p.PersonnelNumber), Cell(Day(p.AssignedAt)), Cell(p.DueOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)), Cell(StateText(p.State)), Cell(Day(p.ReadAt)), Cell(Day(p.SignedAt)), Cell(Day(p.CompletedAt)),
                         Cell(p.LastAsked is { } asked ? $"{p.LastCorrect}/{asked}" : string.Empty))).Append("\r\n");
                 }
 
@@ -441,14 +464,14 @@ public static class TrainingEndpoints
                     result.Add(new MyTrainingDto(
                         a.Id, course.Id, course.Name, course.Description, a.DueOn, a.State == QuizAssignmentState.Passed ? "done" : "open", a.State == QuizAssignmentState.Open && a.DueOn < today,
                         a.Reason.ToString().ToLowerInvariant(), course.HasDocument, course.DocumentName, a.State == QuizAssignmentState.Open && needsReading, a.ReadAt, course.QuestionsPerRun > 0,
-                        course.QuestionsPerRun, course.PassThreshold, step.ToString().ToLowerInvariant(), a.CompletedAt, own.FirstOrDefault(r => r.SubmittedAt is null)?.Id, last?.Correct, last?.Asked, last?.Passed));
+                        course.QuestionsPerRun, course.PassThreshold, step.ToString().ToLowerInvariant(), a.CompletedAt, own.FirstOrDefault(r => r.SubmittedAt is null)?.Id, last?.Correct, last?.Asked, last?.Passed, course.RequiresSignature));
                 }
 
                 return Answer.Ok(result.OrderBy(r => r.State == "done").ThenBy(r => r.DueOn).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase));
             })
             .RequireAuthorization(take);
 
-        app.MapPost("/api/trainings/assignments/{id:guid}/read", async (Guid id, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/trainings/assignments/{id:guid}/read", async (Guid id, ReadTrainingRequest? request, ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
                 var (assignment, course) = await OwnOpenAsync(id, user, db, ct);
                 if (!course.HasDocument)
@@ -457,6 +480,12 @@ public static class TrainingEndpoints
                 }
 
                 var now = clock.GetUtcNow();
+                if (course.RequiresSignature)
+                {
+                    var png = TrainingSignatureRules.TryRead(request?.Signature, out var problem) ?? throw ApiException.Validation("signature", problem!);
+                    db.TrainingSignatures.Add(new TrainingSignatureRecord { AssignmentId = assignment.Id, CourseId = course.Id, EmployeeId = assignment.EmployeeId, DocumentVersion = course.DocumentVersion, SignedAt = now, Png = png });
+                }
+
                 assignment.ReadAt = now;
                 assignment.ReadVersion = course.DocumentVersion;
                 if (TrainingRules.CompletesByReading(course.HasDocument, course.QuestionsPerRun))
@@ -699,7 +728,8 @@ public static class TrainingEndpoints
             return new TrainingCourseDto(
                 c.Id, c.Name, c.Description, c.OwnerRole, c.IsActive, c.QuestionsPerRun, c.PassThreshold, c.RefreshMonths, c.DueDays, c.AssignOnHire, c.HasDocument, c.DocumentName, c.DocumentLength,
                 active, questions[c.Id].Count(), QuizSegmentRules.BankIsSmall(active, c.QuestionsPerRun), TrainingRules.HasContent(c.HasDocument, c.QuestionsPerRun),
-                new TrainingParticipantsDto(own.Count, own.Count(a => a.State == QuizAssignmentState.Open), own.Count(a => a.State == QuizAssignmentState.Open && a.DueOn < today), own.Count(a => a.State == QuizAssignmentState.Passed)));
+                new TrainingParticipantsDto(own.Count, own.Count(a => a.State == QuizAssignmentState.Open), own.Count(a => a.State == QuizAssignmentState.Open && a.DueOn < today), own.Count(a => a.State == QuizAssignmentState.Passed)),
+                c.RequiresSignature);
         })];
     }
 
@@ -708,13 +738,15 @@ public static class TrainingEndpoints
         var assignments = await db.TrainingAssignments.AsNoTracking().Where(a => a.CourseId == course.Id).ToListAsync(ct);
         var ids = assignments.Select(a => a.EmployeeId).Distinct().ToList();
         var people = await db.People.AsNoTracking().Where(p => ids.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, ct);
+        var signed = (await db.TrainingSignatures.AsNoTracking().Where(s => s.CourseId == course.Id).Select(s => new { s.AssignmentId, s.SignedAt }).ToListAsync(ct))
+            .GroupBy(s => s.AssignmentId).ToDictionary(g => g.Key, g => g.Max(s => s.SignedAt));
         var runs = (await db.TrainingRuns.AsNoTracking().Where(r => r.CourseId == course.Id && r.SubmittedAt != null).Select(r => new { r.AssignmentId, r.StartedAt, r.Correct, r.Asked }).ToListAsync(ct)).ToLookup(r => r.AssignmentId);
         return [.. assignments.Select(a =>
         {
             var last = runs[a.Id].OrderByDescending(r => r.StartedAt).FirstOrDefault();
             people.TryGetValue(a.EmployeeId, out var person);
             var state = a.State == QuizAssignmentState.Passed ? "done" : a.DueOn < today ? "overdue" : TrainingRules.NeedsReading(course.HasDocument, course.DocumentVersion, a.ReadVersion) ? "open" : "read";
-            return new TrainingParticipantDto(a.Id, a.EmployeeId, person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, a.Reason.ToString().ToLowerInvariant(), a.CreatedAt, a.DueOn, state, a.ReadAt, a.CompletedAt, last?.Correct, last?.Asked);
+            return new TrainingParticipantDto(a.Id, a.EmployeeId, person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, a.Reason.ToString().ToLowerInvariant(), a.CreatedAt, a.DueOn, state, a.ReadAt, a.CompletedAt, last?.Correct, last?.Asked, signed.TryGetValue(a.Id, out var signedAt) ? signedAt : null);
         }).OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.DueOn)];
     }
 

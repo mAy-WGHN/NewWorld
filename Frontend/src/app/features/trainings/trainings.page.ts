@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
+import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { MyTraining, OpenTrainingsService, RunQuestion, TrainingRun, TrainingsApi, dueText, formatDate, openPdf } from './trainings.api';
 
 /**
@@ -10,7 +11,7 @@ import { MyTraining, OpenTrainingsService, RunQuestion, TrainingRun, TrainingsAp
  */
 @Component({
   selector: 'app-trainings',
-  imports: [...PAGE_UI],
+  imports: [...PAGE_UI, WghnSignaturePad],
   templateUrl: './trainings.page.html',
 })
 export class TrainingsPage {
@@ -48,9 +49,25 @@ export class TrainingsPage {
     await this.action.run(async () => openPdf(await this.api.document(t.courseId)));
   }
 
+  /** The drawn signatures by assignment (only while the person is on the page; nothing is kept in the browser). */
+  protected readonly signatures = signal<Record<string, string | null>>({});
+
+  protected sign(t: MyTraining, png: string | null): void {
+    this.signatures.update((s) => ({ ...s, [t.assignmentId]: png }));
+  }
+
+  protected signed(t: MyTraining): boolean {
+    return !!this.signatures()[t.assignmentId];
+  }
+
   protected async markRead(t: MyTraining): Promise<void> {
+    if (t.requiresSignature && !this.signed(t)) {
+      this.action.error.set('Bitte unterschreibe im Feld, bevor du bestätigst.');
+      return;
+    }
     await this.action.run(async () => {
-      await this.api.markRead(t.assignmentId);
+      await this.api.markRead(t.assignmentId, t.requiresSignature ? this.signatures()[t.assignmentId] : null);
+      this.signatures.update((s) => ({ ...s, [t.assignmentId]: null }));
       this.items.set(await this.api.mine());
       await this.open.refresh();
     }, t.hasQuiz ? 'Danke. Jetzt kannst du das Quiz starten.' : 'Danke, die Schulung ist erledigt.');

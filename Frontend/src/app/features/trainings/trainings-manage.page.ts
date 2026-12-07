@@ -15,13 +15,14 @@ import {
   emptyQuestion,
   formatDate,
   openPdf,
+  openPng,
   questionProblem,
   saveBlob,
 } from './trainings.api';
 
 type Tab = 'document' | 'questions' | 'participants';
 
-const blankCourse = (role: string): CourseDraft => ({ name: '', description: '', ownerRole: role, isActive: true, questionsPerRun: 0, passThreshold: 0, refreshMonths: 0, dueDays: 14, assignOnHire: true });
+const blankCourse = (role: string): CourseDraft => ({ name: '', description: '', ownerRole: role, isActive: true, questionsPerRun: 0, passThreshold: 0, refreshMonths: 0, dueDays: 14, assignOnHire: true, requiresSignature: false });
 
 const draftOf = (c: Course): CourseDraft => ({
   name: c.name,
@@ -33,6 +34,7 @@ const draftOf = (c: Course): CourseDraft => ({
   refreshMonths: c.refreshMonths,
   dueDays: c.dueDays,
   assignOnHire: c.assignOnHire,
+  requiresSignature: c.requiresSignature,
 });
 
 /**
@@ -117,9 +119,32 @@ export class TrainingsManagePage {
     this.form.update((f) => (f ? { ...f, draft: { ...f.draft, [field]: Number.isFinite(value) ? value : 0 } } : f));
   }
 
-  protected setFlag(field: 'isActive' | 'assignOnHire', event: Event): void {
+  protected setFlag(field: 'isActive' | 'assignOnHire' | 'requiresSignature', event: Event): void {
     const value = (event.target as HTMLInputElement).checked;
     this.form.update((f) => (f ? { ...f, draft: { ...f.draft, [field]: value } } : f));
+  }
+
+  /** Switches the signature on or off for the open training at once (also later, for a training that is already running). */
+  protected async toggleSignature(event: Event): Promise<void> {
+    const id = this.selectedId();
+    const value = (event.target as HTMLInputElement).checked;
+    if (!id) {
+      return;
+    }
+    const done = await this.action.run(async () => {
+      await this.api.update(id, { requiresSignature: value });
+      await this.reloadCourses();
+    }, value ? 'Die Unterschrift ist eingeschaltet. Wer noch nicht fertig ist, bestätigt erneut mit Unterschrift.' : 'Die Unterschrift ist ausgeschaltet.');
+    if (!done) {
+      (event.target as HTMLInputElement).checked = !value;
+    }
+  }
+
+  protected async viewSignature(p: Participant): Promise<void> {
+    const id = this.selectedId();
+    if (id) {
+      await this.action.run(async () => openPng(await this.api.participantSignature(id, p.assignmentId)));
+    }
   }
 
   protected async saveCourse(): Promise<void> {

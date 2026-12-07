@@ -151,6 +151,7 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         }
 
         await db.TrainingRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.TrainingSignatures.Where(s => s.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.TrainingAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);

@@ -28,6 +28,7 @@ const course = (patch: Partial<Course>): Course => ({
   bankIsSmall: false,
   hasContent: false,
   participants: { assigned: 10, open: 3, overdue: 2, done: 5 },
+  requiresSignature: false,
   ...patch,
 });
 

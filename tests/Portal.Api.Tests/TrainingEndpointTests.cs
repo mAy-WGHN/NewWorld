@@ -509,7 +509,7 @@ public sealed class TrainingEndpointTests(PostgresFixture postgres) : IClassFixt
         var bytes = await csv.Content.ReadAsByteArrayAsync();
         bytes.Take(3).ToArray().ShouldBe([0xEF, 0xBB, 0xBF]); // opens in Excel with the right characters
         var text = Encoding.UTF8.GetString(bytes);
-        text.ShouldContain("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Erledigt am;Ergebnis");
+        text.ShouldContain("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Unterschrieben am;Erledigt am;Ergebnis");
         text.ShouldContain("Erika Mustermann;");
         text.ShouldContain(";erledigt;");
         text.ShouldContain(";2/2");
@@ -629,6 +629,106 @@ public sealed class TrainingEndpointTests(PostgresFixture postgres) : IClassFixt
 
         clock.SetUtcNow(new DateTimeOffset(2026, 11, 2, 9, 0, 0, TimeSpan.Zero)); // +3 days
         (await RoundAsync()).ShouldBe(0);
+    }
+
+    private const string SignaturePng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    [Fact]
+    public async Task A_signature_can_be_switched_on_when_the_training_is_created_and_only_matters_with_a_document()
+    {
+        var api = await StartedAsync();
+        var created = await SendAsync(api, HttpMethod.Post, "/api/trainings", Ben, new { name = "Brandschutz", ownerRole = "Personalabteilung", requiresSignature = true }, HttpStatusCode.Created);
+        created.GetProperty("requiresSignature").GetBoolean().ShouldBeTrue();
+        var course = created.GetProperty("id").GetGuid();
+
+        await UploadPdfAsync(api, course, Ben);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { employeeIds = new[] { Erika } }, HttpStatusCode.OK);
+        var mine = (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        mine.GetProperty("requiresSignature").GetBoolean().ShouldBeTrue();
+
+        (await SendAsync(api, HttpMethod.Put, $"/api/trainings/{course}", Ben, new { requiresSignature = false }, HttpStatusCode.OK)).GetProperty("requiresSignature").GetBoolean().ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task Switching_the_signature_on_later_asks_those_who_have_not_finished_to_confirm_again_with_a_signature()
+    {
+        var api = await StartedAsync();
+        var (course, assignment) = await AssignedAsync(api); // document and quiz, no signature yet
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/assignments/{assignment}/read", Erika, null, HttpStatusCode.NoContent);
+        (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("step").GetString().ShouldBe("quiz");
+
+        await SendAsync(api, HttpMethod.Put, $"/api/trainings/{course}", Ben, new { requiresSignature = true }, HttpStatusCode.OK);
+
+        var mine = (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        mine.GetProperty("step").GetString().ShouldBe("read");
+        mine.GetProperty("needsReading").GetBoolean().ShouldBeTrue();
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/assignments/{assignment}/read", Erika, null, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/assignments/{assignment}/read", Erika, new { signature = SignaturePng }, HttpStatusCode.NoContent);
+
+        // saving again without a change does not ask anybody again
+        await SendAsync(api, HttpMethod.Put, $"/api/trainings/{course}", Ben, new { requiresSignature = true }, HttpStatusCode.OK);
+        (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("step").GetString().ShouldBe("quiz");
+    }
+
+    [Fact]
+    public async Task Confirming_the_reading_needs_a_drawn_png_signature_which_only_the_team_sees_and_the_erasure_removes()
+    {
+        var api = await StartedAsync();
+        var course = await CreateCourseAsync(api, Ben);
+        await UploadPdfAsync(api, course, Ben);
+        await SendAsync(api, HttpMethod.Put, $"/api/trainings/{course}", Ben, new { requiresSignature = true }, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { employeeIds = new[] { Erika } }, HttpStatusCode.OK);
+        var mine = (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        mine.GetProperty("requiresSignature").GetBoolean().ShouldBeTrue();
+        var assignment = mine.GetProperty("assignmentId").GetGuid();
+        var read = $"/api/trainings/assignments/{assignment}/read";
+
+        await SendAsync(api, HttpMethod.Post, read, Erika, null, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, read, Erika, new { signature = "" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, read, Erika, new { signature = "das ist kein Bild" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, read, Erika, new { signature = Convert.ToBase64String(Encoding.ASCII.GetBytes("GIF89a not a png")) }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, read, Erika, new { signature = Convert.ToBase64String(new byte[400 * 1024]) }, HttpStatusCode.UnprocessableEntity);
+        (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single().GetProperty("step").GetString().ShouldBe("read");
+
+        await SendAsync(api, HttpMethod.Post, read, Erika, new { signature = "data:image/png;base64," + SignaturePng }, HttpStatusCode.NoContent);
+        var done = (await SendAsync(api, HttpMethod.Get, "/api/trainings/me", Erika, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        done.GetProperty("state").GetString().ShouldBe("done");
+
+        var participant = (await SendAsync(api, HttpMethod.Get, $"/api/trainings/{course}/participants", Ben, expected: HttpStatusCode.OK)).EnumerateArray().Single();
+        participant.GetProperty("signedAt").ValueKind.ShouldBe(JsonValueKind.String);
+        var url = $"/api/trainings/{course}/participants/{assignment}/signature";
+        using (var image = await api.SendAsync(HttpMethod.Get, url, Ben))
+        {
+            image.StatusCode.ShouldBe(HttpStatusCode.OK);
+            image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+            (await image.Content.ReadAsByteArrayAsync()).ShouldBe(Convert.FromBase64String(SignaturePng));
+        }
+
+        // not the person herself, not a team of another role
+        await SendAsync(api, HttpMethod.Get, url, Erika, null, HttpStatusCode.Forbidden);
+        using (var other = await api.SendAsync(HttpMethod.Get, url, Revisor))
+        {
+            ((int)other.StatusCode).ShouldBeInRange(403, 404);
+        }
+
+        using (var csv = await api.SendAsync(HttpMethod.Get, $"/api/trainings/{course}/participants.csv", Ben))
+        {
+            (await csv.Content.ReadAsStringAsync()).ShouldContain("Unterschrieben am");
+        }
+
+        await api.DeliverAsync(new BcIntegration.Contracts.EmployeeDataErasureRequested(Guid.NewGuid(), Guid.NewGuid(), Start, Erika));
+        using var scope = api.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().TrainingSignatures.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_training_without_a_required_signature_ignores_one_and_stores_nothing()
+    {
+        var api = await StartedAsync();
+        var (_, assignment) = await AssignedAsync(api);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/assignments/{assignment}/read", Erika, new { signature = SignaturePng }, HttpStatusCode.NoContent);
+        using var scope = api.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().TrainingSignatures.CountAsync()).ShouldBe(0);
     }
 
     [Fact]

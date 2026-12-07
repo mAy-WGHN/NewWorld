@@ -98,6 +98,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<TrainingOptionRecord> TrainingOptions => Set<TrainingOptionRecord>();
     public DbSet<TrainingAssignmentRecord> TrainingAssignments => Set<TrainingAssignmentRecord>();
     public DbSet<TrainingRunRecord> TrainingRuns => Set<TrainingRunRecord>();
+    public DbSet<TrainingSignatureRecord> TrainingSignatures => Set<TrainingSignatureRecord>();
     public DbSet<TrainingReminderRecord> TrainingReminders => Set<TrainingReminderRecord>();
     public DbSet<CashRegisterReminderSettingsRecord> CashRegisterReminderSettings => Set<CashRegisterReminderSettingsRecord>();
     public DbSet<CashRegisterReminderRecord> CashRegisterReminders => Set<CashRegisterReminderRecord>();
@@ -473,6 +474,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(r => r.Snapshot).HasColumnType("jsonb");
             b.HasIndex(r => r.AssignmentId);
             b.HasIndex(r => new { r.EmployeeId, r.CourseId });
+        });
+        modelBuilder.Entity<TrainingSignatureRecord>(b =>
+        {
+            b.ToTable("training_signatures");
+            b.HasKey(s => s.Id);
+            b.Property(s => s.Id).ValueGeneratedNever();
+            b.HasIndex(s => s.AssignmentId);
+            b.HasIndex(s => s.EmployeeId);
         });
         modelBuilder.Entity<TrainingReminderRecord>(b =>
         {

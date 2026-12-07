@@ -93,7 +93,13 @@
               <span class="font-medium">1. Unterlage lesen</span>
               <button mat-stroked-button type="button" data-action="open-document" [disabled]="busy()" (click)="openDocument(t)">PDF öffnen</button>
               @if (t.needsReading) {
-                <button mat-flat-button type="button" data-action="mark-read" [disabled]="busy()" (click)="markRead(t)">Ich habe die Unterlage gelesen</button>
+                @if (t.requiresSignature) {
+                  <div class="flex w-full max-w-xl flex-col gap-2" data-testid="signature-block">
+                    <small class="text-on-surface-variant">Mit deiner Unterschrift bestätigst du, dass du die Unterlage gelesen und zur Kenntnis genommen hast.</small>
+                    <wghn-signature-pad [disabled]="busy()" (signed)="sign(t, $event)" />
+                  </div>
+                }
+                <button mat-flat-button type="button" data-action="mark-read" [disabled]="busy() || (t.requiresSignature && !signed(t))" (click)="markRead(t)">{{ t.requiresSignature ? 'Unterschreiben und bestätigen' : 'Ich habe die Unterlage gelesen' }}</button>
               } @else {
                 <small class="font-semibold text-ok" data-testid="read-mark">✓ gelesen am {{ formatDate(t.readAt) }}</small>
               }

@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { Course, MyTraining, Participant, Question, TrainingRun, TrainingsApi, dueText, emptyQuestion, formatDate, questionProblem } from './trainings.api';
 import { TrainingsManagePage } from './trainings-manage.page';
 import { TrainingsPage } from './trainings.page';
@@ -47,6 +49,7 @@ const training = (patch: Partial<MyTraining> = {}): MyTraining => ({
   lastCorrect: null,
   lastAsked: null,
   lastPassed: null,
+  requiresSignature: false,
   ...patch,
 });
 
@@ -155,13 +158,46 @@ describe('TrainingsPage', () => {
     open.mockRestore();
   });
 
+  it('asks for a drawn signature before the reading is confirmed and sends it with the confirmation', async () => {
+    api.mine.mockResolvedValueOnce([training({ requiresSignature: true })]).mockResolvedValue([training({ requiresSignature: true, needsReading: false, readAt: '2026-10-23T12:00:00Z', step: 'quiz' })]);
+    await create();
+
+    expect(q('[data-testid="signature-block"]')!.textContent).toContain('Unterschrift');
+    const button = q<HTMLButtonElement>('[data-action="mark-read"]')!;
+    expect(button.textContent).toContain('Unterschreiben und bestätigen');
+    expect(button.disabled).toBe(true);
+
+    const pad = fixture.debugElement.query(By.directive(WghnSignaturePad)).componentInstance as WghnSignaturePad;
+    pad.signed.emit('data:image/png;base64,AAAA');
+    await settle(fixture);
+    expect(q<HTMLButtonElement>('[data-action="mark-read"]')!.disabled).toBe(false);
+
+    pad.signed.emit(null); // cleared again
+    await settle(fixture);
+    expect(q<HTMLButtonElement>('[data-action="mark-read"]')!.disabled).toBe(true);
+
+    pad.signed.emit('data:image/png;base64,AAAA');
+    await settle(fixture);
+    await click(q('[data-action="mark-read"]'));
+
+    expect(api.markRead).toHaveBeenCalledWith('a1', 'data:image/png;base64,AAAA');
+    expect(q('[data-testid="signature-block"]')).toBeNull();
+  });
+
+  it('shows no signature field for a training that does not ask for one', async () => {
+    await create();
+
+    expect(q('[data-testid="signature-block"]')).toBeNull();
+    expect(q('[data-action="mark-read"]')!.textContent).toContain('Ich habe die Unterlage gelesen');
+  });
+
   it('confirms the reading, then the quiz can be started', async () => {
     api.mine.mockResolvedValueOnce([training()]).mockResolvedValue([training({ needsReading: false, readAt: '2026-10-23T12:00:00Z', step: 'quiz' })]);
     await create();
 
     await click(q('[data-action="mark-read"]'));
 
-    expect(api.markRead).toHaveBeenCalledWith('a1');
+    expect(api.markRead).toHaveBeenCalledWith('a1', null);
     expect(q('[data-testid="status"]')!.textContent).toContain('Quiz starten');
     expect(q('[data-testid="read-mark"]')!.textContent).toContain('gelesen am 23.10.2026');
     expect(q<HTMLButtonElement>('[data-action="start"]')!.disabled).toBe(false);
@@ -289,6 +325,7 @@ const course = (patch: Partial<Course> = {}): Course => ({
   bankIsSmall: true,
   hasContent: true,
   participants: { assigned: 5, open: 3, overdue: 1, done: 2 },
+  requiresSignature: false,
   ...patch,
 });
 
@@ -318,12 +355,13 @@ const participant = (patch: Partial<Participant> = {}): Participant => ({
   completedAt: null,
   lastCorrect: null,
   lastAsked: null,
+  signedAt: null,
   ...patch,
 });
 
 describe('TrainingsManagePage', () => {
   type Api = Record<
-    'roles' | 'courses' | 'create' | 'update' | 'uploadDocument' | 'deleteDocument' | 'document' | 'questions' | 'saveQuestion' | 'setQuestionActive' | 'assign' | 'participants' | 'participantsCsv' | 'people',
+    'roles' | 'courses' | 'create' | 'update' | 'uploadDocument' | 'deleteDocument' | 'document' | 'questions' | 'saveQuestion' | 'setQuestionActive' | 'assign' | 'participants' | 'participantsCsv' | 'participantSignature' | 'people',
     ReturnType<typeof vi.fn>
   >;
   let api: Api;
@@ -365,6 +403,7 @@ describe('TrainingsManagePage', () => {
       assign: vi.fn().mockResolvedValue({ created: 2, skipped: 1 }),
       participants: vi.fn().mockResolvedValue([participant(), participant({ assignmentId: 'pa2', name: 'Ingo IT', state: 'overdue' })]),
       participantsCsv: vi.fn().mockResolvedValue(new Blob(['x'])),
+      participantSignature: vi.fn().mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
       people: vi.fn().mockResolvedValue([]),
     };
   });
@@ -568,6 +607,50 @@ describe('TrainingsManagePage', () => {
     await click(q('[data-action="csv"]'));
     expect(api.participantsCsv).toHaveBeenCalledWith('c1');
     expect(URL.createObjectURL).toHaveBeenCalled();
+  });
+
+  it('switches the signature on for a training and sends it with the settings', async () => {
+    await create();
+    await click(q('[data-action="edit-course"]'));
+    expect(q<HTMLInputElement>('[data-testid="course-signature"]')!.checked).toBe(false);
+
+    await click(q('[data-testid="course-signature"]'));
+    await click(q('[data-testid="course-save"]'));
+
+    expect(api.update).toHaveBeenCalledWith('c1', expect.objectContaining({ requiresSignature: true }));
+  });
+
+  it('switches the signature on from the document tab of a running training', async () => {
+    api.courses.mockResolvedValueOnce([course()]).mockResolvedValue([course({ requiresSignature: true })]);
+    await create();
+    await click(q('[data-action="manage"]'));
+    await click(q('[data-tab="document"]'));
+    expect(q<HTMLInputElement>('[data-testid="document-signature"]')!.checked).toBe(false);
+
+    await click(q('[data-testid="document-signature"]'));
+
+    expect(api.update).toHaveBeenCalledWith('c1', { requiresSignature: true });
+    expect(q('[data-testid="status"]')!.textContent).toContain('eingeschaltet');
+    expect(q<HTMLInputElement>('[data-testid="document-signature"]')!.checked).toBe(true);
+  });
+
+  it('shows who signed and opens the signature of a participant in a new tab', async () => {
+    URL.createObjectURL = vi.fn().mockReturnValue('blob:png');
+    URL.revokeObjectURL = vi.fn();
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    api.participants.mockResolvedValue([participant({ signedAt: '2026-10-22T09:00:00Z' }), participant({ assignmentId: 'pa2', name: 'Ingo IT' })]);
+    await create();
+    await click(q('[data-action="manage"]'));
+    await click(q('[data-tab="participants"]'));
+
+    const rows = all('[data-testid="participant"]');
+    expect(rows[0].textContent).toContain('unterschrieben 22.10.2026');
+    expect(rows[1].querySelector('[data-action="view-signature"]')).toBeNull();
+
+    await click(rows[0].querySelector<HTMLElement>('[data-action="view-signature"]'));
+    expect(api.participantSignature).toHaveBeenCalledWith('c1', 'pa1');
+    expect(open).toHaveBeenCalledWith('blob:png', '_blank', 'noopener');
+    open.mockRestore();
   });
 
   it('shows what the service refuses', async () => {

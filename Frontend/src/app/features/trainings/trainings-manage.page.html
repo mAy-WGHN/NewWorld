@@ -55,6 +55,7 @@
     </div>
     <div class="mb-3 flex flex-wrap gap-5">
       <label class="flex items-center gap-2"><input type="checkbox" data-testid="course-on-hire" [checked]="f.draft.assignOnHire" (change)="setFlag('assignOnHire', $event)" /> Neue Mitarbeitende bekommen sie zum Eintritt</label>
+      <label class="flex items-center gap-2"><input type="checkbox" data-testid="course-signature" [checked]="f.draft.requiresSignature" (change)="setFlag('requiresSignature', $event)" /> Unterschrift erforderlich (zur Kenntnis genommen, mit Maus oder Finger; wirkt, sobald eine PDF-Unterlage hochgeladen ist; wer noch nicht fertig ist, bestätigt dann erneut mit Unterschrift)</label>
       <label class="flex items-center gap-2"><input type="checkbox" data-testid="course-active" [checked]="f.draft.isActive" (change)="setFlag('isActive', $event)" /> Aktiv</label>
     </div>
     <p class="m-0 mb-3 text-sm text-on-surface-variant">
@@ -132,6 +133,16 @@
       } @else {
         <p class="m-0 mb-3 text-on-surface-variant" data-testid="no-document">Noch keine Unterlage. Ohne PDF startet das Quiz sofort.</p>
       }
+      <div class="mb-4 rounded-xl border border-outline-variant bg-surface-container-low px-4 py-3" data-testid="signature-setting">
+        <label class="flex items-start gap-2 font-medium">
+          <input type="checkbox" class="mt-1" data-testid="document-signature" [checked]="c.requiresSignature" [disabled]="busy()" (change)="toggleSignature($event)" />
+          <span>Unterschrift erforderlich (Mitarbeitende bestätigen die Unterlage mit einer gezeichneten Unterschrift)</span>
+        </label>
+        <small class="mt-1 block text-on-surface-variant">
+          Das gilt auch nachträglich: Wer die Schulung noch nicht abgeschlossen hat, bestätigt die Unterlage dann erneut mit Unterschrift. Wer schon fertig ist, bleibt fertig.
+          {{ c.hasDocument ? '' : 'Wirkt, sobald eine PDF-Unterlage hochgeladen ist.' }}
+        </small>
+      </div>
       <p class="m-0 mb-2 text-sm text-on-surface-variant">Eine PDF-Datei bis 10 MB. {{ c.hasDocument ? 'Eine neue Datei ersetzt die alte: Wer die Schulung noch nicht abgeschlossen hat, muss die neue Fassung wieder als gelesen bestätigen.' : '' }}</p>
       <wghn-file-drop accept=".pdf,application/pdf" label="PDF-Datei" [file]="file()" [disabled]="busy()" (chosen)="file.set($event)" (cleared)="file.set(null)" />
       @if (file()) {
@@ -243,10 +254,15 @@
               <div class="min-w-0">
                 <strong>{{ p.name }}</strong> <small class="text-on-surface-variant">{{ p.personnelNumber }} · {{ reasonLabels[p.reason] ?? p.reason }}</small>
                 <small class="block text-on-surface-variant">
-                  Zugewiesen {{ formatDate(p.assignedAt) }} · fällig {{ formatDate(p.dueOn) }}{{ p.readAt ? ' · gelesen ' + formatDate(p.readAt) : '' }}{{ p.completedAt ? ' · erledigt ' + formatDate(p.completedAt) : '' }}{{ p.lastAsked !== null ? ' · Ergebnis ' + p.lastCorrect + '/' + p.lastAsked : '' }}
+                  Zugewiesen {{ formatDate(p.assignedAt) }} · fällig {{ formatDate(p.dueOn) }}{{ p.readAt ? ' · gelesen ' + formatDate(p.readAt) : '' }}{{ p.signedAt ? ' · unterschrieben ' + formatDate(p.signedAt) : '' }}{{ p.completedAt ? ' · erledigt ' + formatDate(p.completedAt) : '' }}{{ p.lastAsked !== null ? ' · Ergebnis ' + p.lastCorrect + '/' + p.lastAsked : '' }}
                 </small>
               </div>
-              <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="p.state === 'overdue'" data-testid="participant-state">{{ stateLabels[p.state] }}</span>
+              <div class="flex flex-wrap items-center gap-2">
+                @if (p.signedAt) {
+                  <button mat-stroked-button type="button" data-action="view-signature" (click)="viewSignature(p)">Unterschrift ansehen</button>
+                }
+                <span class="rounded-full bg-surface-container px-3 py-0.5 text-sm font-semibold" [class.text-error]="p.state === 'overdue'" data-testid="participant-state">{{ stateLabels[p.state] }}</span>
+              </div>
             </div>
           </wghn-row-card>
         }

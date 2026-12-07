@@ -10,6 +10,7 @@ public static class TrainingLimits
     public const int MaxRefreshMonths = 120;
     public const int MaxDueDays = 365;
     public const long MaxDocumentBytes = 10 * 1024 * 1024;
+    public const int MaxSignatureBytes = 300 * 1024;
 }
 
 /// <summary>Where a person stands with one training: read the document, take the quiz, or done.</summary>
@@ -111,6 +112,62 @@ public static class TrainingRules
         }
 
         return NeedsReading(hasDocument, documentVersion, readVersion) ? TrainingStep.Read : questionsPerRun > 0 ? TrainingStep.Quiz : TrainingStep.Done;
+    }
+}
+
+/// <summary>The drawn signature: a PNG (checked by its content) of limited size.</summary>
+public static class TrainingSignatureRules
+{
+    private static readonly byte[] PngHeader = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    /// <summary>Reads the PNG from base64 (a <c>data:image/png;base64,</c> prefix is allowed).</summary>
+    /// <returns>The bytes, or <c>null</c> with the reason in <paramref name="problem"/>.</returns>
+    public static byte[]? TryRead(string? base64, out string? problem)
+    {
+        problem = null;
+        if (string.IsNullOrWhiteSpace(base64))
+        {
+            problem = "Bitte unterschreiben (mit Maus oder Finger im Feld zeichnen).";
+            return null;
+        }
+
+        var text = base64.Trim();
+        var comma = text.IndexOf(',', StringComparison.Ordinal);
+        if (text.StartsWith("data:", StringComparison.OrdinalIgnoreCase) && comma > 0)
+        {
+            text = text[(comma + 1)..];
+        }
+
+        if (text.Length > TrainingLimits.MaxSignatureBytes * 2)
+        {
+            problem = "Die Unterschrift ist zu groß.";
+            return null;
+        }
+
+        byte[] bytes;
+        try
+        {
+            bytes = Convert.FromBase64String(text);
+        }
+        catch (FormatException)
+        {
+            problem = "Die Unterschrift ist kein gültiges Bild.";
+            return null;
+        }
+
+        if (bytes.Length > TrainingLimits.MaxSignatureBytes)
+        {
+            problem = "Die Unterschrift ist zu groß.";
+            return null;
+        }
+
+        if (bytes.Length < PngHeader.Length || !bytes.AsSpan(0, PngHeader.Length).SequenceEqual(PngHeader))
+        {
+            problem = "Die Unterschrift muss ein PNG-Bild sein.";
+            return null;
+        }
+
+        return bytes;
     }
 }
 

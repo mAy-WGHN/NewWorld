@@ -25,6 +25,9 @@ public sealed class TrainingCourseRecord
     /// <summary>New people get the training from their entry date on (as soon as the quiz is set up to assign automatically).</summary>
     public bool AssignOnHire { get; set; } = true;
 
+    /// <summary>Confirming the reading needs a drawn signature ("zur Kenntnis genommen"); only possible with a document.</summary>
+    public bool RequiresSignature { get; set; }
+
     public Guid? DocumentId { get; set; }
     public string? DocumentName { get; set; }
     public long? DocumentLength { get; set; }
@@ -89,6 +92,21 @@ public sealed class TrainingRunRecord
     public int? Correct { get; set; }
     public bool? Passed { get; set; }
     public required string Snapshot { get; set; }
+}
+
+/// <summary>
+/// The drawn signature of a person for one reading of a document (PNG, class 2: never on the bus, not in the audit log, deleted with the erasure). One row
+/// per confirmation, so the version of the document that was acknowledged stays provable.
+/// </summary>
+public sealed class TrainingSignatureRecord
+{
+    public Guid Id { get; set; } = Guid.CreateVersion7();
+    public Guid AssignmentId { get; set; }
+    public Guid CourseId { get; set; }
+    public Guid EmployeeId { get; set; }
+    public int DocumentVersion { get; set; }
+    public DateTimeOffset SignedAt { get; set; }
+    public required byte[] Png { get; set; }
 }
 
 /// <summary>A reminder that went out for an assignment, so nothing is sent twice.</summary>

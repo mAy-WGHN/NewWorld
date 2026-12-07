@@ -33,6 +33,8 @@ export interface MyTraining {
   lastCorrect: number | null;
   lastAsked: number | null;
   lastPassed: boolean | null;
+  /** Confirming the reading needs a drawn signature. */
+  requiresSignature: boolean;
 }
 
 export interface RunOption {
@@ -91,6 +93,7 @@ export interface Course {
   bankIsSmall: boolean;
   hasContent: boolean;
   participants: Participants;
+  requiresSignature: boolean;
 }
 
 export interface CourseDraft {
@@ -103,6 +106,7 @@ export interface CourseDraft {
   refreshMonths: number;
   dueDays: number;
   assignOnHire: boolean;
+  requiresSignature: boolean;
 }
 
 export interface QuestionOption {
@@ -140,6 +144,8 @@ export interface Participant {
   completedAt: string | null;
   lastCorrect: number | null;
   lastAsked: number | null;
+  /** When the person signed (the picture itself only the team opens). */
+  signedAt: string | null;
 }
 
 export interface TrainingPerson {
@@ -179,8 +185,14 @@ export class TrainingsApi {
     return firstValueFrom(this.http.get(this.url(`/${courseId}/document`), { responseType: 'blob' }));
   }
 
-  markRead(assignmentId: string): Promise<unknown> {
-    return firstValueFrom(this.http.post(this.url(`/assignments/${assignmentId}/read`), {}));
+  /** Confirms the reading; `signature` is the drawn signature as a PNG data URL (only for trainings that ask for it). */
+  markRead(assignmentId: string, signature?: string | null): Promise<unknown> {
+    return firstValueFrom(this.http.post(this.url(`/assignments/${assignmentId}/read`), signature ? { signature } : {}));
+  }
+
+  /** The drawn signature of a participant (only the team that maintains the training). */
+  participantSignature(courseId: string, assignmentId: string): Promise<Blob> {
+    return firstValueFrom(this.http.get(this.url(`/${courseId}/participants/${assignmentId}/signature`), { responseType: 'blob' }));
   }
 
   startRun(assignmentId: string): Promise<TrainingRun> {
@@ -345,6 +357,13 @@ export function saveBlob(blob: Blob, fileName: string): void {
   link.download = fileName;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+/** Opens a picture in a new tab (like the PDF, loaded with the sign-in first). */
+export function openPng(blob: Blob): void {
+  const url = URL.createObjectURL(new Blob([blob], { type: 'image/png' }));
+  window.open(url, '_blank', 'noopener');
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
 
 /** Opens a PDF in a new tab (the object URL lives for a minute, long enough for the tab to load it). */
