@@ -19,6 +19,7 @@ const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
 });
 
 const counting = (done = false): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, items: [] });
+const money = (done = false): ClosingModule => ({ id: 'm4', name: 'Geldzählung', kind: 'Embedded', embeddedKey: 'money-count', embeddedLabel: 'Geldzählung (Scheine)', done, items: [] });
 const lottery = (done = false): ClosingModule => ({ id: 'm3', name: 'Losbestand', kind: 'Embedded', embeddedKey: 'lottery-stock', embeddedLabel: 'Losbestand erfassen', done, items: [] });
 
 const runOf = (modules: ClosingModule[], patch: Partial<ClosingRun> = {}): ClosingRun => ({
@@ -68,7 +69,7 @@ describe('closing helpers', () => {
 });
 
 describe('ClosingPage', () => {
-  type Api = Record<'stores' | 'start' | 'setChecked' | 'submitChangeCount' | 'submitLotteryStock' | 'run' | 'complete', ReturnType<typeof vi.fn>>;
+  type Api = Record<'stores' | 'start' | 'setChecked' | 'submitChangeCount' | 'submitLotteryStock' | 'submitMoneyCount' | 'run' | 'complete', ReturnType<typeof vi.fn>>;
   let api: Api;
   let fixture: ComponentFixture<ClosingPage>;
   let root: HTMLElement;
@@ -104,6 +105,7 @@ describe('ClosingPage', () => {
       setChecked: vi.fn(),
       submitChangeCount: vi.fn().mockResolvedValue({ correction: false }),
       submitLotteryStock: vi.fn().mockResolvedValue({ correction: false }),
+      submitMoneyCount: vi.fn().mockResolvedValue({ correction: false }),
       run: vi.fn(),
       complete: vi.fn(),
     };
@@ -232,6 +234,40 @@ describe('ClosingPage', () => {
     expect(api.submitLotteryStock).not.toHaveBeenCalled();
     expect(q('[data-testid="lottery-problem"]')).not.toBeNull();
   });
+
+  it('shows the money count form as a step, sends the numbers of notes and then calls the step done', async () => {
+    api.start.mockResolvedValue(runOf([money()]));
+    api.run.mockResolvedValue(runOf([money(true)], { canComplete: true }));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    for (const input of Array.from(root.querySelectorAll<HTMLInputElement>('[data-testid^="field-"]'))) {
+      input.value = '15';
+      input.dispatchEvent(new Event('input'));
+    }
+    await settle();
+    q('[data-testid="money-form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+
+    expect(api.submitMoneyCount).toHaveBeenCalledTimes(1);
+    const [runId, values] = api.submitMoneyCount.mock.calls[0] as [string, Record<string, number>];
+    expect(runId).toBe('r1');
+    expect(values['notes.5']).toBe(15);
+    expect(values['notes.500']).toBe(15);
+    expect(q('[data-testid="money-done"]')).not.toBeNull();
+  });
+
+  it('refuses an incomplete money count before it asks the service', async () => {
+    api.start.mockResolvedValue(runOf([money()]));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    q('[data-testid="money-form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+
+    expect(api.submitMoneyCount).not.toHaveBeenCalled();
+    expect(q('[data-testid="money-problem"]')).not.toBeNull();
+  });
 });
 
 describe('ClosingManagePage', () => {
@@ -291,6 +327,15 @@ describe('ClosingManagePage', () => {
     expect(root.querySelectorAll('[data-testid="module"]').length).toBe(1);
     expect(q('[data-testid="module"]')!.textContent).toContain('1 Punkt');
     expect(q('[data-testid="module"]')!.textContent).toContain('1 Filiale');
+  });
+
+  it('numbers the modules in the order of the wizard', async () => {
+    api.modules.mockResolvedValue([module({ id: 'a', name: 'Erstes' }), module({ id: 'b', name: 'Zweites' })]);
+    await create();
+
+    const numbers = Array.from(root.querySelectorAll('[data-testid="module-number"]')).map((n) => n.textContent!.trim());
+    expect(numbers).toEqual(['1', '2']);
+    expect(q('[data-testid="order-hint"]')).not.toBeNull();
   });
 
   it('creates a checklist with a point and the stores it is shown for', async () => {

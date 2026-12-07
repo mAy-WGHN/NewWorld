@@ -58,6 +58,12 @@ public static class PortalPrivileges
     public const string LotteryStockSubmitOwn = "lotterystock:submit-own";
     public const string LotteryStockRead = "lotterystock:read";
 
+    /// <summary>Geldzählung (decision 65): the daily count of the euro banknotes of a store, same mechanics as the change money count.</summary>
+    public const string MoneyCountSubmit = "moneycount:submit";
+
+    public const string MoneyCountSubmitOwn = "moneycount:submit-own";
+    public const string MoneyCountRead = "moneycount:read";
+
     /// <summary>Ladenschluss-Wizard (docs/ladenschluss.md): everybody carries out the closing of a store for now; the Head Office maintains the modules and shows them per store.</summary>
     public const string ClosingRunOwn = "closing:run-own";
 
@@ -144,6 +150,9 @@ public static class PortalPrivileges
         (ChangeCountReceiveAlerts, false, "Bei einer Abweichung in der Wechselgeld-Bestandsabfrage einer Filiale benachrichtigt werden (Revision und Finanzbuchhaltung; Bezirksleitungen werden immer benachrichtigt)."),
         (LotteryStockSubmit, true, "Den täglichen Losbestand der Filiale ausfüllen (Lose je Spiel, Terminal-Verkäufe, Kassenbestand Lotto), begrenzt auf die Filialen, für die das Recht gilt. Frühere Zählungen sieht man damit nicht."),
         (LotteryStockSubmitOwn, false, "Den täglichen Losbestand der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Frühere Zählungen sieht man damit nicht."),
+        (MoneyCountSubmit, true, "Die tägliche Geldzählung der Filiale ausfüllen (Anzahl der Scheine je Nennwert), begrenzt auf die Filialen, für die das Recht gilt. Frühere Zählungen sieht man damit nicht."),
+        (MoneyCountSubmitOwn, false, "Die tägliche Geldzählung der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Frühere Zählungen sieht man damit nicht."),
+        (MoneyCountRead, true, "Die Geldzählungen ansehen: Zählungen der Filialen im Verlauf, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
         (LotteryStockRead, true, "Die Losbestände ansehen: Zählungen der Filialen im Verlauf, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
         (ClosingRunOwn, false, "Den Ladenschluss einer Filiale durchführen: die Module der Filiale (Checklisten und eingebettete Formulare wie das Wechselgeld) Schritt für Schritt abarbeiten und abschließen (Rolle „Public User“; die Einschränkung auf anwesende Personen folgt)."),
         (ClosingManageModules, false, "Die Module des Ladenschlusses pflegen (Checklisten mit Punkten, eingebettete Formulare, Reihenfolge) und je Filiale ein- oder ausblenden. Alle eingeblendeten Module sind für die Filiale Pflicht (Head Office)."),

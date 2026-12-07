@@ -139,6 +139,7 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         // the counts of the change money stay (they belong to the store); the person who counted is no longer named
         await db.ChangeCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
         await db.LotteryStocks.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
+        await db.MoneyCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
         // the closing runs stay (they belong to the store); the person who started, ticked or completed is no longer named
         await db.ClosingRuns.Where(r => r.StartedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.StartedBy, Guid.Empty), cancellationToken);
         await db.ClosingRuns.Where(r => r.CompletedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.CompletedBy, Guid.Empty), cancellationToken);

@@ -22,6 +22,7 @@
         "training:take-own",
         "changecount:submit-own",
         "lotterystock:submit-own",
+        "moneycount:submit-own",
         "closing:run-own",
         "absence:read-team-own"
       ]
@@ -153,6 +154,7 @@
         "itcheck:submit",
         "changecount:read",
         "lotterystock:read",
+        "moneycount:read",
         "logbook:read-evaluation",
         "training:read-results",
         "cashregister:read-statistics"
@@ -185,6 +187,7 @@
       "privileges": [
         "changecount:read",
         "lotterystock:read",
+        "moneycount:read",
         "changecount:receive-alerts",
         "closing:manage-modules"
       ]
@@ -194,6 +197,7 @@
       "privileges": [
         "changecount:read",
         "lotterystock:read",
+        "moneycount:read",
         "changecount:receive-alerts",
         "closing:manage-modules"
       ]

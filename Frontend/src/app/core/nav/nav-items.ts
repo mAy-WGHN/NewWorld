@@ -65,6 +65,7 @@ export const NAV: NavGroup[] = [
       { label: 'Ladenschluss', path: 'closing', requires: ['closing:run-own'], about: 'Schritt für Schritt durch den Ladenschluss deiner Filiale: Checklisten und Formulare, alle eingeblendeten Schritte sind Pflicht.', keywords: ['ladenschluss', 'feierabend', 'abschluss', 'schließen', 'checkliste', 'wizard', 'kaffeemaschine', 'kasse', 'filiale schließen'] },
       { label: 'Wechselgeld zählen', path: 'change-counts', requires: ['changecount:submit-own', 'changecount:submit'], about: 'Tägliche Bestandsabfrage des Wechselgelds deiner Filiale: Rollen je Münzwert und sonstiges Bargeld zählen und eintragen.', keywords: ['wechselgeld', 'bargeld', 'münzen', 'rollen', 'bestand', 'bestandsabfrage', 'zählung', 'zählen', 'kasse'] },
       { label: 'Losbestand erfassen', path: 'lottery-stocks', requires: ['lotterystock:submit-own', 'lotterystock:submit'], about: 'Täglicher Losbestand deiner Filiale: Lose je Spiel, Terminal-Verkäufe und Kassenbestand Lotto eintragen.', keywords: ['losbestand', 'lose', 'lotto', 'rubbellos', 'terminal', 'lottokasse', 'z-bericht', 'bayernlos', 'bestand', 'zählen'] },
+      { label: 'Geldzählung', path: 'money-counts', requires: ['moneycount:submit-own', 'moneycount:submit'], about: 'Tägliche Geldzählung deiner Filiale: Anzahl der Euro-Scheine je Nennwert eintragen (kein Münzgeld).', keywords: ['geldzählung', 'geld', 'scheine', 'banknoten', 'bargeld', '5 euro', '10 euro', 'kasse', 'bestand', 'zählen'] },
       { label: 'Berichtsheft', path: 'logbook', requires: ['logbook:write', 'logbook:review'], about: 'Wochenbericht der Filiale ausfüllen, abgeben und nachbereiten; als Leitung die Berichte lesen, beantworten und erinnern.', keywords: ['wochenbericht', 'bericht', 'filialbericht', 'filialleitung', 'regionalleitung', 'bezirksleitung', 'erinnerung'] },
       { label: 'Sprechstunden', path: 'office-hours', requires: ['officehours:request-own'], about: 'Bei Abteilungen des Head Office einen telefonischen Termin anfragen; Teams beantworten Anfragen und pflegen ihre Sprechstunden.', keywords: ['sprechstunde', 'termin', 'anfragen', 'hr', 'personal', 'datenschutz', 'beratung', 'rückruf'] },
     ],
@@ -93,7 +94,7 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Versiegelung der Filialkassen im Überblick: Kassen erfassen, Siegel erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
-      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Wechselgeld, Losbestand, Quiz, Schulungen, Sicherheitscheck, Kurier); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis'] },
+      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis'] },
     ],
   },
   {
@@ -162,6 +163,7 @@ export const AREA_ICONS: Record<string, string> = {
   'cash-registers': 'point_of_sale',
   'change-counts': 'savings',
   'lottery-stocks': 'confirmation_number',
+  'money-counts': 'payments',
   closing: 'nightlight',
   'closing-manage': 'checklist',
   appointments: 'event',

@@ -51,6 +51,7 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'closing-manage': () => import('./features/closing/closing-manage.page').then((m) => m.ClosingManagePage),
   'change-counts': () => import('./features/change-counts/change-counts.page').then((m) => m.ChangeCountsPage),
   'lottery-stocks': () => import('./features/lottery-stocks/lottery-stocks.page').then((m) => m.LotteryStocksPage),
+  'money-counts': () => import('./features/money-counts/money-counts.page').then((m) => m.MoneyCountsPage),
   'admin/logbook': () => import('./features/logbook/logbook-admin.page').then((m) => m.LogbookAdminPage),
 };
 

@@ -13,6 +13,7 @@ export type ClosingModuleKind = 'Checklist' | 'Embedded';
 /** The embedded forms (a new form needs an entry here and in the component register of the wizard). The change money: a new form needs an entry here and in the component register of the wizard). */
 export const EMBEDDED_CHANGE_COUNT = 'change-count';
 export const EMBEDDED_LOTTERY_STOCK = 'lottery-stock';
+export const EMBEDDED_MONEY_COUNT = 'money-count';
 
 export interface ClosingStore {
   id: string;
@@ -135,6 +136,11 @@ export class ClosingApi {
   /** The embedded lottery stock module: values by field key like the page "Losbestand erfassen". */
   submitLotteryStock(runId: string, values: Record<string, number>): Promise<{ correction: boolean }> {
     return this.send('post', `/runs/${runId}/lottery-stock`, { values });
+  }
+
+  /** The embedded money count module: number of notes by field key like the page "Geldzählung". */
+  submitMoneyCount(runId: string, values: Record<string, number>): Promise<{ correction: boolean }> {
+    return this.send('post', `/runs/${runId}/money-count`, { values });
   }
 
   run(runId: string): Promise<ClosingRun> {

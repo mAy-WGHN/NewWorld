@@ -4,6 +4,7 @@ using Portal.Core.Reports;
 using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.ChangeCounts;
 using Portal.Infrastructure.LotteryStocks;
+using Portal.Infrastructure.MoneyCounts;
 using Portal.Infrastructure.Closing;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
@@ -52,6 +53,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
     public DbSet<ChangeCountRecord> ChangeCounts => Set<ChangeCountRecord>();
     public DbSet<LotteryStockRecord> LotteryStocks => Set<LotteryStockRecord>();
+    public DbSet<MoneyCountRecord> MoneyCounts => Set<MoneyCountRecord>();
     public DbSet<ClosingModuleRecord> ClosingModules => Set<ClosingModuleRecord>();
     public DbSet<ClosingModuleItemRecord> ClosingModuleItems => Set<ClosingModuleItemRecord>();
     public DbSet<ClosingStoreModuleRecord> ClosingStoreModules => Set<ClosingStoreModuleRecord>();
@@ -268,6 +270,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
         modelBuilder.Entity<LotteryStockRecord>(b =>
         {
             b.ToTable("lottery_stocks");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.ValuesJson).HasColumnType("jsonb");
+            b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
+        });
+        modelBuilder.Entity<MoneyCountRecord>(b =>
+        {
+            b.ToTable("money_counts");
             b.HasKey(c => c.Id);
             b.Property(c => c.Id).ValueGeneratedNever();
             b.Property(c => c.ValuesJson).HasColumnType("jsonb");

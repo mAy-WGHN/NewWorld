@@ -92,6 +92,11 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
             done.Add(ClosingEmbeddedTypes.LotteryStock);
         }
 
+        if (await db.MoneyCounts.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
+        {
+            done.Add(ClosingEmbeddedTypes.MoneyCount);
+        }
+
         return new ClosingRunState(run, modules, ticked, done);
     }
 

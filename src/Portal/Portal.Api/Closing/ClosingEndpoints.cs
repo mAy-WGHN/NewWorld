@@ -3,14 +3,17 @@ using Microsoft.EntityFrameworkCore;
 using Portal.Api.ChangeCounts;
 using Portal.Api.Http;
 using Portal.Api.LotteryStocks;
+using Portal.Api.MoneyCounts;
 using Portal.Core;
 using Portal.Core.ChangeCounts;
 using Portal.Core.Closing;
 using Portal.Core.LotteryStocks;
+using Portal.Core.MoneyCounts;
 using Portal.Infrastructure;
 using Portal.Infrastructure.ChangeCounts;
 using Portal.Infrastructure.Closing;
 using Portal.Infrastructure.LotteryStocks;
+using Portal.Infrastructure.MoneyCounts;
 using Shared.Authorization;
 
 namespace Portal.Api.Closing;
@@ -35,6 +38,9 @@ public sealed record SubmitClosingChangeCountRequest(Dictionary<string, int?>? R
 
 /// <summary>The form of the embedded lottery stock module (values by field key like the page, the store is the one of the run).</summary>
 public sealed record SubmitClosingLotteryStockRequest(Dictionary<string, decimal?>? Values);
+
+/// <summary>The form of the embedded money count module (number of notes by field key, the store is the one of the run).</summary>
+public sealed record SubmitClosingMoneyCountRequest(Dictionary<string, decimal?>? Values);
 
 public sealed record ClosingAdminItemDto(Guid Id, string Title, string? Hint);
 
@@ -165,6 +171,31 @@ public static class ClosingEndpoints
 
                 var result = await stocks.SubmitAsync(state.Run.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new LotteryStockSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
+            })
+            .RequireAuthorization(run);
+
+        // The embedded money count module: the same service and rules as the page "Geldzählung" (blind, correction).
+        app.MapPost("/api/closing/runs/{id:guid}/money-count", async (Guid id, SubmitClosingMoneyCountRequest request, ClaimsPrincipal user, ClosingService service, MoneyCountService counts, CancellationToken ct) =>
+            {
+                var state = await service.StateAsync(id, ct) ?? throw ApiException.NotFound();
+                if (state.Run.CompletedAt is not null)
+                {
+                    throw ApiException.Conflict("Der Ladenschluss ist schon abgeschlossen.");
+                }
+
+                if (!state.Modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && m.EmbeddedKey == ClosingEmbeddedTypes.MoneyCount))
+                {
+                    throw ApiException.Conflict("Dieser Ladenschluss enthält keine Geldzählung.");
+                }
+
+                var problems = MoneyCountRules.Validate(request.Values);
+                if (problems.Count > 0)
+                {
+                    throw ApiException.Validation([.. problems.Select(p => new ApiError(p.Field, p.Message))]);
+                }
+
+                var result = await counts.SubmitAsync(state.Run.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                return Answer.Created(new MoneyCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
 

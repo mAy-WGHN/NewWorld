@@ -4,7 +4,8 @@ import { PAGE_UI } from '../../shared/wghn/material';
 import { formatDay } from '../change-counts/change-count.api';
 import { ChangeCountValues, ClosingChangeCountForm } from './closing-change-count.form';
 import { LotteryStockForm } from '../lottery-stocks/lottery-stock.form';
-import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, firstOpenStep, openModules, progressText } from './closing.api';
+import { MoneyCountForm } from '../money-counts/money-count.form';
+import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, firstOpenStep, openModules, progressText } from './closing.api';
 
 /**
  * "Ladenschluss" (Erledigen): the wizard through the modules of a store. Every module that is shown is mandatory; the person goes step by step (a step is done when
@@ -14,7 +15,7 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
  */
 @Component({
   selector: 'app-closing',
-  imports: [...PAGE_UI, ClosingChangeCountForm, LotteryStockForm],
+  imports: [...PAGE_UI, ClosingChangeCountForm, LotteryStockForm, MoneyCountForm],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
     <wghn-page-head title="Ladenschluss" />
@@ -101,6 +102,15 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
               } @else if (!r.completed) {
                 <app-lottery-stock-form [counted]="m.done" [busy]="busy()" (submitted)="submitLottery($event)" />
               }
+            } @else if (m.embeddedKey === moneyCountKey) {
+              @if (m.done && !correcting()) {
+                <p class="m-0 mb-3" data-testid="money-done">Das Geld ist heute gezählt.</p>
+                @if (!r.completed) {
+                  <button mat-stroked-button type="button" data-action="correct" (click)="correcting.set(true)">Neu zählen (Korrektur)</button>
+                }
+              } @else if (!r.completed) {
+                <app-money-count-form [counted]="m.done" [busy]="busy()" (submitted)="submitMoney($event)" />
+              }
             } @else {
               <p class="m-0 text-on-surface-variant" data-testid="unknown-form">Dieses Formular kennt diese Version des Portals nicht.</p>
             }
@@ -180,6 +190,7 @@ export class ClosingPage {
 
   protected readonly changeCountKey = EMBEDDED_CHANGE_COUNT;
   protected readonly lotteryStockKey = EMBEDDED_LOTTERY_STOCK;
+  protected readonly moneyCountKey = EMBEDDED_MONEY_COUNT;
   protected readonly formatDay = formatDay;
   protected readonly chosen = computed(() => this.stores()?.stores.find((s) => s.id === this.storeId()) ?? null);
   protected readonly currentModule = computed(() => this.run()?.modules[this.step()] ?? null);
@@ -277,6 +288,21 @@ export class ClosingPage {
     });
     if (done) {
       this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Erfassung von heute.' : 'Danke, der Losbestand ist gespeichert.');
+    }
+  }
+
+  protected async submitMoney(values: Record<string, number>): Promise<void> {
+    const run = this.run();
+    if (!run) {
+      return;
+    }
+    let correction = false;
+    const done = await this.action.run(async () => {
+      correction = (await this.api.submitMoneyCount(run.id, values)).correction;
+      this.show(await this.api.run(run.id));
+    });
+    if (done) {
+      this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Zählung von heute.' : 'Danke, die Geldzählung ist gespeichert.');
     }
   }
 

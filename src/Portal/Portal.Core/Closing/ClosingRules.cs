@@ -17,8 +17,9 @@ public static class ClosingEmbeddedTypes
 {
     public const string ChangeCount = "change-count";
     public const string LotteryStock = "lottery-stock";
+    public const string MoneyCount = "money-count";
 
-    public static readonly IReadOnlyList<(string Key, string Label)> All = [(ChangeCount, "Wechselgeld zählen"), (LotteryStock, "Losbestand erfassen")];
+    public static readonly IReadOnlyList<(string Key, string Label)> All = [(ChangeCount, "Wechselgeld zählen"), (LotteryStock, "Losbestand erfassen"), (MoneyCount, "Geldzählung (Scheine)")];
 
     public static bool Exists(string? key) => All.Any(t => t.Key == key);
 

@@ -323,4 +323,42 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
 
         await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Erika, Stock(), HttpStatusCode.Conflict);
     }
+
+    // ------------------------------------------------------------------ embedded money count
+
+    private static object Notes(int notes = 5) =>
+        new { values = Portal.Core.MoneyCounts.MoneyCountRules.Keys.ToDictionary(k => k, _ => (decimal)notes) };
+
+    [Fact]
+    public async Task The_embedded_money_count_is_a_mandatory_module_that_the_wizard_fills_for_the_store_of_the_run()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, new { name = "Geldzählung", kind = "Embedded", embeddedKey = "money-count" }, StoreA);
+        var run = await StartRunAsync(api, Ben, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+        run.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, new { values = new { } }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Ben, Stock(), HttpStatusCode.Conflict); // no lottery module in this run
+
+        var answer = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, Notes(), HttpStatusCode.Created);
+        answer.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        (await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Ben, null, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Ben, null, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, Notes(), HttpStatusCode.Conflict); // completed
+
+        using var scope = api.Services.CreateScope();
+        var counts = await scope.ServiceProvider.GetRequiredService<PortalDbContext>().MoneyCounts.ToListAsync();
+        counts.ShouldHaveSingleItem().StoreId.ShouldBe(StoreA);
+    }
+
+    [Fact]
+    public async Task A_closing_without_the_money_count_module_takes_no_count()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        var runId = (await StartRunAsync(api, Erika, StoreA)).GetProperty("id").GetGuid();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(), HttpStatusCode.Conflict);
+    }
 }

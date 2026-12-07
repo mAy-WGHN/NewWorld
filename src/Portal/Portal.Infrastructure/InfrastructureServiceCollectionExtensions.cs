@@ -71,6 +71,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<ChangeCounts.ChangeCountNotifier>();
         services.AddScoped<ChangeCounts.ChangeCountService>();
         services.AddScoped<LotteryStocks.LotteryStockService>();
+        services.AddScoped<MoneyCounts.MoneyCountService>();
         services.AddScoped<Closing.ClosingService>();
         services.AddScoped<CashRegisters.CashRegisterReminderService>();
         services.AddHostedService<CashRegisters.CashRegisterReminderBackgroundService>();
