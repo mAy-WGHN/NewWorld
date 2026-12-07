@@ -13,11 +13,12 @@ using Shared.Authorization;
 namespace Portal.Api.CashRegisters;
 
 /// <summary>
-/// A cash register. <c>SealedBy</c> is the initials of the person who last recorded it; <c>SealAttachedBy</c> (initials) and <c>SealPhotoId</c> belong to the
-/// current seal (from its form), <c>StateChangedAt</c> is when the state was set (taken by the service).
+/// A cash register or the key box of a store (<c>Kind</c>: <c>register</c> or <c>keybox</c>, decision 66). <c>SealedBy</c> is the initials of the person who
+/// last recorded it; <c>SealAttachedBy</c> (initials) and <c>SealPhotoId</c> belong to the current seal (from its form), <c>StateChangedAt</c> is when the state
+/// was set (taken by the service).
 /// </summary>
 public sealed record CashRegisterDto(
-    Guid Id, Guid StoreId, string StoreNumber, string StoreName, string Name, bool Sealed, DateTimeOffset StateChangedAt,
+    Guid Id, Guid StoreId, string StoreNumber, string StoreName, string Name, string Kind, bool Sealed, DateTimeOffset StateChangedAt,
     DateTimeOffset LastRecordedAt, string RecordedBy, string? RecordedByName, Guid? SealPhotoId, string? SealAttachedBy, string? SealAttachedByName);
 
 public sealed record CashRegisterStoreDto(Guid Id, string Number, string Name);
@@ -43,12 +44,6 @@ public sealed record CashRegisterEventDto(
 /// </summary>
 public sealed record SealFormRequest(Guid? PhotoId, Guid? SealedBy);
 
-/// <summary>
-/// <c>Sealed</c>: the seal state to set; left out when editing it stays as it is, left out when creating the register starts not sealed. Setting a seal (new
-/// state sealed) needs the form: <c>PhotoId</c> and <c>SealedBy</c>.
-/// </summary>
-public sealed record SaveCashRegisterRequest(Guid StoreId, string? Name, bool? Sealed = null, Guid? PhotoId = null, Guid? SealedBy = null);
-
 public sealed record CashRegisterPhotoDto(Guid Id);
 
 public sealed record CashRegisterPersonDto(Guid Id, string Name);
@@ -59,29 +54,28 @@ public sealed record CashRegisterReminderSettingsDto(bool Enabled, string Time);
 public sealed record SaveCashRegisterReminderSettingsRequest(bool? Enabled, string? Time);
 
 /// <summary>
-/// The Kassenregister (Filialbetrieb): the cash registers of the stores with their seal. Reading, recording (create, edit, seal) and deleting are three
+/// The Kassenregister (Filialbetrieb): the seals of the cash registers and the key box of the stores. <b>Which registers a store has is master data</b> kept
+/// under "Verwalten" (<c>/api/store-registers</c>, decision 66); here they are only sealed, unsealed and looked at. Reading and recording (seal) are two
 /// privileges, each scopable by store. The seal is a plain state that is set explicitly. <b>Setting a seal is a form</b>: a photo of the seal and who
-/// attached it are required, the date and time are taken by the service; lifting it ("Siegel aufheben", or editing with sealed=false) needs nothing; a new
-/// register starts not sealed. The history of a store keeps every step (with the photo and the person of a seal), deleted registers by name.
+/// attached it are required, the date and time are taken by the service; lifting it ("Siegel aufheben") needs nothing; a new entry starts not sealed.
+/// Deactivated entries are not listed, sealed or counted. The history of a store keeps every step (with the photo and the person of a seal).
 /// Organisation data (class 1); the person is shown by initials and name. TODO(Entscheidung): how long the photos are kept (they can show people).
 /// </summary>
 public static class CashRegisterEndpoints
 {
-    private const int MaxNameLength = 100;
     private const int MaxHistory = 500;
     private const int MaxPeople = 20;
 
     public static WebApplication MapCashRegisterEndpoints(this WebApplication app)
     {
         var record = AppPolicies.Privilege(PortalPrivileges.CashRegisterRecord);
-        var delete = AppPolicies.Privilege(PortalPrivileges.CashRegisterDelete);
 
         app.MapGet("/api/cash-registers", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, CancellationToken ct) =>
             {
                 var stores = await StoresInReachAsync(await ReadReachAsync(user, access, structures, ct), db, ct);
                 var ids = stores.Select(s => s.StoreId).ToList();
-                var registers = await db.CashRegisters.AsNoTracking().Where(r => ids.Contains(r.StoreId)).ToListAsync(ct);
-                var summary = new CashRegisterSummaryDto(stores.Count, registers.Count, registers.Count(r => r.IsSealed), registers.Count(r => !r.IsSealed));
+                var registers = await db.CashRegisters.AsNoTracking().Where(r => r.IsActive && ids.Contains(r.StoreId)).ToListAsync(ct);
+                var summary =new CashRegisterSummaryDto(stores.Count, registers.Count, registers.Count(r => r.IsSealed), registers.Count(r => !r.IsSealed));
                 var shown = (storeId is { } only ? registers.Where(r => r.StoreId == only) : registers).ToList();
                 var names = await NamesAsync(db, shown.SelectMany(r => new[] { r.LastRecordedBy, r.SealAttachedBy ?? Guid.Empty }), ct);
                 var byStore = stores.ToDictionary(s => s.StoreId);
@@ -98,8 +92,8 @@ public static class CashRegisterEndpoints
                 var scope = await ReadReachAsync(user, access, structures, ct, PortalPrivileges.CashRegisterReadStatistics);
                 var stores = await StoresInReachAsync(scope, db, ct);
                 var ids = stores.Select(s => s.StoreId).ToList();
-                var registers = await db.CashRegisters.AsNoTracking().Where(r => ids.Contains(r.StoreId)).ToListAsync(ct);
-                var from = new DateTimeOffset(clock.GetUtcNow().Year, clock.GetUtcNow().Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-11);
+                var registers = await db.CashRegisters.AsNoTracking().Where(r => r.IsActive && ids.Contains(r.StoreId)).ToListAsync(ct);
+                var from =new DateTimeOffset(clock.GetUtcNow().Year, clock.GetUtcNow().Month, 1, 0, 0, 0, TimeSpan.Zero).AddMonths(-11);
                 var events = await db.CashRegisterEvents.AsNoTracking()
                     .Where(e => ids.Contains(e.StoreId) && e.At >= from && (e.Kind == CashRegisterEventKind.Sealed || e.Kind == CashRegisterEventKind.Unsealed))
                     .Select(e => new { e.At, e.Kind })
@@ -120,73 +114,6 @@ public static class CashRegisterEndpoints
                     new CashRegisterSummaryDto(stores.Count, registers.Count, registers.Count(r => r.IsSealed), registers.Count(r => !r.IsSealed)), rows, months));
             })
             .RequireAuthorization();
-
-        app.MapPost("/api/cash-registers", async (SaveCashRegisterRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
-            {
-                var name = ValidName(request.Name);
-                var store = await EnsureStoreAsync(request.StoreId, access.ReachOf(user, PortalPrivileges.CashRegisterRecord), db, ct);
-                await EnsureUniqueAsync(db, store.StoreId, name, except: null, ct);
-                var now = clock.GetUtcNow();
-                var me = Me(user);
-                SealForm? form = request.Sealed == true ? await TakeFormAsync(db, request.PhotoId, request.SealedBy, me, now, ct) : null;
-                var row = new CashRegisterRecord { StoreId = store.StoreId, Name = name, LastRecordedAt = now, LastRecordedBy = me, CreatedAt = now, StateChangedAt = now, StateChangedBy = me };
-                db.CashRegisters.Add(row);
-                db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Recorded, now, me));
-                if (form is { } sealForm)
-                {
-                    row.SetSealed(true, now, me, sealForm.PhotoId, sealForm.SealedBy);
-                    db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Sealed, now.AddMicroseconds(1), me, sealForm));
-                }
-
-                await SaveAsync(db, ct);
-                return Answer.Created(ToDto(row, store, await NamesAsync(db, [me, row.SealAttachedBy ?? Guid.Empty], ct)));
-            })
-            .RequireAuthorization(record);
-
-        // "Bearbeiten": rename, move and set the seal state (sealed with the form, or the seal lifted); counts as a new recording.
-        app.MapPut("/api/cash-registers/{id:guid}", async (Guid id, SaveCashRegisterRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
-            {
-                var name = ValidName(request.Name);
-                var row = await FindAsync(db, id, access.ReachOf(user, PortalPrivileges.CashRegisterRecord), "update", ct);
-                var store = await EnsureStoreAsync(request.StoreId, access.ReachOf(user, PortalPrivileges.CashRegisterRecord), db, ct);
-                await EnsureUniqueAsync(db, store.StoreId, name, except: id, ct);
-                var now = clock.GetUtcNow();
-                var me = Me(user);
-                var wasSealed = row.IsSealed;
-                var becomesSealed = request.Sealed == true && !wasSealed;
-                SealForm? form = becomesSealed ? await TakeFormAsync(db, request.PhotoId, request.SealedBy, me, now, ct) : null;
-                var changed = row.StoreId != store.StoreId || row.Name != name;
-                row.StoreId = store.StoreId;
-                row.Name = name;
-                row.LastRecordedAt = now;
-                row.LastRecordedBy = me;
-                var step = 0;
-                if (form is { } sealForm)
-                {
-                    row.SetSealed(true, now, me, sealForm.PhotoId, sealForm.SealedBy);
-                }
-                else if (request.Sealed == false && wasSealed)
-                {
-                    row.SetSealed(false, now, me);
-                }
-
-                // every step is its own line of the history, in the order they happened (a microsecond apart, the precision of the database, so the order is kept)
-                if (changed || row.IsSealed == wasSealed)
-                {
-                    db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Changed, now.AddMicroseconds(step++), me));
-                }
-
-                if (row.IsSealed != wasSealed)
-                {
-                    db.CashRegisterEvents.Add(row.IsSealed
-                        ? Event(row, CashRegisterEventKind.Sealed, now.AddMicroseconds(step), me, form)
-                        : Event(row, CashRegisterEventKind.Unsealed, now.AddMicroseconds(step), me));
-                }
-
-                await SaveAsync(db, ct);
-                return Answer.Ok(ToDto(row, store, await NamesAsync(db, [me, row.SealAttachedBy ?? Guid.Empty], ct)));
-            })
-            .RequireAuthorization(record);
 
         // "Siegel anbringen / erneuern": the form of a seal (photo and who attached it); the date and time are taken here.
         app.MapPost("/api/cash-registers/{id:guid}/seal", async (Guid id, SealFormRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
@@ -219,16 +146,6 @@ public static class CashRegisterEndpoints
                 return Answer.Ok(ToDto(row, store, await NamesAsync(db, [row.LastRecordedBy, row.SealAttachedBy ?? Guid.Empty], ct)));
             })
             .RequireAuthorization(record);
-
-        app.MapDelete("/api/cash-registers/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
-            {
-                var row = await FindAsync(db, id, access.ReachOf(user, PortalPrivileges.CashRegisterDelete), "delete", ct);
-                db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Deleted, clock.GetUtcNow(), Me(user)));
-                db.CashRegisters.Remove(row);
-                await db.SaveChangesAsync(ct);
-                return Answer.NoContent();
-            })
-            .RequireAuthorization(delete);
 
         // The history of one store or of all stores in reach, newest first.
         app.MapGet("/api/cash-registers/history", async (Guid? storeId, int? take, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, CancellationToken ct) =>
@@ -380,13 +297,6 @@ public static class CashRegisterEndpoints
 
     private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
-    private static string ValidName(string? name)
-    {
-        var validator = new Validator();
-        validator.RequiredText("name", name, MaxNameLength);
-        validator.ThrowIfInvalid();
-        return name!.Trim();
-    }
 
     /// <summary>What a seal needs from its form, checked: the photo (uploaded by this person, not used yet) and the person who attached the seal (known).</summary>
     private readonly record struct SealForm(Guid PhotoId, Guid SealedBy);
@@ -425,7 +335,7 @@ public static class CashRegisterEndpoints
         new() { StoreId = row.StoreId, RegisterId = row.Id, RegisterName = row.Name, Kind = kind, At = at, By = by, PhotoId = form?.PhotoId, AttachedBy = form?.SealedBy };
 
     private static CashRegisterDto ToDto(CashRegisterRecord r, Portal.Infrastructure.Messaging.StoreRecord store, IReadOnlyDictionary<Guid, string> names) => new(
-        r.Id, r.StoreId, store.StoreNumber, store.Name, r.Name, r.IsSealed, r.StateChangedAt, r.LastRecordedAt,
+        r.Id, r.StoreId, store.StoreNumber, store.Name, r.Name, CashRegisterKinds.Key(r.Kind), r.IsSealed, r.StateChangedAt, r.LastRecordedAt,
         CashRegisterInitials.Of(names.GetValueOrDefault(r.LastRecordedBy)), names.GetValueOrDefault(r.LastRecordedBy),
         r.SealPhotoId,
         r.SealAttachedBy is { } by ? CashRegisterInitials.Of(names.GetValueOrDefault(by)) : null,
@@ -455,46 +365,15 @@ public static class CashRegisterEndpoints
         return await query.OrderBy(s => s.StoreNumber).ToListAsync(ct);
     }
 
-    /// <summary>The store must be in reach (403), exist (404) and be open (422).</summary>
-    private static async Task<Portal.Infrastructure.Messaging.StoreRecord> EnsureStoreAsync(Guid storeId, PrivilegeReach? reach, PortalDbContext db, CancellationToken ct)
-    {
-        if (reach is null || (!reach.Unrestricted && !reach.StoreIds.Contains(storeId)))
-        {
-            throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("update"));
-        }
-
-        var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.StoreId == storeId, ct) ?? throw ApiException.NotFound();
-        return store.IsActive ? store : throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
-    }
-
     /// <summary>The register, if its store is in reach; otherwise 403 (exists) or 404.</summary>
     private static async Task<CashRegisterRecord> FindAsync(PortalDbContext db, Guid id, PrivilegeReach? reach, string verb, CancellationToken ct)
     {
         var row = await db.CashRegisters.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ApiException.NotFound();
-        return reach is not null && (reach.Unrestricted || reach.StoreIds.Contains(row.StoreId))
-            ? row
-            : throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message(verb));
-    }
+        if (reach is null || (!reach.Unrestricted && !reach.StoreIds.Contains(row.StoreId)))
+        {
+            throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message(verb));
+        }
 
-    private static async Task EnsureUniqueAsync(PortalDbContext db, Guid storeId, string name, Guid? except, CancellationToken ct)
-    {
-        // a few registers per store: compared in memory, case-insensitive
-        var names = await db.CashRegisters.AsNoTracking().Where(r => r.StoreId == storeId && r.Id != except).Select(r => r.Name).ToListAsync(ct);
-        if (names.Any(n => string.Equals(n, name, StringComparison.OrdinalIgnoreCase)))
-        {
-            throw ApiException.Conflict("In dieser Filiale gibt es schon eine Kasse mit diesem Namen.");
-        }
-    }
-
-    private static async Task SaveAsync(PortalDbContext db, CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException)
-        {
-            throw ApiException.Conflict("In dieser Filiale gibt es schon eine Kasse mit diesem Namen.");
-        }
+        return row.IsActive ? row : throw ApiException.Conflict("Diese Kasse ist deaktiviert.");
     }
 }

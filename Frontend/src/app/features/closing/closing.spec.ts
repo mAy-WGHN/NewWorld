@@ -3,7 +3,7 @@ import { By } from '@angular/platform-browser';
 import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { DENOMINATIONS } from '../change-counts/change-count.api';
 import { ClosingManagePage, moduleProblem } from './closing-manage.page';
-import { AdminModule, ClosingApi, ClosingModule, ClosingRun, ClosingStores, firstOpenStep, openModules, progressText } from './closing.api';
+import { AdminModule, ClosingApi, ClosingModule, ClosingRegister, ClosingRun, ClosingStores, firstOpenStep, openModules, progressText } from './closing.api';
 import { ClosingPage } from './closing.page';
 
 const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
@@ -13,6 +13,7 @@ const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
   embeddedKey: null,
   embeddedLabel: null,
   done: false,
+  registers: [],
   items: [
     { id: 'i1', title: 'Reinigen', hint: null, checked: false, checkedAt: null },
     { id: 'i2', title: 'Bohnen auffüllen', hint: 'bis zur Markierung', checked: false, checkedAt: null },
@@ -20,10 +21,10 @@ const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
   ...patch,
 });
 
-const counting = (done = false): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, items: [] });
-const money = (done = false): ClosingModule => ({ id: 'm4', name: 'Geldzählung', kind: 'Embedded', embeddedKey: 'money-count', embeddedLabel: 'Geldzählung (Scheine)', done, items: [] });
-const signing = (done = false): ClosingModule => ({ id: 'm5', name: 'Unterschrift', kind: 'Embedded', embeddedKey: 'signature', embeddedLabel: 'Unterschrift (immer der letzte Schritt)', done, items: [] });
-const lottery = (done = false): ClosingModule => ({ id: 'm3', name: 'Losbestand', kind: 'Embedded', embeddedKey: 'lottery-stock', embeddedLabel: 'Losbestand erfassen', done, items: [] });
+const counting = (done = false, registers?: ClosingRegister[]): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, registers: registers ?? [{ id: 'k1', name: 'Kasse 1', counted: done }], items: [] });
+const money = (done = false, registers?: ClosingRegister[]): ClosingModule => ({ id: 'm4', name: 'Geldzählung', kind: 'Embedded', embeddedKey: 'money-count', embeddedLabel: 'Geldzählung (Scheine)', done, registers: registers ?? [{ id: 'k1', name: 'Kasse 1', counted: done }], items: [] });
+const signing = (done = false): ClosingModule => ({ id: 'm5', name: 'Unterschrift', kind: 'Embedded', embeddedKey: 'signature', embeddedLabel: 'Unterschrift (immer der letzte Schritt)', done, registers: [], items: [] });
+const lottery = (done = false): ClosingModule => ({ id: 'm3', name: 'Losbestand', kind: 'Embedded', embeddedKey: 'lottery-stock', embeddedLabel: 'Losbestand erfassen', done, registers: [], items: [] });
 
 const runOf = (modules: ClosingModule[], patch: Partial<ClosingRun> = {}): ClosingRun => ({
   id: 'r1',
@@ -164,9 +165,77 @@ describe('ClosingPage', () => {
     q('[data-testid="count-form"]')!.dispatchEvent(new Event('submit'));
     await settle();
 
-    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 5])), 120.5);
+    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', 'k1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 5])), 120.5);
     expect(q('[data-testid="count-done"]')).not.toBeNull();
     expect(q('[data-testid="status"]')!.textContent).toContain('Zählung');
+  });
+
+  it('shows the registers of the change money step separately, each with its state, and sends the one that was filled in', async () => {
+    const two = [{ id: 'k1', name: 'Kasse 1', counted: true }, { id: 'k2', name: 'Kasse 2', counted: false }];
+    api.start.mockResolvedValue(runOf([counting(false, two)]));
+    api.run.mockResolvedValue(runOf([counting(false, [two[0], { ...two[1], counted: true }])]));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    const blocks = [...root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')];
+    expect(blocks.map((b) => b.querySelector('h3')!.textContent)).toEqual(['Kasse 1', 'Kasse 2']);
+    expect(blocks.map((b) => b.querySelector('[data-testid="register-state"]')!.textContent!.trim())).toEqual(['gezählt', 'offen']);
+    expect(blocks[0].querySelector('[data-testid="count-done"]')).not.toBeNull(); // counted: no form, but a correction button
+    expect(blocks[0].querySelector('[data-action="correct"]')!.textContent).toContain('Neu zählen (Korrektur)');
+    expect(blocks[0].querySelector('[data-testid="count-form"]')).toBeNull();
+    expect(blocks[1].querySelector('[data-testid="count-form"]')).not.toBeNull();
+    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true); // one register is still open
+
+    for (const d of DENOMINATIONS) {
+      const input = blocks[1].querySelector<HTMLInputElement>(`[data-testid="rolls-${d.key}"]`)!;
+      input.value = '2';
+      input.dispatchEvent(new Event('input'));
+    }
+    const other = blocks[1].querySelector<HTMLInputElement>('[data-testid="other"]')!;
+    other.value = '5';
+    other.dispatchEvent(new Event('input'));
+    await settle();
+    blocks[1].querySelector('[data-testid="count-form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+
+    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', 'k2', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 2])), 5);
+    expect(q('[data-testid="status"]')!.textContent).toContain('Kasse 2');
+  });
+
+  it('lets one register be counted again as a correction without touching the others', async () => {
+    const two = [{ id: 'k1', name: 'Kasse 1', counted: true }, { id: 'k2', name: 'Kasse 2', counted: true }];
+    api.start.mockResolvedValue(runOf([counting(true, two)]));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    await click(q('[data-testid="steps"] button')); // everything is done: the wizard shows the summary first
+    await click(root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')[1].querySelector<HTMLElement>('[data-action="correct"]'));
+
+    const blocks = [...root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')];
+    expect(blocks[0].querySelector('[data-testid="count-form"]')).toBeNull();
+    expect(blocks[1].querySelector('[data-testid="count-form"]')).not.toBeNull();
+    expect(blocks[1].querySelector('[data-testid="correction-hint"]')).not.toBeNull();
+  });
+
+  it('says what to do when the store has no registers, and the step stays open', async () => {
+    api.start.mockResolvedValue(runOf([counting(false, []), money(false, [])]));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    expect(q('[data-testid="no-registers"]')!.textContent).toContain('Verwalten > Filialen');
+    expect(q('[data-testid="count-form"]')).toBeNull();
+    expect(q<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true);
+  });
+
+  it('shows the registers of the money count step separately too', async () => {
+    api.start.mockResolvedValue(runOf([money(false, [{ id: 'k1', name: 'Kasse 1', counted: false }, { id: 'k2', name: 'Kasse 2', counted: true }])]));
+    await create();
+    await click(q('[data-action="start"]'));
+
+    const blocks = [...root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')];
+    expect(blocks).toHaveLength(2);
+    expect(blocks[0].querySelector('[data-testid="money-form"]')).not.toBeNull();
+    expect(blocks[1].querySelector('[data-testid="money-done"]')).not.toBeNull();
   });
 
   it('refuses an incomplete count before it asks the service', async () => {
@@ -254,8 +323,9 @@ describe('ClosingPage', () => {
     await settle();
 
     expect(api.submitMoneyCount).toHaveBeenCalledTimes(1);
-    const [runId, values] = api.submitMoneyCount.mock.calls[0] as [string, Record<string, number>];
+    const [runId, registerId, values] = api.submitMoneyCount.mock.calls[0] as [string, string, Record<string, number>];
     expect(runId).toBe('r1');
+    expect(registerId).toBe('k1');
     expect(values['notes.5']).toBe(15);
     expect(values['notes.500']).toBe(15);
     expect(q('[data-testid="money-done"]')).not.toBeNull();

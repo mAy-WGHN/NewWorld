@@ -114,9 +114,23 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
 
+                    b.Property<bool>("IsActive")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("is_active");
+
                     b.Property<bool>("IsSealed")
                         .HasColumnType("boolean")
                         .HasColumnName("is_sealed");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasDefaultValue("Register")
+                        .HasColumnName("kind");
 
                     b.Property<DateTimeOffset>("LastRecordedAt")
                         .HasColumnType("timestamp with time zone")
@@ -253,6 +267,10 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("previous_id");
 
+                    b.Property<Guid?>("RegisterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("register_id");
+
                     b.Property<string>("RollsJson")
                         .IsRequired()
                         .HasColumnType("jsonb")
@@ -264,6 +282,9 @@ namespace Portal.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_change_counts");
+
+                    b.HasIndex("RegisterId", "Day", "CountedAt")
+                        .HasDatabaseName("ix_change_counts_register_id_day_counted_at");
 
                     b.HasIndex("StoreId", "Day", "CountedAt")
                         .HasDatabaseName("ix_change_counts_store_id_day_counted_at");
@@ -1546,6 +1567,10 @@ namespace Portal.Infrastructure.Migrations
                         .HasColumnType("date")
                         .HasColumnName("day");
 
+                    b.Property<Guid?>("RegisterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("register_id");
+
                     b.Property<Guid>("StoreId")
                         .HasColumnType("uuid")
                         .HasColumnName("store_id");
@@ -1557,6 +1582,9 @@ namespace Portal.Infrastructure.Migrations
 
                     b.HasKey("Id")
                         .HasName("pk_money_counts");
+
+                    b.HasIndex("RegisterId", "Day", "CountedAt")
+                        .HasDatabaseName("ix_money_counts_register_id_day_counted_at");
 
                     b.HasIndex("StoreId", "Day", "CountedAt")
                         .HasDatabaseName("ix_money_counts_store_id_day_counted_at");

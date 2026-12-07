@@ -1,3 +1,4 @@
+import { RouterLink } from '@angular/router';
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
@@ -13,25 +14,13 @@ import {
   formatDateTime,
   isValidTime,
   kindLabel,
+  registerKindLabel,
   sealFormProblem,
 } from './cash-register-models';
 import { SealFields } from './seal-fields';
 import { ActionState } from '../../shared/wghn/action-state';
 import { FilterOption, TABLE_UI, TableState } from '../../shared/wghn/table-state';
 import type { WghnColumn } from '../../shared/wghn/wghn-table';
-
-/** The form for "Kasse erfassen" (no `id`) and "Bearbeiten" (with the `id` of the register). */
-interface Draft {
-  id: string | null;
-  storeId: string;
-  name: string;
-  /** Whether the drawer is sealed: the seal can be set or lifted when recording and editing. */
-  sealed: boolean;
-  /** Whether it was sealed when the form was opened: a seal that is there already needs no new form. */
-  wasSealed: boolean;
-  /** The form of a new seal: photo and who attached it. */
-  seal: SealFormValue;
-}
 
 /** The form of "Siegel erneuern" for one register. */
 interface Sealing {
@@ -42,13 +31,13 @@ interface Sealing {
 /**
  * "Kassenregister" (Filialbetrieb): the cash registers of the stores with their seal. The seal is a plain state that is set explicitly. **Setting a seal is a
  * form**: a photo of the seal and who attached it (the person who fills in the form is the default), date and time are taken by the service; "Siegel aufheben"
- * (or taking the tick away when editing) marks the drawer as not sealed and needs nothing. The photo of a seal can be looked at on the row and in the
+ * marks the drawer as not sealed and needs nothing. The photo of a seal can be looked at on the row and in the
  * history. The screen only guides the person (what the buttons offer follows the privileges), the service decides and limits everything to the stores of
  * the privilege.
  */
 @Component({
   selector: 'app-cash-registers',
-  imports: [...PAGE_UI, ...TABLE_UI, SealFields],
+  imports: [...PAGE_UI, ...TABLE_UI, RouterLink, SealFields],
   templateUrl: './cash-registers.page.html',
 })
 export class CashRegistersPage implements OnDestroy {
@@ -56,7 +45,7 @@ export class CashRegistersPage implements OnDestroy {
   private readonly auth = inject(AuthService);
 
   protected readonly canRecord = computed(() => this.auth.privileges().has('cashregister:record'));
-  protected readonly canDelete = computed(() => this.auth.privileges().has('cashregister:delete'));
+  protected readonly canManageStores = computed(() => this.auth.privileges().has('storeregister:manage'));
 
   protected readonly canManageReminders = computed(() => this.auth.privileges().has('cashregister:manage-reminders'));
   protected readonly reminder = signal<ReminderSettings | null>(null);
@@ -71,21 +60,21 @@ export class CashRegistersPage implements OnDestroy {
   protected readonly status = this.action.status;
 
   protected readonly storeFilter = signal('');
-  protected readonly draft = signal<Draft | null>(null);
   protected readonly sealing = signal<Sealing | null>(null);
-  protected readonly confirmDelete = signal<string | null>(null);
   protected readonly showHistory = signal(false);
   protected readonly history = signal<CashRegisterEvent[] | null>(null);
   protected readonly photoView = signal<{ url: string; title: string } | null>(null);
 
   protected readonly formatDateTime = formatDateTime;
   protected readonly kindLabel = kindLabel;
+  protected readonly typeLabel = registerKindLabel;
 
   /** The registers with sorting, the status filter, the store filter, the search and paging (the library's table state). */
   protected readonly table = new TableState<CashRegister>(() => this.data()?.items ?? [], {
     columns: {
       store: (r) => r.storeNumber,
       name: (r) => r.name,
+      kind: (r) => r.kind,
       status: (r) => (r.sealed ? 1 : 0),
       recorded: (r) => r.lastRecordedAt,
       by: (r) => r.recordedBy,
@@ -95,6 +84,7 @@ export class CashRegistersPage implements OnDestroy {
     filters: {
       status: (r, value) => (value === 'sealed') === r.sealed,
       store: (r, value) => r.storeId === value,
+      kind: (r, value) => r.kind === value,
     },
   });
 
@@ -110,9 +100,16 @@ export class CashRegistersPage implements OnDestroy {
     { value: 'notSealed', label: 'Nicht versiegelt' },
   ];
 
+  protected readonly kindOptions: FilterOption[] = [
+    { value: '', label: 'Alle' },
+    { value: 'register', label: 'Kassen' },
+    { value: 'keybox', label: 'Schlüsselbehälter' },
+  ];
+
   protected readonly columns: WghnColumn[] = [
     { key: 'store', header: 'Filiale', sortable: true, rowHeader: true },
-    { key: 'name', header: 'Kasse', sortable: true },
+    { key: 'name', header: 'Name', sortable: true },
+    { key: 'kind', header: 'Typ', sortable: true },
     { key: 'status', header: 'Status', sortable: true },
     { key: 'recorded', header: 'Zuletzt erfasst', sortable: true, nowrap: true },
     { key: 'by', header: 'Kürzel', sortable: true },
@@ -122,7 +119,7 @@ export class CashRegistersPage implements OnDestroy {
   protected readonly historyColumns: WghnColumn[] = [
     { key: 'at', header: 'Zeitpunkt', sortable: true, nowrap: true },
     { key: 'store', header: 'Filiale', sortable: true, class: 'font-semibold' },
-    { key: 'register', header: 'Kasse', sortable: true },
+    { key: 'register', header: 'Kasse / Schlüsselbehälter', sortable: true },
     { key: 'kind', header: 'Was' },
     { key: 'by', header: 'Kürzel', sortable: true },
   ];
@@ -196,67 +193,6 @@ export class CashRegistersPage implements OnDestroy {
     return { photo: null, sealedBy: this.me() };
   }
 
-  protected startCreate(): void {
-    const stores = this.data()?.stores ?? [];
-    this.status.set(null);
-    this.sealing.set(null);
-    this.draft.set({ id: null, storeId: this.storeFilter() || (stores.length === 1 ? stores[0].id : ''), name: '', sealed: false, wasSealed: false, seal: this.emptySeal() });
-  }
-
-  protected startEdit(register: CashRegister): void {
-    this.status.set(null);
-    this.sealing.set(null);
-    this.draft.set({ id: register.id, storeId: register.storeId, name: register.name, sealed: register.sealed, wasSealed: register.sealed, seal: this.emptySeal() });
-  }
-
-  protected setDraft(field: 'storeId' | 'name', event: Event): void {
-    const value = (event.target as HTMLInputElement | HTMLSelectElement).value;
-    this.draft.update((d) => (d ? { ...d, [field]: value } : d));
-  }
-
-  protected setDraftSealed(event: Event): void {
-    const sealed = (event.target as HTMLInputElement).checked;
-    this.draft.update((d) => (d ? { ...d, sealed } : d));
-  }
-
-  protected setDraftSeal(seal: SealFormValue): void {
-    this.draft.update((d) => (d ? { ...d, seal } : d));
-  }
-
-  /** A new seal (ticked, and not sealed before) needs the form with photo and person. */
-  protected needsSealForm(draft: Draft): boolean {
-    return draft.sealed && !draft.wasSealed;
-  }
-
-  protected async save(): Promise<void> {
-    const draft = this.draft();
-    if (!draft) {
-      return;
-    }
-    if (!draft.storeId || !draft.name.trim()) {
-      this.error.set('Bitte Filiale und Namen der Kasse angeben.');
-      return;
-    }
-    const needsForm = this.needsSealForm(draft);
-    const problem = needsForm ? sealFormProblem(draft.seal) : null;
-    if (problem) {
-      this.error.set(problem);
-      return;
-    }
-    await this.act(
-      async () => {
-        const payload = needsForm ? await this.uploadSeal(draft.seal) : null;
-        if (draft.id) {
-          await this.api.update(draft.id, draft.storeId, draft.name.trim(), draft.sealed, payload);
-        } else {
-          await this.api.create(draft.storeId, draft.name.trim(), payload);
-        }
-        this.draft.set(null);
-      },
-      draft.id ? 'Die Kasse wurde bearbeitet.' : 'Die Kasse wurde erfasst.',
-    );
-  }
-
   /** The photo goes up first; its id and the person who attached the seal are the form that is sent. */
   private async uploadSeal(seal: SealFormValue): Promise<{ photoId: string; sealedBy: string }> {
     const photoId = await this.api.uploadPhoto(seal.photo as File);
@@ -267,7 +203,6 @@ export class CashRegistersPage implements OnDestroy {
   protected startRenew(register: CashRegister): void {
     this.status.set(null);
     this.error.set(null);
-    this.draft.set(null);
     this.sealing.set({ register, seal: this.emptySeal() });
   }
 
@@ -293,17 +228,6 @@ export class CashRegistersPage implements OnDestroy {
 
   protected async liftSeal(register: CashRegister): Promise<void> {
     await this.act(() => this.api.unseal(register.id), `Das Siegel von „${register.name}“ wurde aufgehoben, die Kasse gilt als nicht versiegelt.`);
-  }
-
-  protected async remove(register: CashRegister): Promise<void> {
-    if (this.confirmDelete() !== register.id) {
-      this.confirmDelete.set(register.id);
-      return;
-    }
-    await this.act(async () => {
-      await this.api.delete(register.id);
-      this.confirmDelete.set(null);
-    }, `Die Kasse „${register.name}“ wurde gelöscht.`);
   }
 
   /** Looks at the photo of a seal (loaded with the sign-in and shown from a temporary address). */

@@ -23,9 +23,16 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
     private static readonly Guid District = Guid.Parse("00000000-0000-0000-0000-0000000d1700");
     private static readonly string[] Keys = ["200", "100", "50", "20", "10", "5", "2", "1"];
 
+    private readonly Dictionary<Guid, Guid> registers = [];
+
+    /// <summary>The register created for the store in <c>StartedAsync</c> (stores A and B); an unknown id for any other.</summary>
+    private Guid Reg(Guid? store) => store is { } s && registers.TryGetValue(s, out var id) ? id : Guid.NewGuid();
+
     private async Task<PortalApi> StartedAsync()
     {
         var api = await StartAsync(postgres);
+        registers[StoreA] = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 1");
+        registers[StoreB] = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreB, "Kasse 1");
         var structure = new
         {
             districts = new object[] { new { id = District, name = "Süd", leaderIds = new[] { It } } },
@@ -40,11 +47,11 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         return api;
     }
 
-    private static object Body(Guid? store, int rolls = 5, decimal other = 120.50m, Action<Dictionary<string, int?>>? change = null)
+    private object Body(Guid? store, int rolls = 5, decimal other = 120.50m, Action<Dictionary<string, int?>>? change = null, Guid? register = null)
     {
         var map = Keys.ToDictionary(k => k, _ => (int?)rolls);
         change?.Invoke(map);
-        return new { storeId = store, rolls = map, otherAmount = other };
+        return new { storeId = store, registerId = register ?? Reg(store), rolls = map, otherAmount = other };
     }
 
     private static async Task<JsonElement> SendAsync(PortalApi api, HttpMethod method, string url, Guid? person, object? body, HttpStatusCode expected)
@@ -54,8 +61,8 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         return response.IsSuccessStatusCode ? await DataAsync(response) : default;
     }
 
-    private static Task<JsonElement> CountAsync(PortalApi api, Guid person, Guid store, int rolls = 5, decimal other = 120.50m, Action<Dictionary<string, int?>>? change = null) =>
-        SendAsync(api, HttpMethod.Post, "/api/change-counts", person, Body(store, rolls, other, change), HttpStatusCode.Created);
+    private Task<JsonElement> CountAsync(PortalApi api, Guid person, Guid store, int rolls = 5, decimal other = 120.50m, Action<Dictionary<string, int?>>? change = null, Guid? register = null) =>
+        SendAsync(api, HttpMethod.Post, "/api/change-counts", person, Body(store, rolls, other, change, register), HttpStatusCode.Created);
 
     private static void NextDay(PortalApi api) => api.Services.GetRequiredService<FakeTimeProvider>().Advance(TimeSpan.FromDays(1));
 
@@ -101,7 +108,7 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreA, change: m => m.Remove("50")), HttpStatusCode.UnprocessableEntity);
         await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreA, change: m => m["20"] = -1), HttpStatusCode.UnprocessableEntity);
         await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreA, other: 1.234m), HttpStatusCode.UnprocessableEntity);
-        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, new { storeId = StoreA, rolls = (object?)null, otherAmount = (decimal?)null }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, new { storeId = StoreA, registerId = Reg(StoreA), rolls = (object?)null, otherAmount = (decimal?)null }, HttpStatusCode.UnprocessableEntity);
         await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(Guid.NewGuid()), HttpStatusCode.Forbidden); // not in reach: not even said whether it exists
 
         using var scope = api.Services.CreateScope();
@@ -205,7 +212,7 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         district.RecipientEmployeeIds.ShouldBe([It]); // the district leader is told whatever the privileges
         var audit = alerts.Single(n => n.TemplateKey == ChangeCountNotifier.Audit);
         audit.RecipientEmployeeIds.ShouldBe([Hanna, Revisor], ignoreOrder: true);
-        audit.Data["store"].ShouldBe("018 Store B");
+        audit.Data["store"].ShouldBe("018 Store B – Kasse 1"); // store and register
         audit.Data.Keys.ShouldBe(["store"]); // the message names the store, never the values
         audit.Channels.ShouldBe([NotificationChannel.InApp, NotificationChannel.Push], ignoreOrder: true);
         audit.DeepLink.ShouldBe("/change-counts");
@@ -332,5 +339,98 @@ public sealed class ChangeCountEndpointTests(PostgresFixture postgres) : IClassF
         var rows = await scope.ServiceProvider.GetRequiredService<PortalDbContext>().ChangeCounts.AsNoTracking().ToListAsync();
         rows.Count.ShouldBe(1);
         rows[0].PreviousId.ShouldNotBeNull(); // it was compared with the old count before that was deleted
+    }
+
+    // ------------------------------------------------------------------ per cash register (decision 66)
+
+    [Fact]
+    public async Task Every_register_of_a_store_is_compared_with_its_own_earlier_count_and_corrected_on_its_own()
+    {
+        var api = await StartedAsync();
+        var second = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 2");
+        await CountAsync(api, Erika, StoreA, rolls: 5); // register 1
+        await CountAsync(api, Erika, StoreA, rolls: 9, register: second); // register 2: its own first count, not a correction of register 1
+        NextDay(api);
+
+        var again = await CountAsync(api, Erika, StoreA, rolls: 5, register: Reg(StoreA)); // as yesterday on register 1: no difference
+        again.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        (await AlertsAsync(api)).ShouldBeEmpty();
+
+        var other = await CountAsync(api, Erika, StoreA, rolls: 5, register: second); // register 2 had 9 yesterday: a difference, although register 1 matches
+        other.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        var alerts = await AlertsAsync(api);
+        alerts.Count.ShouldBe(1);
+        alerts[0].Data["store"].ShouldBe("017 Store A – Kasse 2"); // the message names the register
+
+        var correction = await CountAsync(api, Erika, StoreA, rolls: 9, register: second);
+        correction.GetProperty("correction").GetBoolean().ShouldBeTrue(); // the second count of register 2 on the day
+        var list = await SendAsync(api, HttpMethod.Get, $"/api/change-counts?storeId={StoreA}", Revisor, null, HttpStatusCode.OK);
+        list.GetProperty("items").EnumerateArray().Select(x => x.GetProperty("registerName").GetString()).ToHashSet().ShouldBe(["Kasse 1", "Kasse 2"], ignoreOrder: true);
+        list.GetProperty("items").EnumerateArray().First().GetProperty("registerId").GetGuid().ShouldNotBe(Guid.Empty);
+    }
+
+    [Fact]
+    public async Task The_store_counts_as_counted_today_only_when_every_active_register_was_counted()
+    {
+        var api = await StartedAsync();
+        var second = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 2");
+
+        async Task<JsonElement> StoreAsync() =>
+            (await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Erika, null, HttpStatusCode.OK)).GetProperty("stores").EnumerateArray().Single();
+
+        (await StoreAsync()).GetProperty("countedToday").GetBoolean().ShouldBeFalse();
+        await CountAsync(api, Erika, StoreA);
+        var half = await StoreAsync();
+        half.GetProperty("countedToday").GetBoolean().ShouldBeFalse();
+        half.GetProperty("registers").EnumerateArray().Select(x => (x.GetProperty("name").GetString(), x.GetProperty("countedToday").GetBoolean()))
+            .ShouldBe([("Kasse 1", true), ("Kasse 2", false)]);
+
+        await CountAsync(api, Erika, StoreA, register: second);
+        (await StoreAsync()).GetProperty("countedToday").GetBoolean().ShouldBeTrue();
+
+        // a deactivated register does not have to be counted any more
+        var third = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 3");
+        (await StoreAsync()).GetProperty("countedToday").GetBoolean().ShouldBeFalse();
+        (await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, third, new { active = false })).Dispose();
+        (await StoreAsync()).GetProperty("countedToday").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task A_missing_foreign_deactivated_or_key_box_register_is_refused_with_422_on_registerId()
+    {
+        var api = await StartedAsync();
+        var keyBox = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Schlüssel", "keybox");
+        var deactivated = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Alt");
+        (await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, deactivated, new { active = false })).Dispose();
+
+        async Task RefuseAsync(object body)
+        {
+            using var response = await api.SendAsync(HttpMethod.Post, "/api/change-counts", Erika, body);
+            response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity, await response.Content.ReadAsStringAsync());
+            (await ErrorAsync(response)).GetProperty("errors").EnumerateArray().Select(e => e.GetProperty("field").GetString()).ShouldContain("registerId");
+        }
+
+        await RefuseAsync(Body(StoreA, register: keyBox));
+        await RefuseAsync(Body(StoreA, register: Reg(StoreB))); // a register of another store
+        await RefuseAsync(Body(StoreA, register: deactivated));
+        await RefuseAsync(Body(StoreA, register: Guid.NewGuid()));
+        await RefuseAsync(new { storeId = StoreA, rolls = Keys.ToDictionary(k => k, _ => 5), otherAmount = 1m }); // no registerId at all
+
+        using var scope = api.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().ChangeCounts.CountAsync()).ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_store_without_registers_cannot_be_counted_and_is_never_counted_today()
+    {
+        var api = await StartedAsync();
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmit));
+
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, Body(StoreC, register: Guid.NewGuid()), HttpStatusCode.UnprocessableEntity);
+
+        var form = await SendAsync(api, HttpMethod.Get, "/api/change-counts/form", Erika, null, HttpStatusCode.OK);
+        var store = form.GetProperty("stores").EnumerateArray().Single(x => x.GetProperty("id").GetGuid() == StoreC);
+        store.GetProperty("countedToday").GetBoolean().ShouldBeFalse();
+        store.GetProperty("registers").GetArrayLength().ShouldBe(0);
     }
 }

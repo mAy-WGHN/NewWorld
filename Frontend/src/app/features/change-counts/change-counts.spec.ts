@@ -45,13 +45,25 @@ describe('change count helpers', () => {
   });
 });
 
-const store = (id: string, number: string, name: string, countedToday = false) => ({ id, number, name, countedToday, lastDay: null });
+const register = (id: string, name: string, countedToday = false) => ({ id, name, countedToday, lastDay: null });
+
+/** A store with one register (`<id>-r1`, "Kasse 1") unless told otherwise; the store counts as counted when it has registers and all are in. */
+const store = (id: string, number: string, name: string, countedToday = false, registers = [register(`${id}-r1`, 'Kasse 1', countedToday)]) => ({
+  id,
+  number,
+  name,
+  countedToday: registers.length > 0 && registers.every((r) => r.countedToday),
+  lastDay: null,
+  registers,
+});
 
 const count = (patch: Partial<Count> = {}): Count => ({
   id: 'c1',
   storeId: 's1',
   storeNumber: '017',
   storeName: 'Augsburg',
+  registerId: 's1-r1',
+  registerName: 'Kasse 1',
   day: '2026-10-24',
   countedAt: '2026-10-24T08:30:00Z',
   countedBy: 'Erika Mustermann',
@@ -133,11 +145,46 @@ describe('ChangeCountsPage', () => {
     await create();
 
     expect(root.querySelectorAll('[data-testid="form-store"] option').length).toBe(3); // the hint and both stores
-    await fillAll();
-    q('[data-testid="form"]')!.dispatchEvent(new Event('submit'));
+    expect(q('[data-testid="count-form"]')).toBeNull(); // no register is shown before a store is chosen
+  });
+
+  it('shows each register of the store as a section of its own with its state', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [register('r1', 'Kasse 1', true), register('r2', 'Kasse 2')])]));
+    await create();
+
+    const sections = [...root.querySelectorAll<HTMLElement>('[data-testid="register-section"]')];
+    expect(sections.map((x) => x.querySelector('h2')!.textContent)).toEqual(['Kasse 1', 'Kasse 2']);
+    expect(sections.map((x) => x.querySelector('[data-testid="register-state"]')!.textContent!.trim())).toEqual(['heute gezählt', 'heute noch nicht gezählt']);
+    expect(sections[0].querySelector('[data-testid="correction-hint"]')).not.toBeNull();
+    expect(sections[1].querySelector('[data-testid="correction-hint"]')).toBeNull();
+  });
+
+  it('sends the register of the section that was submitted', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [register('r1', 'Kasse 1'), register('r2', 'Kasse 2')])]));
+    await create();
+
+    const second = root.querySelectorAll<HTMLElement>('[data-testid="register-section"]')[1];
+    for (const d of DENOMINATIONS) {
+      const input = second.querySelector<HTMLInputElement>(`[data-testid="rolls-${d.key}"]`)!;
+      input.value = '3';
+      input.dispatchEvent(new Event('input'));
+    }
+    const other = second.querySelector<HTMLInputElement>('[data-testid="other"]')!;
+    other.value = '10';
+    other.dispatchEvent(new Event('input'));
     await settle();
-    expect(api.submit).not.toHaveBeenCalled();
-    expect(q('[data-testid="error"]')!.textContent).toContain('Filiale');
+    second.querySelector<HTMLElement>('[data-testid="count-submit"]')!.click();
+    await settle();
+
+    expect(api.submit).toHaveBeenCalledWith('s1', 'r2', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 3])), 10);
+  });
+
+  it('blocks counting and says what to do when the store has no registers', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [])]));
+    await create();
+
+    expect(q('[data-testid="no-registers"]')!.textContent).toContain('Verwalten > Filialen');
+    expect(q('[data-testid="count-form"]')).toBeNull();
   });
 
   it('says so when no store is known for the person', async () => {
@@ -145,7 +192,7 @@ describe('ChangeCountsPage', () => {
     await create();
 
     expect(q('[data-testid="no-stores"]')).not.toBeNull();
-    expect(q('[data-testid="form"]')).toBeNull();
+    expect(q('[data-testid="count-form"]')).toBeNull();
   });
 
   it('does not send a form with a missing value and says which one', async () => {
@@ -153,20 +200,20 @@ describe('ChangeCountsPage', () => {
     await type('[data-testid="rolls-200"]', '5');
 
     // the browser itself stops a form with an empty required field; the page checks again for what the browser lets through
-    q('[data-testid="form"]')!.dispatchEvent(new Event('submit'));
+    q('[data-testid="count-form"]')!.dispatchEvent(new Event('submit'));
     await settle();
 
     expect(api.submit).not.toHaveBeenCalled();
-    expect(q('[data-testid="error"]')!.textContent).toContain('1 €');
+    expect(q('[data-testid="count-problem"]')!.textContent).toContain('1 €');
   });
 
   it('sends the numbers, thanks, empties the form and loads the state again', async () => {
     await create();
     await fillAll('4');
 
-    await click(q('[data-testid="submit"]'));
+    await click(q('[data-testid="count-submit"]'));
 
-    expect(api.submit).toHaveBeenCalledWith('s1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 4])), 120.5);
+    expect(api.submit).toHaveBeenCalledWith('s1', 's1-r1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 4])), 120.5);
     expect(q('[data-testid="status"]')!.textContent).toContain('ist gespeichert');
     expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('');
     expect(api.form).toHaveBeenCalledTimes(2);
@@ -177,7 +224,7 @@ describe('ChangeCountsPage', () => {
     await create();
     await fillAll();
 
-    await click(q('[data-testid="submit"]'));
+    await click(q('[data-testid="count-submit"]'));
 
     expect(q('[data-testid="status"]')!.textContent).toContain('Korrektur');
   });
@@ -187,7 +234,7 @@ describe('ChangeCountsPage', () => {
     await create();
     await fillAll();
 
-    await click(q('[data-testid="submit"]'));
+    await click(q('[data-testid="count-submit"]'));
 
     expect(q('[data-testid="error"]')).not.toBeNull();
     expect(q<HTMLInputElement>('[data-testid="rolls-200"]')!.value).toBe('5');
@@ -240,6 +287,34 @@ describe('ChangeCountHistoryPage', () => {
     expect(q('[data-testid="missing-total"]')!.textContent).toContain('1');
     expect(q('[data-testid="missing-list"]')!.textContent).toContain('018 München');
     expect(q('[data-testid="difference-total"]')!.textContent).toContain('1'); // the replaced count is not counted again
+  });
+
+  it('shows the register of a count, and "ohne Kasse (Altbestand)" for one from before', async () => {
+    api.list.mockResolvedValue({ today: '2026-10-24', stores: [store('s1', '017', 'Augsburg')], items: [count({ id: 'a' }), count({ id: 'b', registerId: null, registerName: null })] });
+    await create();
+
+    expect(all('[data-testid="count-register"]').map((x) => x.textContent!.trim())).toEqual(['Kasse 1', 'ohne Kasse (Altbestand)']);
+  });
+
+  it('filters by register of the chosen store', async () => {
+    const two = store('s1', '017', 'Augsburg', false, [register('r1', 'Kasse 1'), register('r2', 'Kasse 2', true)]);
+    api.list.mockResolvedValue({ today: '2026-10-24', stores: [two], items: [count({ id: 'a', registerId: 'r1', registerName: 'Kasse 1' }), count({ id: 'b', registerId: 'r2', registerName: 'Kasse 2' })] });
+    await create();
+    expect(q<HTMLSelectElement>('[data-testid="filter-register"]')!.disabled).toBe(true);
+    expect(q('[data-testid="missing-list"]')!.textContent).toContain('(Kasse 1)');
+
+    const select = q<HTMLSelectElement>('[data-testid="filter-store"]')!;
+    select.value = 's1';
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    const registerSelect = q<HTMLSelectElement>('[data-testid="filter-register"]')!;
+    expect(registerSelect.disabled).toBe(false);
+    registerSelect.value = 'r2';
+    registerSelect.dispatchEvent(new Event('change'));
+    await settle();
+
+    expect(all('[data-testid="count-row"]')).toHaveLength(1);
+    expect(all('[data-testid="count-register"]')[0].textContent).toContain('Kasse 2');
   });
 
   it('asks again when the filter changes', async () => {

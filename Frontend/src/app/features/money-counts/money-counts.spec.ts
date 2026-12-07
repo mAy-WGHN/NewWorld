@@ -35,7 +35,17 @@ describe('money count helpers', () => {
   });
 });
 
-const store = (id: string, number: string, name: string, countedToday = false) => ({ id, number, name, countedToday, lastDay: null });
+const register = (id: string, name: string, countedToday = false) => ({ id, name, countedToday, lastDay: null });
+
+/** A store with one register (`<id>-r1`, "Kasse 1") unless told otherwise; the store counts as counted when it has registers and all are in. */
+const store = (id: string, number: string, name: string, countedToday = false, registers = [register(`${id}-r1`, 'Kasse 1', countedToday)]) => ({
+  id,
+  number,
+  name,
+  countedToday: registers.length > 0 && registers.every((r) => r.countedToday),
+  lastDay: null,
+  registers,
+});
 
 const settleOf = (fixture: ComponentFixture<unknown>) => async () => {
   for (let i = 0; i < 4; i++) {
@@ -91,6 +101,45 @@ describe('MoneyCountsPage', () => {
     expect(q('[data-testid="correction-hint"]')).not.toBeNull();
   });
 
+  it('shows each register of the store as a section of its own with its state', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [register('r1', 'Kasse 1', true), register('r2', 'Kasse 2')])]));
+    await create();
+
+    const sections = [...root.querySelectorAll<HTMLElement>('[data-testid="register-section"]')];
+    expect(sections.map((x) => x.querySelector('h2')!.textContent)).toEqual(['Kasse 1', 'Kasse 2']);
+    expect(sections.map((x) => x.querySelector('[data-testid="register-state"]')!.textContent!.trim())).toEqual(['heute erfasst', 'heute noch nicht erfasst']);
+    expect(sections[0].querySelector('[data-testid="correction-hint"]')).not.toBeNull();
+    expect(sections[1].querySelector('[data-testid="correction-hint"]')).toBeNull();
+  });
+
+  it('sends the register of the section that was submitted', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [register('r1', 'Kasse 1'), register('r2', 'Kasse 2')])]));
+    await create();
+
+    const second = root.querySelectorAll<HTMLElement>('[data-testid="register-section"]')[1];
+    for (const f of MONEY_FIELDS) {
+      const input = second.querySelector<HTMLInputElement>(`[data-testid="field-${f.key}"]`)!;
+      input.value = '2';
+      input.dispatchEvent(new Event('input'));
+    }
+    await settle();
+    second.querySelector('[data-testid="money-form"]')!.dispatchEvent(new Event('submit'));
+    await settle();
+
+    expect(api.submit).toHaveBeenCalledTimes(1);
+    expect(api.submit.mock.calls[0][0]).toBe('s1');
+    expect(api.submit.mock.calls[0][1]).toBe('r2');
+    expect(api.submit.mock.calls[0][2]['notes.5']).toBe(2);
+  });
+
+  it('blocks counting and says what to do when the store has no registers', async () => {
+    api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg', false, [])]));
+    await create();
+
+    expect(q('[data-testid="no-registers"]')!.textContent).toContain('Verwalten > Filialen');
+    expect(q('[data-testid="money-form"]')).toBeNull();
+  });
+
   it('makes the person choose among several stores and shows the placeholder first', async () => {
     api.form.mockResolvedValue(formOf([store('s1', '017', 'Augsburg'), store('s2', '018', 'München')]));
     await create();
@@ -118,8 +167,9 @@ describe('MoneyCountsPage', () => {
     await settle();
 
     expect(api.submit).toHaveBeenCalledTimes(1);
-    const [storeId, values] = api.submit.mock.calls[0] as [string, Record<string, number>];
+    const [storeId, registerId, values] = api.submit.mock.calls[0] as [string, string, Record<string, number>];
     expect(storeId).toBe('s1');
+    expect(registerId).toBe('s1-r1');
     expect(values['notes.5']).toBe(4);
     expect(values['notes.500']).toBe(4);
     expect(q('[data-testid="status"]')!.textContent).toContain('Geldzählung');
@@ -148,6 +198,8 @@ describe('MoneyCountHistoryPage', () => {
     storeId: 's1',
     storeNumber: '017',
     storeName: 'Augsburg',
+    registerId: 's1-r1',
+    registerName: 'Kasse 1',
     day: '2026-10-24',
     countedAt: '2026-10-24T08:30:00Z',
     countedBy: 'Erika Mustermann',
@@ -174,6 +226,14 @@ describe('MoneyCountHistoryPage', () => {
     expect(root.querySelector('[data-testid="money-row"]')!.textContent).toContain('Erika Mustermann');
     expect(root.querySelector('[data-testid="money-row"]')!.textContent).toContain('885,00');
     expect(root.querySelector('[data-testid="missing-total"]')!.textContent).toContain('2');
+  });
+
+  it('shows the register of an entry, and says "ohne Kasse (Altbestand)" for an old one, and filters by register', async () => {
+    await create([entry({ id: 'c2', registerId: 's1-r2', registerName: 'Kasse 2' }), entry({ id: 'c3', registerId: null, registerName: null })]);
+
+    const registers = [...root.querySelectorAll('[data-testid="money-register"]')].map((x) => x.textContent!.trim());
+    expect(registers).toEqual(['Kasse 2', 'ohne Kasse (Altbestand)']);
+    expect(root.querySelector<HTMLSelectElement>('[data-testid="filter-register"]')!.disabled).toBe(true); // needs a store
   });
 
   it('mutes an entry that a correction replaced', async () => {

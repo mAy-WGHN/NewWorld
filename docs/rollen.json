@@ -78,7 +78,8 @@
         "training:create",
         "itcheck:submit",
         "training:read-results",
-        "closing:manage-modules"
+        "closing:manage-modules",
+        "storeregister:manage"
       ]
     },
     {
@@ -98,7 +99,6 @@
         "logbook:write",
         "cashregister:read",
         "cashregister:record",
-        "cashregister:delete",
         "quiz:read-status",
         "logbook:read-evaluation"
       ]
@@ -143,6 +143,7 @@
         "logbook:manage-template",
         "cashregister:read",
         "cashregister:manage-reminders",
+        "storeregister:manage",
         "quiz:read-status",
         "storefolder:read",
         "storefolder:manage",

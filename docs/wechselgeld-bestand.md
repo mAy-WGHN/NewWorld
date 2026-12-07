@@ -35,3 +35,7 @@ Zwei getrennte Seiten: **Wechselgeld zählen** (Gruppe „Erledigen“, auch als
 - Erinnerung an Filialen, die heute noch nicht gezählt haben (bisher nur die Anzeige „heute noch nicht gezählt“).
 - Export (CSV/PDF) und Auswertungen über den Verlauf hinaus.
 - Die Zählungen stehen im Änderungsprotokoll (Klasse 1); ob das gewünscht ist, ist offen.
+
+## Kassen je Filiale (Entscheidung 66)
+
+Die Erfassung läuft seit 2026-12-07 **je Kasse** der Filiale, nicht mehr je Filiale; Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.

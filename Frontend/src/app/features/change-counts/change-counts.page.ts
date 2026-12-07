@@ -1,16 +1,18 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { ChangeCountApi, CountForm, DENOMINATIONS, OTHER_KEY, countProblem, parseAmount, parseRolls } from './change-count.api';
+import { ChangeCountValues, ClosingChangeCountForm } from '../closing/closing-change-count.form';
+import { ChangeCountApi, CountForm, CountRegister, NO_REGISTERS_HINT } from './change-count.api';
 
 /**
- * "Wechselgeld zählen" (Erledigen, for every employee): once a day the people of a store count the rolls per coin value and the other cash and enter them. The form
- * shows no earlier values, so nobody copies yesterday's count, and it does not say whether a count differs. A second count on the same day is a correction. The
- * stores to choose from come from the service (the own main store, plus the stores of a wider privilege); the screen only guides, the service checks and decides.
+ * "Wechselgeld zählen" (Erledigen, for every employee): once a day the people of a store count the rolls per coin value and the other cash of **each register** of the
+ * store and enter them (decision 66: the registers are maintained by the Head Office, the key box has no count). The form shows no earlier values, so nobody copies
+ * yesterday's count, and it does not say whether a count differs. A second count of a register on the same day is a correction. The stores to choose from come from the
+ * service (the own main store, plus the stores of a wider privilege); the screen only guides, the service checks and decides.
  */
 @Component({
   selector: 'app-change-counts',
-  imports: [...PAGE_UI],
+  imports: [...PAGE_UI, ClosingChangeCountForm],
   templateUrl: './change-counts.page.html',
 })
 export class ChangeCountsPage {
@@ -21,11 +23,7 @@ export class ChangeCountsPage {
   protected readonly form = signal<CountForm | null>(null);
 
   protected readonly storeId = signal('');
-  protected readonly rolls = signal<Record<string, string>>({});
-  protected readonly other = signal('');
-
-  protected readonly denominations = DENOMINATIONS;
-  protected readonly otherKey = OTHER_KEY;
+  protected readonly noRegistersHint = NO_REGISTERS_HINT;
   protected readonly chosenStore = computed(() => this.form()?.stores.find((s) => s.id === this.storeId()) ?? null);
 
   constructor() {
@@ -46,38 +44,24 @@ export class ChangeCountsPage {
     this.storeId.set((event.target as HTMLSelectElement).value);
   }
 
-  protected setRolls(key: string, event: Event): void {
-    this.rolls.update((r) => ({ ...r, [key]: (event.target as HTMLInputElement).value }));
-  }
-
-  protected setOther(event: Event): void {
-    this.other.set((event.target as HTMLInputElement).value);
-  }
-
-  protected async submit(): Promise<void> {
-    const problem = countProblem(this.storeId(), this.rolls(), this.other());
-    if (problem) {
-      this.action.error.set(problem);
+  protected async submit(register: CountRegister, values: ChangeCountValues, view: ClosingChangeCountForm): Promise<void> {
+    const store = this.chosenStore();
+    if (!store) {
+      this.action.error.set('Bitte die Filiale wählen.');
       return;
     }
-    const numbers = Object.fromEntries(DENOMINATIONS.map((d) => [d.key, parseRolls(this.rolls()[d.key])!]));
     let correction = false;
-    const store = this.chosenStore();
     const done = await this.action.run(async () => {
-      correction = (await this.api.submit(this.storeId(), numbers, parseAmount(this.other())!)).correction;
+      correction = (await this.api.submit(store.id, register.id, values.rolls, values.otherAmount)).correction;
       this.form.set(await this.api.form());
     });
     if (done) {
       this.action.status.set(
         correction
-          ? `Danke, die Korrektur für ${store?.number} ${store?.name} ist gespeichert. Sie ersetzt die erste Zählung von heute.`
-          : `Danke, die Zählung für ${store?.number} ${store?.name} ist gespeichert.`,
+          ? `Danke, die Korrektur für ${store.number} ${store.name}, ${register.name} ist gespeichert. Sie ersetzt die erste Zählung von heute.`
+          : `Danke, die Zählung für ${store.number} ${store.name}, ${register.name} ist gespeichert.`,
       );
-      this.rolls.set({});
-      this.other.set('');
-      if ((this.form()?.stores.length ?? 0) !== 1) {
-        this.storeId.set('');
-      }
+      view.clear();
     }
   }
 }

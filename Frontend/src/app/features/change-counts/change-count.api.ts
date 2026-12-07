@@ -24,6 +24,20 @@ export const OTHER_KEY = 'other';
 export const MAX_ROLLS = 10_000;
 export const MAX_OTHER = 1_000_000;
 
+/** A cash register of a store as the counts see it: whether today's count of this one is in. */
+export interface CountRegister {
+  id: string;
+  name: string;
+  countedToday: boolean;
+  lastDay: string | null;
+}
+
+/** What the person is told when a store has no registers: the counts run per register, the Head Office maintains them. */
+export const NO_REGISTERS_HINT = 'Für diese Filiale sind noch keine Kassen gepflegt. Bitte das Head Office unter Verwalten > Filialen bitten, sie einzutragen.';
+
+/** The name shown for a count from before the counts ran per register. */
+export const LEGACY_REGISTER = 'ohne Kasse (Altbestand)';
+
 export interface CountStore {
   id: string;
   number: string;
@@ -31,6 +45,8 @@ export interface CountStore {
   /** Today's count of the store is in. */
   countedToday: boolean;
   lastDay: string | null;
+  /** The registers of the store, each with today's state (the key box has no count). */
+  registers: CountRegister[];
 }
 
 /** What the people of a store see: their stores and whether today's count is in; never the values. */
@@ -51,6 +67,9 @@ export interface Count {
   storeId: string;
   storeNumber: string;
   storeName: string;
+  /** The register this count belongs to; `null` for a count from before the counts ran per register. */
+  registerId: string | null;
+  registerName: string | null;
   day: string;
   countedAt: string;
   countedBy: string | null;
@@ -78,6 +97,7 @@ export interface Submitted {
 
 export interface CountFilter {
   storeId?: string;
+  registerId?: string;
   from?: string;
   to?: string;
 }
@@ -96,9 +116,9 @@ export class ChangeCountApi {
     return firstValueFrom(this.http.get<Envelope<CountForm>>(this.url('/form')).pipe(map((a) => a.data)));
   }
 
-  /** Sends a count; the values are whole numbers of rolls by cent value and the other cash in euro. */
-  submit(storeId: string, rolls: Record<string, number>, otherAmount: number): Promise<Submitted> {
-    return firstValueFrom(this.http.post<Envelope<Submitted>>(this.url(), { storeId, rolls, otherAmount }).pipe(map((a) => a.data)));
+  /** Sends the count of one register; the values are whole numbers of rolls by cent value and the other cash in euro. */
+  submit(storeId: string, registerId: string, rolls: Record<string, number>, otherAmount: number): Promise<Submitted> {
+    return firstValueFrom(this.http.post<Envelope<Submitted>>(this.url(), { storeId, registerId, rolls, otherAmount }).pipe(map((a) => a.data)));
   }
 
   list(filter: CountFilter = {}): Promise<CountList> {
@@ -146,6 +166,11 @@ export function countProblem(storeId: string, rolls: Record<string, string>, oth
     return 'Bitte den Betrag für das sonstige Bargeld angeben (0 ist erlaubt, höchstens zwei Nachkommastellen).';
   }
   return null;
+}
+
+/** The names of the registers of a store that are not counted today, e.g. "Kasse 2, Kasse 3" (empty if all are in). */
+export function openRegisterNames(registers: readonly { name: string; countedToday: boolean }[]): string {
+  return registers.filter((r) => !r.countedToday).map((r) => r.name).join(', ');
 }
 
 /** "120,50 €". */

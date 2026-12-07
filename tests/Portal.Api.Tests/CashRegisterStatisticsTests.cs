@@ -16,12 +16,7 @@ public sealed class CashRegisterStatisticsTests(PostgresFixture postgres) : ICla
 {
     private static readonly Guid District = Guid.Parse("00000000-0000-0000-0000-0000000d1800");
 
-    private static async Task<Guid> CreateAsync(PortalApi api, Guid storeId, string name)
-    {
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId, name });
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await DataAsync(response)).GetProperty("id").GetGuid();
-    }
+    private static Task<Guid> CreateAsync(PortalApi api, Guid storeId, string name) => CashRegisterTestHelpers.CreateRegisterIdAsync(api, storeId, name);
 
     private static async Task SealAsync(PortalApi api, Guid id)
     {

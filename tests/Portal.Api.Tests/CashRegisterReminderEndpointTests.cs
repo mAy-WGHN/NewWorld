@@ -39,12 +39,7 @@ public sealed class CashRegisterReminderEndpointTests(PostgresFixture postgres) 
         return api;
     }
 
-    private static async Task<Guid> RecordAsync(PortalApi api, Guid store, string name)
-    {
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = store, name });
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await DataAsync(response)).GetProperty("id").GetGuid();
-    }
+    private static Task<Guid> RecordAsync(PortalApi api, Guid store, string name) => CashRegisterTestHelpers.CreateRegisterIdAsync(api, store, name);
 
     private static async Task SealAsync(PortalApi api, Guid id)
     {
@@ -310,11 +305,11 @@ public sealed class CashRegisterReminderEndpointTests(PostgresFixture postgres) 
         var id = await RecordAsync(api, StoreB, "Kasse B");
 
         using var seal = await CashRegisterTestHelpers.SealAsync(api, id, Ben);
-        using var delete = await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{id}", Ben);
-        using var create = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Ben, new { storeId = StoreB, name = "Neu" });
+        using var unseal = await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/unseal", Ben);
+        using var create = await api.SendAsync(HttpMethod.Post, "/api/store-registers", Ben, new { storeId = StoreB, name = "Neu", kind = "register" });
 
         seal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        delete.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        unseal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 

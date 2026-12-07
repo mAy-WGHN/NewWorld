@@ -1,7 +1,8 @@
-import { Component, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { MoneyForm, MoneyCountApi } from './money-count.api';
+import { NO_REGISTERS_HINT } from '../change-counts/change-count.api';
+import { MoneyCountApi, MoneyForm, MoneyRegister } from './money-count.api';
 import { MoneyCountForm } from './money-count.form';
 
 /**
@@ -14,7 +15,7 @@ import { MoneyCountForm } from './money-count.form';
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
     <wghn-page-head title="Geldzählung" />
-    <p class="m-0 mb-5 text-on-surface-variant">Einmal täglich: zählen, wie viele Scheine je Nennwert in der Filiale sind, und die Anzahl eintragen (zum Beispiel 15 bei fünfzehn 5-€-Scheinen). Münzgeld wird nicht erfasst.</p>
+    <p class="m-0 mb-5 text-on-surface-variant">Einmal täglich: zählen, wie viele Scheine je Nennwert in der Kasse sind, und die Anzahl eintragen (zum Beispiel 15 bei fünfzehn 5-€-Scheinen), für jede Kasse der Filiale einzeln. Münzgeld wird nicht erfasst.</p>
 
     <wghn-action-messages [state]="action" />
 
@@ -31,19 +32,33 @@ import { MoneyCountForm } from './money-count.form';
             }
           </ul>
 
-          <div class="rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4">
-            <h2 class="m-0 mb-3 text-lg font-medium">Tägliche Geldzählung</h2>
-            <mat-form-field class="mb-2 w-full max-w-md">
-              <mat-label>Filiale</mat-label>
-              <select matNativeControl required data-testid="form-store" [value]="storeId()" (change)="chooseStore($event)">
-                <option value="" disabled [selected]="!storeId()">Filiale wählen</option>
-                @for (s of f.stores; track s.id) {
-                  <option [value]="s.id" [selected]="s.id === storeId()">{{ s.number }} {{ s.name }}</option>
-                }
-              </select>
-            </mat-form-field>
-            <app-money-count-form [counted]="chosenStore()?.countedToday ?? false" [busy]="busy()" (submitted)="submit($event)" />
-          </div>
+          <mat-form-field class="mb-2 w-full max-w-md">
+            <mat-label>Filiale</mat-label>
+            <select matNativeControl required data-testid="form-store" [value]="storeId()" (change)="chooseStore($event)">
+              <option value="" disabled [selected]="!storeId()">Filiale wählen</option>
+              @for (s of f.stores; track s.id) {
+                <option [value]="s.id" [selected]="s.id === storeId()">{{ s.number }} {{ s.name }}</option>
+              }
+            </select>
+          </mat-form-field>
+
+          @if (chosenStore(); as store) {
+            @if (store.registers.length === 0) {
+              <p class="m-0 rounded-xl bg-attention px-3 py-2 text-sm" role="status" data-testid="no-registers">{{ noRegistersHint }}</p>
+            } @else {
+              @for (r of store.registers; track r.id) {
+                <section class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="register-section" [attr.data-register]="r.id" [attr.aria-labelledby]="'register-' + r.id">
+                  <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                    <h2 class="m-0 text-lg font-medium" [id]="'register-' + r.id">{{ r.name }}</h2>
+                    <span class="rounded-full px-3 py-1 text-sm" [class.bg-primary-container]="r.countedToday" [class.bg-attention]="!r.countedToday" data-testid="register-state" [attr.data-counted]="r.countedToday">
+                      {{ r.countedToday ? 'heute erfasst' : 'heute noch nicht erfasst' }}
+                    </span>
+                  </div>
+                  <app-money-count-form #view [counted]="r.countedToday" [busy]="busy()" (submitted)="submit(r, $event, view)" />
+                </section>
+              }
+            }
+          }
         }
       </section>
     }
@@ -51,12 +66,12 @@ import { MoneyCountForm } from './money-count.form';
 })
 export class MoneyCountsPage {
   private readonly api = inject(MoneyCountApi);
-  private readonly formComponent = viewChild(MoneyCountForm);
 
   protected readonly action = new ActionState();
   protected readonly busy = this.action.busy;
   protected readonly form = signal<MoneyForm | null>(null);
   protected readonly storeId = signal('');
+  protected readonly noRegistersHint = NO_REGISTERS_HINT;
   protected readonly chosenStore = computed(() => this.form()?.stores.find((s) => s.id === this.storeId()) ?? null);
 
   constructor() {
@@ -77,7 +92,7 @@ export class MoneyCountsPage {
     this.storeId.set((event.target as HTMLSelectElement).value);
   }
 
-  protected async submit(values: Record<string, number>): Promise<void> {
+  protected async submit(register: MoneyRegister, values: Record<string, number>, view: MoneyCountForm): Promise<void> {
     const store = this.chosenStore();
     if (!store) {
       this.action.error.set('Bitte die Filiale wählen.');
@@ -85,19 +100,16 @@ export class MoneyCountsPage {
     }
     let correction = false;
     const done = await this.action.run(async () => {
-      correction = (await this.api.submit(store.id, values)).correction;
+      correction = (await this.api.submit(store.id, register.id, values)).correction;
       this.form.set(await this.api.form());
     });
     if (done) {
       this.action.status.set(
         correction
-          ? `Danke, die Korrektur für ${store.number} ${store.name} ist gespeichert. Sie ersetzt die erste Erfassung von heute.`
-          : `Danke, die Geldzählung für ${store.number} ${store.name} ist gespeichert.`,
+          ? `Danke, die Korrektur für ${store.number} ${store.name}, ${register.name} ist gespeichert. Sie ersetzt die erste Erfassung von heute.`
+          : `Danke, die Geldzählung für ${store.number} ${store.name}, ${register.name} ist gespeichert.`,
       );
-      this.formComponent()?.clear();
-      if ((this.form()?.stores.length ?? 0) !== 1) {
-        this.storeId.set('');
-      }
+      view.clear();
     }
   }
 }

@@ -39,7 +39,9 @@ public static class PortalPrivileges
     public const string CashRegisterRead = "cashregister:read";
 
     public const string CashRegisterRecord = "cashregister:record";
-    public const string CashRegisterDelete = "cashregister:delete";
+
+    /// <summary>Filialen verwalten (decision 66): the cash registers and key boxes of a store (master data, not from BC). Scopable by store.</summary>
+    public const string StoreRegisterManage = "storeregister:manage";
 
     public const string CashRegisterReadStatistics = "cashregister:read-statistics";
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
@@ -143,9 +145,9 @@ public static class PortalPrivileges
         (LogbookManageReminders, false, "Die automatische Erinnerung an den Wochenbericht pflegen: ein oder aus, Fälligkeit, Zeitpunkte und Höchstzahl (der Text der Erinnerung läuft über die Textpflege der Personalabteilung)."),
         (LogbookReadEvaluation, false, "Die Auswertung des Berichtsheftes im Bereich „Statistik“ ansehen (pünktlich abgegeben, Bewertungen, eskaliert, erledigt je Filiale, Region und Bezirk). Welche Filialen, ergibt sich aus der Hierarchie des Berichtsheftes und aus dem Recht zum Ausfüllen."),
         (CashRegisterRead, true, "Das Kassenregister ansehen: die Kassen der Filialen mit Versiegelung, letzter Erfassung und die Filialhistorie, begrenzt auf die Filialen, für die das Recht gilt."),
-        (CashRegisterRecord, true, "Kassen erfassen, bearbeiten, das Siegel erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
+        (CashRegisterRecord, true, "Das Siegel einer Kasse oder eines Schlüsselbehälters anbringen, erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterReadStatistics, true, "Die Statistik des Kassenregisters im Bereich „Statistik“ ansehen: je Filiale versiegelte und nicht versiegelte Kassen, seit wann Kassen nicht versiegelt sind, und wie oft im Monat Siegel angebracht oder aufgehoben wurden, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer ihren Bezirk)."),
-        (CashRegisterDelete, true, "Kassen aus dem Kassenregister löschen, begrenzt auf die Filialen, für die das Recht gilt (die Filialhistorie behält den Eintrag)."),
+        (StoreRegisterManage, true, "Unter „Verwalten“ pflegen, welche Kassen (mit Namen) und welchen Schlüsselbehälter eine Filiale hat: anlegen, umbenennen und deaktivieren, begrenzt auf die Filialen, für die das Recht gilt. Siegel, Wechselgeld und Geldzählung richten sich danach."),
         (CashRegisterManageReminders, false, "Die tägliche Erinnerung an nicht versiegelte Kassen pflegen: ein oder aus und die Uhrzeit (Bezirksleitungen werden immer erinnert; der Text läuft über die Textpflege der Personalabteilung)."),
         (ChangeCountSubmit, true, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Filiale ausfüllen (Anzahl der Rollen je Münzwert und sonstiges Bargeld), begrenzt auf die Filialen, für die das Recht gilt. Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),
         (ChangeCountSubmitOwn, false, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),

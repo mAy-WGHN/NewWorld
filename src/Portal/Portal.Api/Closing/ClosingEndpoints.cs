@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Portal.Api.CashRegisters;
 using Portal.Api.ChangeCounts;
 using Portal.Api.Http;
 using Portal.Api.LotteryStocks;
@@ -25,7 +26,11 @@ public sealed record ClosingStoresDto(DateOnly Today, Guid? HomeStoreId, IReadOn
 
 public sealed record ClosingItemDto(Guid Id, string Title, string? Hint, bool Checked, DateTimeOffset? CheckedAt);
 
-public sealed record ClosingModuleDto(Guid Id, string Name, string Kind, string? EmbeddedKey, string? EmbeddedLabel, bool Done, IReadOnlyList<ClosingItemDto> Items);
+/// <summary>A cash register of the store of the run and whether it was counted today (decision 66); shown separately in the change money and the money count step.</summary>
+public sealed record ClosingRegisterDto(Guid Id, string Name, bool Counted);
+
+/// <summary><c>Registers</c>: for the embedded steps change money and money count the active cash registers of the store with today's state (empty for every other module).</summary>
+public sealed record ClosingModuleDto(Guid Id, string Name, string Kind, string? EmbeddedKey, string? EmbeddedLabel, bool Done, IReadOnlyList<ClosingItemDto> Items, IReadOnlyList<ClosingRegisterDto> Registers);
 
 public sealed record ClosingRunDto(
     Guid Id, Guid StoreId, string StoreNumber, string StoreName, DateOnly Day, DateTimeOffset StartedAt, DateTimeOffset? CompletedAt, bool Completed, bool CanComplete,
@@ -33,14 +38,14 @@ public sealed record ClosingRunDto(
 
 public sealed record SetClosingItemRequest(bool? Checked);
 
-/// <summary>The form of the embedded change money module (the store is the one of the run).</summary>
-public sealed record SubmitClosingChangeCountRequest(Dictionary<string, int?>? Rolls, decimal? OtherAmount);
+/// <summary>The form of the embedded change money module (the store is the one of the run, the register is one of its cash registers)</summary>
+public sealed record SubmitClosingChangeCountRequest(Guid? RegisterId, Dictionary<string, int?>? Rolls, decimal? OtherAmount);
 
 /// <summary>The form of the embedded lottery stock module (values by field key like the page, the store is the one of the run).</summary>
 public sealed record SubmitClosingLotteryStockRequest(Dictionary<string, decimal?>? Values);
 
 /// <summary>The form of the embedded money count module (number of notes by field key, the store is the one of the run).</summary>
-public sealed record SubmitClosingMoneyCountRequest(Dictionary<string, decimal?>? Values);
+public sealed record SubmitClosingMoneyCountRequest(Guid? RegisterId, Dictionary<string, decimal?>? Values);
 
 /// <summary>The drawn signature of the closing as a PNG in base64 (a data URL is fine).</summary>
 public sealed record SubmitClosingSignatureRequest(string? Signature);
@@ -146,8 +151,9 @@ public static class ClosingEndpoints
                 }
 
                 var store = await db.Stores.AsNoTracking().FirstAsync(s => s.StoreId == state.Run.StoreId, ct);
+                var register = await CountableRegisters.EnsureAsync(db, store.StoreId, request.RegisterId, ct);
                 var rolls = request.Rolls!.ToDictionary(r => r.Key, r => r.Value!.Value, StringComparer.Ordinal);
-                var result = await counts.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", Me(user), rolls, request.OtherAmount!.Value, ct);
+                var result = await counts.SubmitAsync(store.StoreId, register.Id, CountableRegisters.Label(store, register), Me(user), rolls, request.OtherAmount!.Value, ct);
                 return Answer.Created(new ChangeCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
@@ -178,7 +184,7 @@ public static class ClosingEndpoints
             .RequireAuthorization(run);
 
         // The embedded money count module: the same service and rules as the page "Geldzählung" (blind, correction).
-        app.MapPost("/api/closing/runs/{id:guid}/money-count", async (Guid id, SubmitClosingMoneyCountRequest request, ClaimsPrincipal user, ClosingService service, MoneyCountService counts, CancellationToken ct) =>
+        app.MapPost("/api/closing/runs/{id:guid}/money-count", async (Guid id, SubmitClosingMoneyCountRequest request, ClaimsPrincipal user, PortalDbContext db, ClosingService service, MoneyCountService counts, CancellationToken ct) =>
             {
                 var state = await service.StateAsync(id, ct) ?? throw ApiException.NotFound();
                 if (state.Run.CompletedAt is not null)
@@ -197,7 +203,8 @@ public static class ClosingEndpoints
                     throw ApiException.Validation([.. problems.Select(p => new ApiError(p.Field, p.Message))]);
                 }
 
-                var result = await counts.SubmitAsync(state.Run.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                var register = await CountableRegisters.EnsureAsync(db, state.Run.StoreId, request.RegisterId, ct);
+                var result = await counts.SubmitAsync(state.Run.StoreId, register.Id, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new MoneyCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
@@ -393,5 +400,13 @@ public static class ClosingEndpoints
             state.Run.CompletedAt is null && state.Open().Count == 0,
             [.. state.Modules.Select(m => new ClosingModuleDto(
                 m.Id, m.Name, m.Kind, m.EmbeddedKey, m.EmbeddedKey is null ? null : ClosingEmbeddedTypes.Label(m.EmbeddedKey), state.IsDone(m),
-                [.. m.Items.Select(i => new ClosingItemDto(i.Id, i.Title, i.Hint, state.Ticked.ContainsKey(i.Id), state.Ticked.TryGetValue(i.Id, out var at) ? at : null))]))]);
+                [.. m.Items.Select(i => new ClosingItemDto(i.Id, i.Title, i.Hint, state.Ticked.ContainsKey(i.Id), state.Ticked.TryGetValue(i.Id, out var at) ? at : null))],
+                RegistersOf(state, m)))]);
+
+    private static IReadOnlyList<ClosingRegisterDto> RegistersOf(ClosingRunState state, ClosingSnapshotModule module) => module.EmbeddedKey switch
+    {
+        ClosingEmbeddedTypes.ChangeCount => [.. state.Registers.Select(r => new ClosingRegisterDto(r.Id, r.Name, r.ChangeCounted))],
+        ClosingEmbeddedTypes.MoneyCount => [.. state.Registers.Select(r => new ClosingRegisterDto(r.Id, r.Name, r.MoneyCounted))],
+        _ => [],
+    };
 }

@@ -88,7 +88,7 @@ describe('StatisticsHubPage', () => {
   });
 
   it('does not take the data privileges of other areas for a statistic', async () => {
-    const root = await create('logbook:write', 'logbook:review', 'cashregister:read', 'cashregister:record', 'cashregister:delete', 'report:read', 'training:create', 'training:manage-all', 'itcheck:manage', 'itcheck:submit', 'quiz:assign', 'quiz:manage-settings');
+    const root = await create('logbook:write', 'logbook:review', 'cashregister:read', 'cashregister:record', 'report:read', 'training:create', 'training:manage-all', 'itcheck:manage', 'itcheck:submit', 'quiz:assign', 'quiz:manage-settings');
 
     expect(root.querySelector('[data-testid="statistic-tabs"]')).toBeNull();
     expect(root.querySelector('[data-testid="no-statistics"]')).not.toBeNull();

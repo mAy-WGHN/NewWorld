@@ -13,7 +13,7 @@ import { MONEY_FIELDS, moneyProblem, moneyValues } from './money-count.api';
     <form data-testid="money-form" (submit)="$event.preventDefault(); submit()">
       @if (counted()) {
         <p class="m-0 mb-3 rounded-xl bg-attention px-3 py-2 text-sm" data-testid="correction-hint">
-          Das Geld wurde heute schon gezählt. Eine neue Eingabe gilt als Korrektur und ersetzt die erste Erfassung.
+          Das Geld dieser Kasse wurde heute schon gezählt. Eine neue Eingabe gilt als Korrektur und ersetzt die erste Erfassung.
         </p>
       }
       <div class="grid gap-x-4 sm:grid-cols-2">
@@ -44,7 +44,7 @@ import { MONEY_FIELDS, moneyProblem, moneyValues } from './money-count.api';
   `,
 })
 export class MoneyCountForm {
-  /** Today's count of the store is in (a new one is a correction). */
+  /** Today's count of the register is in (a new one is a correction). */
   readonly counted = input(false);
   readonly busy = input(false);
   readonly submitted = output<Record<string, number>>();

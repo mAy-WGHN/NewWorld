@@ -23,6 +23,14 @@ export const BANKNOTES: number[] = [5, 10, 20, 50, 100, 200, 500];
 
 export const MONEY_FIELDS: MoneyField[] = BANKNOTES.map((value) => ({ key: `notes.${value}`, label: `${value} €-Scheine`, hint: `Anzahl der ${value} €-Scheine`, value }));
 
+/** A cash register of a store as the counts see it: whether today's count of this one is in. */
+export interface MoneyRegister {
+  id: string;
+  name: string;
+  countedToday: boolean;
+  lastDay: string | null;
+}
+
 export interface MoneyStore {
   id: string;
   number: string;
@@ -30,6 +38,8 @@ export interface MoneyStore {
   /** Today's count of the store is in. */
   countedToday: boolean;
   lastDay: string | null;
+  /** The registers of the store, each with today's state. */
+  registers: MoneyRegister[];
 }
 
 /** What the people of a store see: their stores and whether today's count is in; never earlier values. */
@@ -43,6 +53,9 @@ export interface MoneyCount {
   storeId: string;
   storeNumber: string;
   storeName: string;
+  /** The register this count belongs to; `null` for a count from before the counts ran per register. */
+  registerId: string | null;
+  registerName: string | null;
   day: string;
   countedAt: string;
   countedBy: string | null;
@@ -68,6 +81,7 @@ export interface MoneySubmitted {
 
 export interface MoneyFilter {
   storeId?: string;
+  registerId?: string;
   from?: string;
   to?: string;
 }
@@ -86,8 +100,8 @@ export class MoneyCountApi {
     return firstValueFrom(this.http.get<Envelope<MoneyForm>>(this.url('/form')).pipe(map((a) => a.data)));
   }
 
-  submit(storeId: string, values: Record<string, number>): Promise<MoneySubmitted> {
-    return firstValueFrom(this.http.post<Envelope<MoneySubmitted>>(this.url(), { storeId, values }).pipe(map((a) => a.data)));
+  submit(storeId: string, registerId: string, values: Record<string, number>): Promise<MoneySubmitted> {
+    return firstValueFrom(this.http.post<Envelope<MoneySubmitted>>(this.url(), { storeId, registerId, values }).pipe(map((a) => a.data)));
   }
 
   list(filter: MoneyFilter = {}): Promise<MoneyCountList> {

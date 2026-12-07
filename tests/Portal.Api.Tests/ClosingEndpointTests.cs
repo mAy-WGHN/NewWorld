@@ -18,9 +18,12 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
 {
     private static readonly string[] Keys = ["200", "100", "50", "20", "10", "5", "2", "1"];
 
+    private Guid registerA;
+
     private async Task<PortalApi> StartedAsync()
     {
         var api = await StartAsync(postgres);
+        registerA = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 1"); // decision 66: change money and money count are counted per register
         api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn));
         api.Grant(Ben, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn));
         api.Grant(It, TestGrant.Everywhere(PortalPrivileges.ClosingManageModules));
@@ -57,7 +60,7 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
     private static IEnumerable<Guid> ItemIds(JsonElement run) =>
         run.GetProperty("modules").EnumerateArray().SelectMany(m => m.GetProperty("items").EnumerateArray()).Select(i => i.GetProperty("id").GetGuid());
 
-    private static object Count(int rolls = 5, decimal other = 120.50m) => new { rolls = Keys.ToDictionary(k => k, _ => rolls), otherAmount = other };
+    private object Count(int rolls = 5, decimal other = 120.50m, Guid? register = null) => new { registerId = register ?? registerA, rolls = Keys.ToDictionary(k => k, _ => rolls), otherAmount = other };
 
     // ------------------------------------------------------------------ rights
 
@@ -247,7 +250,7 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
         await CreateModuleAsync(api, CountModule(), StoreA);
         var runId = (await StartRunAsync(api, Ben, StoreA)).GetProperty("id").GetGuid(); // Ben counts away from his main store
 
-        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, new { rolls = new { }, otherAmount = (decimal?)null }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, new { registerId = registerA, rolls = new { }, otherAmount = (decimal?)null }, HttpStatusCode.UnprocessableEntity);
         await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(other: 1.234m), HttpStatusCode.UnprocessableEntity);
 
         var answer = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(), HttpStatusCode.Created);
@@ -278,12 +281,83 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
         var api = await StartedAsync();
         await CreateModuleAsync(api, CountModule(), StoreA);
         api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn), TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn));
-        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, new { storeId = StoreA, rolls = Keys.ToDictionary(k => k, _ => 3), otherAmount = 10m }, HttpStatusCode.Created);
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, new { storeId = StoreA, registerId = registerA, rolls = Keys.ToDictionary(k => k, _ => 3), otherAmount = 10m }, HttpStatusCode.Created);
 
         var run = await StartRunAsync(api, Erika, StoreA);
 
         run.GetProperty("modules")[0].GetProperty("done").GetBoolean().ShouldBeTrue();
         run.GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task The_change_money_step_is_done_only_when_every_active_register_is_counted_and_shows_them()
+    {
+        var api = await StartedAsync();
+        var second = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 2");
+        await CreateModuleAsync(api, CountModule(), StoreA);
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+
+        JsonElement Module(JsonElement r) => r.GetProperty("modules")[0];
+        Module(run).GetProperty("registers").EnumerateArray().Select(x => (x.GetProperty("name").GetString(), x.GetProperty("counted").GetBoolean()))
+            .ShouldBe([("Kasse 1", false), ("Kasse 2", false)]);
+
+        var half = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(), HttpStatusCode.Created);
+        half.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        var afterOne = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        Module(afterOne).GetProperty("done").GetBoolean().ShouldBeFalse();
+        afterOne.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+        Module(afterOne).GetProperty("registers").EnumerateArray().Select(x => x.GetProperty("counted").GetBoolean()).ShouldBe([true, false]);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.UnprocessableEntity);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(register: second), HttpStatusCode.Created);
+        var afterBoth = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        Module(afterBoth).GetProperty("done").GetBoolean().ShouldBeTrue();
+        afterBoth.GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.OK);
+    }
+
+    [Fact]
+    public async Task The_money_count_step_is_done_only_when_every_active_register_is_counted_and_a_deactivated_one_is_not_needed()
+    {
+        var api = await StartedAsync();
+        var second = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreA, "Kasse 2");
+        await CreateModuleAsync(api, new { name = "Geldzählung", kind = "Embedded", embeddedKey = "money-count" }, StoreA);
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+
+        run.GetProperty("modules")[0].GetProperty("registers").GetArrayLength().ShouldBe(2);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(), HttpStatusCode.Created);
+        var afterOne = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        afterOne.GetProperty("modules")[0].GetProperty("done").GetBoolean().ShouldBeFalse();
+        afterOne.GetProperty("modules")[0].GetProperty("registers").EnumerateArray().Select(x => x.GetProperty("counted").GetBoolean()).ShouldBe([true, false]);
+
+        (await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, second, new { active = false })).Dispose();
+        var afterOff = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        afterOff.GetProperty("modules")[0].GetProperty("done").GetBoolean().ShouldBeTrue();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(register: second), HttpStatusCode.UnprocessableEntity); // deactivated
+    }
+
+    [Fact]
+    public async Task A_store_without_registers_can_never_finish_a_closing_with_a_counting_step_and_other_modules_have_no_registers()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreC);
+        await CreateModuleAsync(api, CountModule(), StoreC);
+        var run = await StartRunAsync(api, Erika, StoreC);
+        var runId = run.GetProperty("id").GetGuid();
+
+        run.GetProperty("modules")[0].GetProperty("registers").GetArrayLength().ShouldBe(0); // a checklist
+        run.GetProperty("modules")[1].GetProperty("registers").GetArrayLength().ShouldBe(0);
+        run.GetProperty("modules")[1].GetProperty("done").GetBoolean().ShouldBeFalse();
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{ItemIds(run).Single()}", Erika, new { @checked = true }, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(register: Guid.NewGuid()), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.UnprocessableEntity);
+        (await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+
+        // the key box is no register to count
+        var keyBox = await CashRegisterTestHelpers.CreateRegisterIdAsync(api, StoreC, "Schlüssel", "keybox");
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(register: keyBox), HttpStatusCode.UnprocessableEntity);
     }
 
     // ------------------------------------------------------------------ embedded lottery stock
@@ -326,8 +400,8 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
 
     // ------------------------------------------------------------------ embedded money count
 
-    private static object Notes(int notes = 5) =>
-        new { values = Portal.Core.MoneyCounts.MoneyCountRules.Keys.ToDictionary(k => k, _ => (decimal)notes) };
+    private object Notes(int notes = 5, Guid? register = null) =>
+        new { registerId = register ?? registerA, values = Portal.Core.MoneyCounts.MoneyCountRules.Keys.ToDictionary(k => k, _ => (decimal)notes) };
 
     [Fact]
     public async Task The_embedded_money_count_is_a_mandatory_module_that_the_wizard_fills_for_the_store_of_the_run()
@@ -338,7 +412,7 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
         var runId = run.GetProperty("id").GetGuid();
         run.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
 
-        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, new { values = new { } }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, new { registerId = registerA, values = new { } }, HttpStatusCode.UnprocessableEntity);
         await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Ben, Stock(), HttpStatusCode.Conflict); // no lottery module in this run
 
         var answer = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Ben, Notes(), HttpStatusCode.Created);

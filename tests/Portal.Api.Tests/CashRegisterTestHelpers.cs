@@ -1,4 +1,5 @@
 using System.Net;
+using System.Text.Json;
 
 namespace Portal.Api.Tests;
 
@@ -23,11 +24,19 @@ internal static class CashRegisterTestHelpers
     public static async Task<HttpResponseMessage> SealAsync(PortalApi api, Guid id, Guid? person, Guid? sealedBy = null) =>
         await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/seal", person, await FormAsync(api, person, sealedBy));
 
-
-    /// <summary>The body of "create" or "edit" with the seal state sealed and its form.</summary>
-    public static async Task<object> SealedBodyAsync(PortalApi api, Guid person, Guid storeId, string name, Guid? sealedBy = null)
+    /// <summary>Creates a cash register (<c>register</c>) or the key box (<c>keybox</c>) of a store like the Head Office does under "Filialen" (decision 66); the data of the answer.</summary>
+    public static async Task<JsonElement> CreateStoreRegisterAsync(PortalApi api, Guid storeId, string name, string kind = "register", Guid? person = null)
     {
-        var photo = await TryPhotoAsync(api, person) ?? Guid.NewGuid();
-        return new { storeId, name, @sealed = true, photoId = photo, sealedBy = sealedBy ?? person };
+        using var response = await api.SendAsync(HttpMethod.Post, "/api/store-registers", person ?? PortalApi.Hanna, new { storeId, name, kind });
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        return await PortalApi.DataAsync(response);
     }
+
+    /// <summary>Like <see cref="CreateStoreRegisterAsync"/>, only the id.</summary>
+    public static async Task<Guid> CreateRegisterIdAsync(PortalApi api, Guid storeId, string name = "Kasse 1", string kind = "register") =>
+        (await CreateStoreRegisterAsync(api, storeId, name, kind)).GetProperty("id").GetGuid();
+
+    /// <summary>Changes an entry like the Head Office (rename or activate/deactivate).</summary>
+    public static async Task<HttpResponseMessage> UpdateStoreRegisterAsync(PortalApi api, Guid id, object body, Guid? person = null) =>
+        await api.SendAsync(HttpMethod.Put, $"/api/store-registers/{id}", person ?? PortalApi.Hanna, body);
 }

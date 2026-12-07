@@ -1,13 +1,22 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using Portal.Core.CashRegisters;
 using Portal.Core.ChangeCounts;
 using Portal.Core.Closing;
 using Portal.Core.Logbook;
 
 namespace Portal.Infrastructure.Closing;
 
-/// <summary>A run with what the page needs: the frozen modules, the ticked points (with the time) and which embedded forms are done.</summary>
-public sealed record ClosingRunState(ClosingRunRecord Run, IReadOnlyList<ClosingSnapshotModule> Modules, IReadOnlyDictionary<Guid, DateTimeOffset> Ticked, IReadOnlySet<string> EmbeddedDone)
+/// <summary>An active cash register of the store of a run and whether it was counted today (decision 66): change money and money count are kept per register.</summary>
+public sealed record ClosingRegisterState(Guid Id, string Name, bool ChangeCounted, bool MoneyCounted);
+
+/// <summary>
+/// A run with what the page needs: the frozen modules, the ticked points (with the time) and which embedded forms are done. The change money and the money
+/// count are done when <b>every</b> active cash register of the store was counted today (<see cref="Registers"/>); a store without a register can finish neither.
+/// </summary>
+public sealed record ClosingRunState(
+    ClosingRunRecord Run, IReadOnlyList<ClosingSnapshotModule> Modules, IReadOnlyDictionary<Guid, DateTimeOffset> Ticked, IReadOnlySet<string> EmbeddedDone,
+    IReadOnlyList<ClosingRegisterState> Registers)
 {
     public bool IsDone(ClosingSnapshotModule module) =>
         module.Kind == ClosingRules.EmbeddedKind
@@ -86,7 +95,15 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
         var modules = JsonSerializer.Deserialize<List<ClosingSnapshotModule>>(run.SnapshotJson, Json) ?? [];
         var ticked = await db.ClosingRunChecks.AsNoTracking().Where(c => c.RunId == run.Id).ToDictionaryAsync(c => c.ItemId, c => c.CheckedAt, cancellationToken);
         var done = new HashSet<string>(StringComparer.Ordinal);
-        if (await db.ChangeCounts.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
+        var registers = await db.CashRegisters.AsNoTracking()
+            .Where(r => r.StoreId == run.StoreId && r.IsActive && r.Kind == CashRegisterKind.Register).OrderBy(r => r.Name).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken);
+        var ids = registers.Select(r => r.Id).ToList();
+        var changeCounted = (await db.ChangeCounts.AsNoTracking().Where(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId != null && ids.Contains(c.RegisterId.Value))
+            .Select(c => c.RegisterId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var moneyCounted = (await db.MoneyCounts.AsNoTracking().Where(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId != null && ids.Contains(c.RegisterId.Value))
+            .Select(c => c.RegisterId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var states = registers.Select(r => new ClosingRegisterState(r.Id, r.Name, changeCounted.Contains(r.Id), moneyCounted.Contains(r.Id))).ToList();
+        if (states.Count > 0 && states.All(r => r.ChangeCounted))
         {
             done.Add(ClosingEmbeddedTypes.ChangeCount);
         }
@@ -96,7 +113,7 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
             done.Add(ClosingEmbeddedTypes.LotteryStock);
         }
 
-        if (await db.MoneyCounts.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
+        if (states.Count > 0 && states.All(r => r.MoneyCounted))
         {
             done.Add(ClosingEmbeddedTypes.MoneyCount);
         }
@@ -106,7 +123,7 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
             done.Add(ClosingEmbeddedTypes.Signature);
         }
 
-        return new ClosingRunState(run, modules, ticked, done);
+        return new ClosingRunState(run, modules, ticked, done, states);
     }
 
     public enum SignResult { Ok, NoSuchRun, Completed, NoSignatureModule, NotReady }

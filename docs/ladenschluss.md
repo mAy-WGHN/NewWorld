@@ -76,3 +76,7 @@ Klasse 1 (Häkchen, Zeit, Person; keine Notizen, keine Bilder). Nie auf dem Bus,
 - Soll die Reihenfolge je Filiale änderbar sein (derzeit eine Reihenfolge für alle)?
 - Kassenbestand: was genau wird erfasst, Soll-Wert mit Abweichungsmeldung?
 - Wer sieht, ob und von wem ein Ladenschluss gemacht wurde (Leserecht für Leitungen)?
+
+## Kassen je Filiale (Entscheidung 66)
+
+Die Erfassung läuft seit 2026-12-07 **je Kasse** der Filiale, nicht mehr je Filiale; Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.

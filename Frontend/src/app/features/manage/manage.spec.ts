@@ -17,6 +17,7 @@ const MOVED: Record<string, string> = {
   'admin/hr': 'manage/hr',
   checklists: 'manage/onboarding',
   'closing-manage': 'manage/closing',
+  'store-registers': 'manage/stores',
   'news-write': 'manage/news',
   'quiz-manage': 'manage/quiz',
   'trainings-manage': 'manage/trainings',
@@ -119,6 +120,14 @@ describe('Verwalten pages', () => {
 
   it('says so on the start page when there are no areas', () => {
     expect(render(ManageLandingPage, 'absence:read-own').querySelector('[data-testid="nothing"]')).not.toBeNull();
+  });
+
+  it('shows "Filialen" only with the privilege to maintain the registers', () => {
+    expect(links(render(ManageShellPage, 'storeregister:manage'), '[data-testid="manage-nav"] a')).toEqual(['/manage', '/manage/stores']);
+  });
+
+  it('does not show "Filialen" to those who only seal registers', () => {
+    expect(links(render(ManageShellPage, 'cashregister:read', 'cashregister:record'), '[data-testid="manage-nav"] a')).toEqual(['/manage']);
   });
 
   it('knows which areas a privilege check lets through', () => {

@@ -16,6 +16,9 @@ public sealed class MoneyCountRecord
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid StoreId { get; set; }
 
+    /// <summary>The cash register counted (decision 66); <c>null</c> for a count made before registers were kept as master data (legacy, per store).</summary>
+    public Guid? RegisterId { get; set; }
+
     /// <summary>The local day the count belongs to.</summary>
     public DateOnly Day { get; set; }
 
@@ -33,12 +36,13 @@ public sealed class MoneyCountService(PortalDbContext db, LogbookOptions options
 
     public DateOnly Today() => ChangeCountRules.DayOf(time.GetUtcNow(), options.Zone);
 
-    public async Task<Submitted> SubmitAsync(Guid storeId, Guid by, IReadOnlyDictionary<string, decimal> values, CancellationToken cancellationToken)
+    /// <summary>Counts one cash register of the store (decision 66); a second count of the same register on the same day is the correction.</summary>
+    public async Task<Submitted> SubmitAsync(Guid storeId, Guid registerId, Guid by, IReadOnlyDictionary<string, decimal> values, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var day = Today();
-        var count = new MoneyCountRecord { StoreId = storeId, Day = day, CountedAt = now, CountedBy = by, ValuesJson = JsonSerializer.Serialize(values, Json) };
-        var correction = await db.MoneyCounts.AnyAsync(c => c.StoreId == storeId && c.Day == day, cancellationToken);
+        var count = new MoneyCountRecord { StoreId = storeId, RegisterId = registerId, Day = day, CountedAt = now, CountedBy = by, ValuesJson = JsonSerializer.Serialize(values, Json) };
+        var correction = await db.MoneyCounts.AnyAsync(c => c.StoreId == storeId && c.RegisterId == registerId && c.Day == day, cancellationToken);
         db.MoneyCounts.Add(count);
         await db.SaveChangesAsync(cancellationToken);
         await db.MoneyCounts.Where(c => c.Day < day.AddDays(-MoneyCountRules.RetentionDays)).ExecuteDeleteAsync(cancellationToken);

@@ -257,6 +257,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasKey(r => r.Id);
             b.Property(r => r.Id).ValueGeneratedNever();
             b.Property(r => r.Name).HasMaxLength(100);
+            b.Property(r => r.Kind).HasConversion<string>().HasMaxLength(20).HasDefaultValue(Portal.Core.CashRegisters.CashRegisterKind.Register);
+            b.Property(r => r.IsActive).HasDefaultValue(true);
             b.HasIndex(r => new { r.StoreId, r.Name }).IsUnique();
         });
         modelBuilder.Entity<ChangeCountRecord>(b =>
@@ -268,6 +270,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(c => c.DifferencesJson).HasColumnType("jsonb");
             b.Property(c => c.OtherAmount).HasPrecision(12, 2);
             b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
+            b.HasIndex(c => new { c.RegisterId, c.Day, c.CountedAt });
         });
         modelBuilder.Entity<LotteryStockRecord>(b =>
         {
@@ -284,6 +287,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(c => c.Id).ValueGeneratedNever();
             b.Property(c => c.ValuesJson).HasColumnType("jsonb");
             b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
+            b.HasIndex(c => new { c.RegisterId, c.Day, c.CountedAt });
         });
         modelBuilder.Entity<CashRegisterReminderSettingsRecord>(b =>
         {

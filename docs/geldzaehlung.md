@@ -32,3 +32,7 @@ Seite „Geldzählung“ (Erledigen, `/money-counts`, Startseite), Reiter „Gel
 - Keine Abweichungsprüfung und keine Benachrichtigung (wie beim Losbestand): ob es einen Soll-Bestand oder eine Toleranz je Schein gibt, klärt die Fachseite.
 - 200- und 500-€-Scheine sind enthalten (gesetzliches Zahlungsmittel); die Fachseite kann sie entfernen, falls sie in den Filialen nie vorkommen.
 - Rechte `moneycount:*` in Access den Rollen zuweisen (Referenz: `docs/rollen.json`).
+
+## Kassen je Filiale (Entscheidung 66)
+
+Die Erfassung läuft seit 2026-12-07 **je Kasse** der Filiale, nicht mehr je Filiale; Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.

@@ -22,6 +22,9 @@ public sealed class ChangeCountRecord
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid StoreId { get; set; }
 
+    /// <summary>The cash register counted (decision 66); <c>null</c> for a count made before registers were kept as master data (legacy, per store).</summary>
+    public Guid? RegisterId { get; set; }
+
     /// <summary>The local day the count belongs to.</summary>
     public DateOnly Day { get; set; }
 
@@ -88,12 +91,13 @@ public sealed class ChangeCountService(PortalDbContext db, LogbookStructureStore
 
     public sealed record Submitted(ChangeCountRecord Count, bool Correction, int Notified);
 
-    public async Task<Submitted> SubmitAsync(Guid storeId, string storeLabel, Guid by, IReadOnlyDictionary<string, int> rolls, decimal other, CancellationToken cancellationToken)
+    /// <summary>Counts one cash register of the store (decision 66); the comparison and the correction are per register. <paramref name="storeLabel"/> names store and register for the alert.</summary>
+    public async Task<Submitted> SubmitAsync(Guid storeId, Guid registerId, string storeLabel, Guid by, IReadOnlyDictionary<string, int> rolls, decimal other, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
         var day = ChangeCountRules.DayOf(now, options.Zone);
 
-        var previous = await db.ChangeCounts.AsNoTracking().Where(c => c.StoreId == storeId && c.Day < day)
+        var previous = await db.ChangeCounts.AsNoTracking().Where(c => c.StoreId == storeId && c.RegisterId == registerId && c.Day < day)
             .OrderByDescending(c => c.Day).ThenByDescending(c => c.CountedAt).FirstOrDefaultAsync(cancellationToken);
         var differences = previous is null
             ? []
@@ -101,10 +105,10 @@ public sealed class ChangeCountService(PortalDbContext db, LogbookStructureStore
 
         var count = new ChangeCountRecord
         {
-            StoreId = storeId, Day = day, CountedAt = now, CountedBy = by, RollsJson = JsonSerializer.Serialize(rolls, Json), OtherAmount = other,
+            StoreId = storeId, RegisterId = registerId, Day = day, CountedAt = now, CountedBy = by, RollsJson = JsonSerializer.Serialize(rolls, Json), OtherAmount = other,
             PreviousId = previous?.Id, HasDifference = differences.Count > 0, DifferencesJson = differences.Count > 0 ? JsonSerializer.Serialize(differences, Json) : null,
         };
-        var correction = await db.ChangeCounts.AnyAsync(c => c.StoreId == storeId && c.Day == day, cancellationToken);
+        var correction = await db.ChangeCounts.AnyAsync(c => c.StoreId == storeId && c.RegisterId == registerId && c.Day == day, cancellationToken);
         db.ChangeCounts.Add(count);
 
         var notified = 0;

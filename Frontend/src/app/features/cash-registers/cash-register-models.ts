@@ -1,3 +1,9 @@
+export type RegisterKind = 'register' | 'keybox';
+
+export function registerKindLabel(kind: string): string {
+  return kind === 'keybox' ? 'Schlüsselbehälter' : 'Kasse';
+}
+
 /** One cash register of a store as the portal service lists it (`GET /api/cash-registers`). */
 export interface CashRegister {
   id: string;
@@ -5,6 +11,8 @@ export interface CashRegister {
   storeNumber: string;
   storeName: string;
   name: string;
+  /** A cash register or the key box (the key box has only a seal). */
+  kind: RegisterKind;
   sealed: boolean;
   /** When the state was set (the service takes the time). */
   stateChangedAt: string;
@@ -109,11 +117,11 @@ export function isValidTime(value: string): boolean {
 
 
 const KIND_LABELS: Record<CashRegisterEventKind, string> = {
-  recorded: 'Erfasst',
+  recorded: 'Angelegt',
   changed: 'Bearbeitet und neu erfasst',
   sealed: 'Siegel erneuert',
   unsealed: 'Siegel aufgehoben',
-  deleted: 'Gelöscht',
+  deleted: 'Deaktiviert',
 };
 
 export function kindLabel(kind: string): string {

@@ -7,17 +7,13 @@ using static Portal.Api.Tests.PortalApi;
 namespace Portal.Api.Tests;
 
 /// <summary>
-/// The Kassenregister (Filialbetrieb): cash registers per store with seal status. Recording or editing a register removes its seal, renewing sets it
-/// (TODO(Fachlogik) in <c>CashRegisterRecord</c>). Rights are scopable by store; the history of a store keeps deleted registers by name.
+/// The Kassenregister (Filialbetrieb): the seals of the registers and the key box of a store. The entries themselves are master data (decision 66, see
+/// <c>StoreRegisterEndpointTests</c>); here they are sealed and unsealed. Rights are scopable by store.
 /// </summary>
 public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private static async Task<JsonElement> CreateAsync(PortalApi api, Guid person, Guid storeId, string name)
-    {
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", person, new { storeId, name });
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return await DataAsync(response);
-    }
+    private static Task<JsonElement> CreateAsync(PortalApi api, Guid person, Guid storeId, string name) =>
+        CashRegisterTestHelpers.CreateStoreRegisterAsync(api, storeId, name, person: person);
 
     private static async Task SealAsync(PortalApi api, Guid id)
     {
@@ -36,13 +32,11 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
     public async Task A_recorded_register_is_listed_not_sealed_with_the_initials_of_who_recorded_it()
     {
         await using var api = await StartAsync(postgres);
-
-        var created = await CreateAsync(api, Hanna, StoreA, "Kasse 1");
-
-        created.GetProperty("sealed").GetBoolean().ShouldBeFalse();
-        created.GetProperty("recordedBy").GetString().ShouldBe("HA");
+        await CreateAsync(api, Hanna, StoreA, "Kasse 1");
         var data = await ListAsync(api, Hanna);
         var item = data.GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("sealed").GetBoolean().ShouldBeFalse();
+        item.GetProperty("recordedBy").GetString().ShouldBe("HA");
         item.GetProperty("name").GetString().ShouldBe("Kasse 1");
         item.GetProperty("storeNumber").GetString().ShouldBe("017");
         item.GetProperty("storeName").GetString().ShouldBe("Store A");
@@ -67,7 +61,7 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task Renewing_the_seal_seals_and_editing_without_a_seal_state_keeps_it()
+    public async Task Renewing_the_seal_seals_and_renaming_keeps_the_state()
     {
         await using var api = await StartAsync(postgres);
         var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
@@ -75,30 +69,12 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
         using var seal = await CashRegisterTestHelpers.SealAsync(api, id, Hanna);
         (await DataAsync(seal)).GetProperty("sealed").GetBoolean().ShouldBeTrue();
 
-        using var edit = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreA, name = "Kasse eins" });
+        using var edit = await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, id, new { name = "Kasse eins" });
         edit.StatusCode.ShouldBe(HttpStatusCode.OK, await edit.Content.ReadAsStringAsync());
-        var edited = await DataAsync(edit);
-        edited.GetProperty("sealed").GetBoolean().ShouldBeTrue();
-        edited.GetProperty("name").GetString().ShouldBe("Kasse eins");
-    }
-
-    [Fact]
-    public async Task The_seal_can_be_lifted_when_editing_and_set_again()
-    {
-        await using var api = await StartAsync(postgres);
-        var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
-        await SealAsync(api, id);
-
-        using var lift = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreA, name = "Kasse 1", @sealed = false });
-        var lifted = await DataAsync(lift);
-        lifted.GetProperty("sealed").GetBoolean().ShouldBeFalse();
-        lifted.GetProperty("stateChangedAt").GetDateTimeOffset().ShouldBe(Start); // the state is a plain flag, remembered with when it was set
-
-        using var again = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, await CashRegisterTestHelpers.SealedBodyAsync(api, Hanna, StoreA, "Kasse 1"));
-        (await DataAsync(again)).GetProperty("sealed").GetBoolean().ShouldBeTrue();
-
-        using var history = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/history?storeId={StoreA}", Hanna);
-        (await DataAsync(history)).EnumerateArray().Select(e => e.GetProperty("kind").GetString()).ShouldBe(["sealed", "unsealed", "sealed", "recorded"]);
+        (await DataAsync(edit)).GetProperty("name").GetString().ShouldBe("Kasse eins");
+        var item = (await ListAsync(api, Hanna)).GetProperty("items").EnumerateArray().Single();
+        item.GetProperty("sealed").GetBoolean().ShouldBeTrue();
+        item.GetProperty("name").GetString().ShouldBe("Kasse eins");
     }
 
     [Fact]
@@ -131,29 +107,18 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
         await SealAsync(api, id);
         await SealAsync(api, id); // renewing a seal that is there stays sealed
         (await IsSealedAsync()).ShouldBeTrue();
-        using (var rename = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreA, name = "Kasse eins" }))
+        using (var rename = await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, id, new { name = "Kasse eins" }))
         {
             rename.StatusCode.ShouldBe(HttpStatusCode.OK);
         }
 
-        (await IsSealedAsync()).ShouldBeTrue(); // editing without a state does not touch it
+        (await IsSealedAsync()).ShouldBeTrue(); // renaming does not touch the state
         (await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/unseal", Hanna)).Dispose();
         (await IsSealedAsync()).ShouldBeFalse();
 
         using var history = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/history?storeId={StoreA}", Hanna);
         (await DataAsync(history)).EnumerateArray().Select(e => e.GetProperty("kind").GetString())
             .ShouldBe(["unsealed", "changed", "sealed", "sealed", "recorded"]);
-    }
-
-    [Fact]
-    public async Task A_register_can_be_recorded_as_sealed_right_away()
-    {
-        await using var api = await StartAsync(postgres);
-
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, await CashRegisterTestHelpers.SealedBodyAsync(api, Hanna, StoreA, "Kasse 1"));
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        (await DataAsync(response)).GetProperty("sealed").GetBoolean().ShouldBeTrue();
     }
 
     [Fact]
@@ -179,71 +144,6 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task A_register_can_move_to_another_store_when_both_are_in_reach()
-    {
-        await using var api = await StartAsync(postgres);
-        var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
-
-        using var edit = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreB, name = "Kasse 1" });
-
-        (await DataAsync(edit)).GetProperty("storeId").GetGuid().ShouldBe(StoreB);
-    }
-
-    [Fact]
-    public async Task The_name_is_unique_within_a_store_but_not_across_stores()
-    {
-        await using var api = await StartAsync(postgres);
-        await CreateAsync(api, Hanna, StoreA, "Kasse 1");
-
-        using var duplicate = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = StoreA, name = "kasse 1" });
-        duplicate.StatusCode.ShouldBe(HttpStatusCode.Conflict);
-
-        await CreateAsync(api, Hanna, StoreB, "Kasse 1");
-    }
-
-    [Theory]
-    [InlineData("")]
-    [InlineData("   ")]
-    public async Task A_register_needs_a_name(string name)
-    {
-        await using var api = await StartAsync(postgres);
-
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = StoreA, name });
-
-        response.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        (await ErrorAsync(response)).GetProperty("errors")[0].GetProperty("field").GetString().ShouldBe("name");
-    }
-
-    [Fact]
-    public async Task A_closed_or_unknown_store_is_refused()
-    {
-        await using var api = await StartAsync(postgres);
-
-        using var closed = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = StoreD, name = "Kasse 1" });
-        using var unknown = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = Guid.NewGuid(), name = "Kasse 1" });
-
-        closed.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
-        unknown.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    [Fact]
-    public async Task Deleting_removes_the_register_and_the_history_keeps_it_by_name()
-    {
-        await using var api = await StartAsync(postgres);
-        var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
-
-        using var delete = await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{id}", Hanna);
-
-        delete.StatusCode.ShouldBe(HttpStatusCode.NoContent);
-        (await ListAsync(api, Hanna)).GetProperty("items").GetArrayLength().ShouldBe(0);
-        using var history = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/history?storeId={StoreA}", Hanna);
-        var events = (await DataAsync(history)).EnumerateArray().ToList();
-        events.Select(e => e.GetProperty("kind").GetString()).ShouldBe(["deleted", "recorded"]);
-        events.ShouldAllBe(e => e.GetProperty("registerName").GetString() == "Kasse 1");
-        events[0].GetProperty("by").GetString().ShouldBe("HA");
-    }
-
-    [Fact]
     public async Task The_history_lists_every_step_newest_first_and_can_be_limited_to_a_store()
     {
         await using var api = await StartAsync(postgres);
@@ -265,27 +165,27 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
 
         using var anonymous = await api.SendAsync(HttpMethod.Get, "/api/cash-registers", null);
         using var nobody = await api.SendAsync(HttpMethod.Get, "/api/cash-registers", Ben);
-        using var create = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Ben, new { storeId = StoreA, name = "Kasse 1" });
 
         anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         nobody.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
-    public async Task Reading_alone_does_not_allow_changing_or_deleting()
+    public async Task Reading_alone_does_not_allow_sealing_or_changing_the_entries()
     {
         await using var api = await StartAsync(postgres);
         var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
         api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.CashRegisterRead));
 
         using var seal = await CashRegisterTestHelpers.SealAsync(api, id, Erika);
-        using var edit = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Erika, new { storeId = StoreA, name = "X" });
-        using var delete = await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{id}", Erika);
+        using var unseal = await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/unseal", Erika);
+        using var rename = await CashRegisterTestHelpers.UpdateStoreRegisterAsync(api, id, new { name = "X" }, Erika);
+        using var create = await api.SendAsync(HttpMethod.Post, "/api/store-registers", Erika, new { storeId = StoreA, name = "Neu", kind = "register" });
 
         seal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        edit.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        delete.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        unseal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        rename.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        create.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Fact]
@@ -308,26 +208,19 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task A_register_of_a_store_out_of_reach_cannot_be_changed_and_a_move_there_is_refused()
+    public async Task A_register_of_a_store_out_of_reach_cannot_be_sealed()
     {
         await using var api = await StartAsync(postgres);
         var foreign = (await CreateAsync(api, Hanna, StoreB, "Kasse B")).GetProperty("id").GetGuid();
         var own = (await CreateAsync(api, Hanna, StoreA, "Kasse A")).GetProperty("id").GetGuid();
         api.Grant(Erika,
             new TestGrant(PortalPrivileges.CashRegisterRead, StoreIds: [StoreA]),
-            new TestGrant(PortalPrivileges.CashRegisterRecord, StoreIds: [StoreA]),
-            new TestGrant(PortalPrivileges.CashRegisterDelete, StoreIds: [StoreA]));
+            new TestGrant(PortalPrivileges.CashRegisterRecord, StoreIds: [StoreA]));
 
         using var seal = await CashRegisterTestHelpers.SealAsync(api, foreign, Erika);
-        using var createThere = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Erika, new { storeId = StoreB, name = "Neu" });
-        using var moveThere = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{own}", Erika, new { storeId = StoreB, name = "Kasse A" });
-        using var deleteThere = await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{foreign}", Erika);
         using var fine = await CashRegisterTestHelpers.SealAsync(api, own, Erika);
 
         seal.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        createThere.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        moveThere.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
-        deleteThere.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         fine.StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
@@ -337,10 +230,10 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
         await using var api = await StartAsync(postgres);
 
         using var seal = await CashRegisterTestHelpers.SealAsync(api, Guid.NewGuid(), Hanna);
-        using var delete = await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{Guid.NewGuid()}", Hanna);
+        using var unseal = await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{Guid.NewGuid()}/unseal", Hanna);
 
         seal.StatusCode.ShouldBe(HttpStatusCode.NotFound);
-        delete.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        unseal.StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     [Fact]

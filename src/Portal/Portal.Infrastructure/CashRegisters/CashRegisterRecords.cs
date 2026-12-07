@@ -11,6 +11,13 @@ public sealed class CashRegisterRecord
     public Guid Id { get; set; } = Guid.CreateVersion7();
     public Guid StoreId { get; set; }
     public required string Name { get; set; }
+
+    /// <summary>Cash register or key box (decision 66); the kind is set when the entry is created and never changes.</summary>
+    public CashRegisterKind Kind { get; set; } = CashRegisterKind.Register;
+
+    /// <summary>An entry is only deactivated, never deleted (the history and the counts keep it). Deactivated entries are not sealed, counted or reminded.</summary>
+    public bool IsActive { get; set; } = true;
+
     public DateTimeOffset LastRecordedAt { get; set; }
     public Guid LastRecordedBy { get; set; }
 

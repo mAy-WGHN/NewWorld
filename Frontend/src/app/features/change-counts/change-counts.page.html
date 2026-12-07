@@ -1,6 +1,6 @@
 <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
 <wghn-page-head title="Wechselgeld zählen" />
-<p class="m-0 mb-5 text-on-surface-variant">Einmal täglich: Anzahl der Wechselgeldrollen je Münzwert und das sonstige Bargeld der Filiale zählen und eintragen.</p>
+<p class="m-0 mb-5 text-on-surface-variant">Einmal täglich: Anzahl der Wechselgeldrollen je Münzwert und das sonstige Bargeld zählen und eintragen, für jede Kasse der Filiale einzeln.</p>
 
 <wghn-action-messages [state]="action" />
 
@@ -17,39 +17,33 @@
         }
       </ul>
 
-      <form class="rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="form" (submit)="$event.preventDefault(); submit()">
-        <h2 class="m-0 mb-3 text-lg font-medium">Tägliche Bestandsabfrage Bargeld</h2>
-        <mat-form-field class="mb-2 w-full max-w-md">
-          <mat-label>Filiale</mat-label>
-          <select matNativeControl required data-testid="form-store" [value]="storeId()" (change)="chooseStore($event)">
-            <option value="" disabled>Filiale wählen</option>
-            @for (s of f.stores; track s.id) {
-              <option [value]="s.id" [selected]="s.id === storeId()">{{ s.number }} {{ s.name }}</option>
-            }
-          </select>
-        </mat-form-field>
-        @if (chosenStore()?.countedToday) {
-          <p class="m-0 mb-3 rounded-xl bg-attention px-3 py-2 text-sm" data-testid="correction-hint">Diese Filiale wurde heute schon gezählt. Eine neue Eingabe gilt als Korrektur und ersetzt die erste Zählung.</p>
-        }
-
-        <div class="grid gap-x-4 sm:grid-cols-2">
-          @for (d of denominations; track d.key) {
-            <mat-form-field>
-              <mat-label>{{ d.label }} Wechselgeld (Anzahl der Rollen)</mat-label>
-              <input matInput type="text" inputmode="numeric" autocomplete="off" required [attr.data-testid]="'rolls-' + d.key" [value]="rolls()[d.key] ?? ''" (input)="setRolls(d.key, $event)" />
-            </mat-form-field>
+      <mat-form-field class="mb-2 w-full max-w-md">
+        <mat-label>Filiale</mat-label>
+        <select matNativeControl required data-testid="form-store" [value]="storeId()" (change)="chooseStore($event)">
+          <option value="" disabled [selected]="!storeId()">Filiale wählen</option>
+          @for (s of f.stores; track s.id) {
+            <option [value]="s.id" [selected]="s.id === storeId()">{{ s.number }} {{ s.name }}</option>
           }
-        </div>
-        <mat-form-field class="w-full max-w-md">
-          <mat-label>Sonstiges Bargeld (Wechselgeldbehälter) in €</mat-label>
-          <input matInput type="text" inputmode="decimal" autocomplete="off" required data-testid="other" [value]="other()" (input)="setOther($event)" />
-          <span matTextSuffix>€</span>
-        </mat-form-field>
+        </select>
+      </mat-form-field>
 
-        <div class="mt-2">
-          <button mat-flat-button type="submit" data-testid="submit" [disabled]="busy()">Absenden</button>
-        </div>
-      </form>
+      @if (chosenStore(); as store) {
+        @if (store.registers.length === 0) {
+          <p class="m-0 rounded-xl bg-attention px-3 py-2 text-sm" role="status" data-testid="no-registers">{{ noRegistersHint }}</p>
+        } @else {
+          @for (r of store.registers; track r.id) {
+            <section class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="register-section" [attr.data-register]="r.id" [attr.aria-labelledby]="'register-' + r.id">
+              <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+                <h2 class="m-0 text-lg font-medium" [id]="'register-' + r.id">{{ r.name }}</h2>
+                <span class="rounded-full px-3 py-1 text-sm" [class.bg-primary-container]="r.countedToday" [class.bg-attention]="!r.countedToday" data-testid="register-state" [attr.data-counted]="r.countedToday">
+                  {{ r.countedToday ? 'heute gezählt' : 'heute noch nicht gezählt' }}
+                </span>
+              </div>
+              <app-closing-change-count #view [counted]="r.countedToday" [busy]="busy()" (submitted)="submit(r, $event, view)" />
+            </section>
+          }
+        }
+      }
     }
   </section>
 }

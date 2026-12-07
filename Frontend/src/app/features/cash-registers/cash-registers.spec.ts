@@ -2,10 +2,11 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../../core/auth/auth.service';
 import { PrivilegeSet } from '../../core/auth/privileges';
 import { CashRegisterApi } from './cash-register.api';
-import { CashRegister, CashRegisterList, cashRegisterError, formatDateTime, isValidTime, kindLabel, sealFormProblem } from './cash-register-models';
+import { CashRegister, CashRegisterList, cashRegisterError, formatDateTime, isValidTime, kindLabel, registerKindLabel, sealFormProblem } from './cash-register-models';
 import { CashRegistersPage } from './cash-registers.page';
 
 const register = (patch: Partial<CashRegister>): CashRegister => ({
@@ -14,6 +15,7 @@ const register = (patch: Partial<CashRegister>): CashRegister => ({
   storeNumber: '0010',
   storeName: 'Augsburg Oberhausen',
   name: 'WGHN Kasse 1',
+  kind: 'register',
   sealed: false,
   stateChangedAt: '2026-11-25T15:52:00Z',
   lastRecordedAt: '2026-11-25T15:52:00Z',
@@ -26,7 +28,7 @@ const register = (patch: Partial<CashRegister>): CashRegister => ({
 });
 
 const first = register({});
-const second = register({ id: 'r2', storeId: 's12', storeNumber: '0012', storeName: 'Augsburg HBF BaBu', name: 'Kasse 1', sealed: true, stateChangedAt: '2026-11-26T11:50:00Z', sealPhotoId: 'p2', sealAttachedBy: 'EM', sealAttachedByName: 'Erika Mustermann' });
+const second = register({ id: 'r2', storeId: 's12', storeNumber: '0012', storeName: 'Augsburg HBF BaBu', name: 'Schlüsselbehälter', kind: 'keybox', sealed: true, stateChangedAt: '2026-11-26T11:50:00Z', sealPhotoId: 'p2', sealAttachedBy: 'EM', sealAttachedByName: 'Erika Mustermann' });
 
 const photo = (type = 'image/png', size = 100) => new File([new Uint8Array(size)], 'siegel.png', { type });
 const erika = { id: 'e1', name: 'Erika Mustermann' };
@@ -44,10 +46,10 @@ const grant = (...keys: string[]) => new PrivilegeSet(keys.map((key) => ({ key, 
 
 describe('cash register models', () => {
   it('names the steps of the history in German and leaves unknown ones as they are', () => {
-    expect(kindLabel('recorded')).toBe('Erfasst');
+    expect(kindLabel('recorded')).toBe('Angelegt');
     expect(kindLabel('sealed')).toBe('Siegel erneuert');
     expect(kindLabel('unsealed')).toBe('Siegel aufgehoben');
-    expect(kindLabel('deleted')).toBe('Gelöscht');
+    expect(kindLabel('deleted')).toBe('Deaktiviert');
     expect(kindLabel('neu')).toBe('neu');
   });
 
@@ -102,29 +104,7 @@ describe('CashRegisterApi', () => {
     expect((await done).items).toEqual([first]);
   });
 
-  it('sends create, edit, seal and delete to the right places', async () => {
-    const created = api.create('s10', 'Kasse 2', { photoId: 'p1', sealedBy: 'e1' });
-    const create = http.expectOne('/svc/portal/api/cash-registers');
-    expect(create.request.method).toBe('POST');
-    expect(create.request.body).toEqual({ storeId: 's10', name: 'Kasse 2', sealed: true, photoId: 'p1', sealedBy: 'e1' });
-    create.flush({ success: true, data: first });
-
-    const plain = api.create('s10', 'Kasse 4');
-    const plainCreate = http.expectOne('/svc/portal/api/cash-registers');
-    expect(plainCreate.request.body).toEqual({ storeId: 's10', name: 'Kasse 4', sealed: false });
-    plainCreate.flush({ success: true, data: first });
-
-    const edited = api.update('r1', 's12', 'Kasse 3', false);
-    const edit = http.expectOne('/svc/portal/api/cash-registers/r1');
-    expect(edit.request.method).toBe('PUT');
-    expect(edit.request.body).toEqual({ storeId: 's12', name: 'Kasse 3', sealed: false });
-    edit.flush({ success: true, data: first });
-
-    const editedSealed = api.update('r1', 's12', 'Kasse 3', true, { photoId: 'p3', sealedBy: 'e1' });
-    const editSealed = http.expectOne('/svc/portal/api/cash-registers/r1');
-    expect(editSealed.request.body).toEqual({ storeId: 's12', name: 'Kasse 3', sealed: true, photoId: 'p3', sealedBy: 'e1' });
-    editSealed.flush({ success: true, data: second });
-
+  it('sends seal and unseal to the right places', async () => {
     const sealed = api.seal('r1', { photoId: 'p2', sealedBy: 'e1' });
     const seal = http.expectOne('/svc/portal/api/cash-registers/r1/seal');
     expect(seal.request.method).toBe('POST');
@@ -136,12 +116,7 @@ describe('CashRegisterApi', () => {
     expect(unseal.request.method).toBe('POST');
     unseal.flush({ success: true, data: first });
 
-    const deleted = api.delete('r1');
-    const del = http.expectOne('/svc/portal/api/cash-registers/r1');
-    expect(del.request.method).toBe('DELETE');
-    del.flush(null, { status: 204, statusText: 'No Content' });
-
-    await Promise.all([created, plain, edited, editedSealed, sealed, lifted, deleted]);
+    await Promise.all([sealed, lifted]);
   });
 
   it('uploads the photo as a form with the file and takes its id', async () => {
@@ -184,8 +159,15 @@ describe('CashRegisterApi', () => {
   });
 });
 
+describe('register kinds', () => {
+  it('names the kinds in German', () => {
+    expect(registerKindLabel('register')).toBe('Kasse');
+    expect(registerKindLabel('keybox')).toBe('Schlüsselbehälter');
+  });
+});
+
 describe('CashRegistersPage', () => {
-  let api: Record<'list' | 'create' | 'update' | 'seal' | 'unseal' | 'delete' | 'history' | 'reminderSettings' | 'saveReminderSettings' | 'uploadPhoto' | 'photo' | 'people', ReturnType<typeof vi.fn>>;
+  let api: Record<'list' | 'seal' | 'unseal' | 'history' | 'reminderSettings' | 'saveReminderSettings' | 'uploadPhoto' | 'photo' | 'people', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<CashRegistersPage>;
   let root: HTMLElement;
 
@@ -196,9 +178,10 @@ describe('CashRegistersPage', () => {
     }
   }
 
-  async function create(privileges = grant('cashregister:read', 'cashregister:record', 'cashregister:delete')): Promise<void> {
+  async function create(privileges = grant('cashregister:read', 'cashregister:record')): Promise<void> {
     TestBed.configureTestingModule({
       providers: [
+        provideRouter([]),
         { provide: CashRegisterApi, useValue: api },
         { provide: AuthService, useValue: { privileges: signal(privileges), employeeId: signal('e0'), name: signal('Anna Admin') } },
       ],
@@ -224,14 +207,11 @@ describe('CashRegistersPage', () => {
   beforeEach(() => {
     api = {
       list: vi.fn().mockResolvedValue(list([first, second])),
-      create: vi.fn().mockResolvedValue(first),
-      update: vi.fn().mockResolvedValue(first),
       seal: vi.fn().mockResolvedValue(second),
       unseal: vi.fn().mockResolvedValue(first),
       uploadPhoto: vi.fn().mockResolvedValue('p-new'),
       photo: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'image/png' })),
       people: vi.fn().mockResolvedValue([erika]),
-      delete: vi.fn().mockResolvedValue(undefined),
       reminderSettings: vi.fn().mockResolvedValue({ enabled: true, time: '18:00' }),
       saveReminderSettings: vi.fn(),
       history: vi.fn().mockResolvedValue([
@@ -265,7 +245,7 @@ describe('CashRegistersPage', () => {
 
     await click(statusChip('Versiegelt'));
     expect(all('[data-testid="row"]')).toHaveLength(1);
-    expect(all('[data-testid="row"]')[0].textContent).toContain('Kasse 1');
+    expect(all('[data-testid="row"]')[0].textContent).toContain('Schlüsselbehälter');
 
     await click(statusChip('Nicht versiegelt'));
     expect(all('[data-testid="row"]')).toHaveLength(1);
@@ -296,37 +276,6 @@ describe('CashRegistersPage', () => {
     expect(names()).toEqual(['0010 Augsburg Oberhausen', '0012 Augsburg HBF BaBu']);
   });
 
-
-  it('records a register: the form asks for store and name and reloads the list', async () => {
-    await create();
-
-    await click(q('[data-testid="create-button"]'));
-    // store and name are required fields: the browser stops an empty form before it reaches the service
-    await click(q('[data-testid="form-save"]'));
-    expect(api.create).not.toHaveBeenCalled();
-    expect(q('[data-testid="form"]')).not.toBeNull();
-
-    await type('[data-testid="form-store"]', 's12', 'change');
-    await type('[data-testid="form-name"]', ' Kasse 2 ');
-    await click(q('[data-testid="form-save"]'));
-
-    expect(api.create).toHaveBeenCalledWith('s12', 'Kasse 2', null);
-    expect(api.list).toHaveBeenCalledTimes(2);
-    expect(q('[data-testid="form"]')).toBeNull();
-    expect(q('[data-testid="status"]')!.textContent).toContain('erfasst');
-  });
-
-  it('edits a register with its own values and says that the seal falls away', async () => {
-    await create();
-
-    await click(all('[data-action="edit"]')[0]);
-    expect((q('[data-testid="form-name"]') as HTMLInputElement).value).toBe('WGHN Kasse 1');
-    expect(q('[data-testid="form"]')!.textContent).toContain('neu erfasst');
-    await type('[data-testid="form-name"]', 'WGHN Kasse 9');
-    await click(q('[data-testid="form-save"]'));
-
-    expect(api.update).toHaveBeenCalledWith('r1', 's10', 'WGHN Kasse 9', false, null);
-  });
 
   /** Chooses a file in the photo field of the seal form. */
   const choosePhoto = async (file: File) => {
@@ -409,52 +358,6 @@ describe('CashRegistersPage', () => {
     expect(api.seal).toHaveBeenCalledWith('r1', { photoId: 'p-new', sealedBy: 'e1' });
   });
 
-  it('shows the form of a seal in the form of a register only for a new seal', async () => {
-    await create();
-
-    await click(all('[data-action="edit"]')[1]); // sealed already: no new form
-    expect(q('[data-testid="seal-fields"]')).toBeNull();
-    await click(q('[data-testid="form-cancel"]'));
-
-    await click(all('[data-action="edit"]')[0]); // not sealed: ticking asks for the form
-    expect(q('[data-testid="seal-fields"]')).toBeNull();
-    q<HTMLInputElement>('[data-testid="form-sealed"]')!.click();
-    await settle();
-    expect(q('[data-testid="seal-fields"]')).not.toBeNull();
-  });
-
-  it('records a new register as sealed with the form, and only when it is complete', async () => {
-    await create();
-
-    await click(q('[data-testid="create-button"]'));
-    expect(q<HTMLInputElement>('[data-testid="form-sealed"]')!.checked).toBe(false);
-    await type('[data-testid="form-store"]', 's10', 'change');
-    await type('[data-testid="form-name"]', 'Kasse 7');
-    q<HTMLInputElement>('[data-testid="form-sealed"]')!.click();
-    await settle();
-    await click(q('[data-testid="form-save"]'));
-    expect(q('[data-testid="error"]')!.textContent).toContain('Foto');
-    expect(api.create).not.toHaveBeenCalled();
-
-    await choosePhoto(photo('image/jpeg'));
-    await click(q('[data-testid="form-save"]'));
-
-    expect(api.uploadPhoto).toHaveBeenCalledTimes(1);
-    expect(api.create).toHaveBeenCalledWith('s10', 'Kasse 7', { photoId: 'p-new', sealedBy: 'e0' });
-  });
-
-  it('edits a register into sealed with the form', async () => {
-    await create();
-
-    await click(all('[data-action="edit"]')[0]);
-    q<HTMLInputElement>('[data-testid="form-sealed"]')!.click();
-    await settle();
-    await choosePhoto(photo('image/webp'));
-    await click(q('[data-testid="form-save"]'));
-
-    expect(api.update).toHaveBeenCalledWith('r1', 's10', 'WGHN Kasse 1', true, { photoId: 'p-new', sealedBy: 'e0' });
-  });
-
   it('shows who attached the seal on the row and opens the photo of a seal, also from the history', async () => {
     URL.createObjectURL = vi.fn().mockReturnValue('blob:foto');
     URL.revokeObjectURL = vi.fn();
@@ -501,41 +404,29 @@ describe('CashRegistersPage', () => {
     expect(q('[data-testid="status"]')!.textContent).toContain('nicht versiegelt');
   });
 
-  it('sets the seal state in the form: shows it for a sealed register and sends the changed tick', async () => {
+  it('shows the kind in the list and filters by it', async () => {
     await create();
 
-    await click(all('[data-action="edit"]')[1]); // the sealed register
-    const tick = q<HTMLInputElement>('[data-testid="form-sealed"]')!;
-    expect(tick.checked).toBe(true);
-    tick.click();
-    await settle();
-    await click(q('[data-testid="form-save"]'));
-
-    expect(api.update).toHaveBeenCalledWith('r2', 's12', 'Kasse 1', false, null);
+    expect(all('[data-testid="row"]')[0].textContent).toContain('Kasse');
+    expect(all('[data-testid="row"]')[1].textContent).toContain('Schlüsselbehälter');
+    const chip = all('wghn-quick-filter mat-chip-option').find((c) => c.textContent?.trim() === 'Schlüsselbehälter')!.querySelector<HTMLElement>('button')!;
+    await click(chip);
+    expect(all('[data-testid="row"]')).toHaveLength(1);
+    expect(all('[data-testid="row"]')[0].textContent).toContain('0012');
   });
 
-  it('asks before deleting: the first click only asks, the second deletes', async () => {
-    await create();
-
-    await click(all('[data-action="delete"]')[0]);
-    expect(api.delete).not.toHaveBeenCalled();
-    expect(all('[data-action="delete"]')[0].textContent).toContain('Wirklich löschen?');
-
-    await click(all('[data-action="delete"]')[0]);
-    expect(api.delete).toHaveBeenCalledWith('r1');
+  it('no longer offers to record, edit or delete registers, and points to Verwalten > Filialen', async () => {
+    await create(grant('cashregister:read', 'cashregister:record'));
+    expect(q('[data-testid="create-button"]')).toBeNull();
+    expect(q('[data-action="edit"]')).toBeNull();
+    expect(q('[data-action="delete"]')).toBeNull();
+    expect(q('[data-testid="stores-link"]')).toBeNull();
+    expect(q('[data-testid="stores-hint"]')!.textContent).toContain('Verwalten');
   });
 
-  it('shows a failure of the service as a plain message and keeps the form', async () => {
-    api.create.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { success: false, message: 'In dieser Filiale gibt es schon eine Kasse mit diesem Namen.', errors: [] } }));
-    await create();
-
-    await click(q('[data-testid="create-button"]'));
-    await type('[data-testid="form-store"]', 's10', 'change');
-    await type('[data-testid="form-name"]', 'WGHN Kasse 1');
-    await click(q('[data-testid="form-save"]'));
-
-    expect(q('[data-testid="error"]')!.textContent).toContain('schon eine Kasse');
-    expect(q('[data-testid="form"]')).not.toBeNull();
+  it('links to the maintenance of the stores for those who may manage them', async () => {
+    await create(grant('cashregister:read', 'storeregister:manage'));
+    expect(q('[data-testid="stores-link"]')!.getAttribute('href')).toBe('/manage/stores');
   });
 
   it('opens the history of the chosen store and goes back to the list', async () => {
@@ -548,7 +439,7 @@ describe('CashRegistersPage', () => {
     expect(all('[data-testid="history-row"]')).toHaveLength(2);
     // newest first (the table sorts the history by time, descending)
     expect(all('[data-testid="history-row"]')[0].textContent).toContain('Siegel erneuert');
-    expect(all('[data-testid="history-row"]')[1].textContent).toContain('Erfasst');
+    expect(all('[data-testid="history-row"]')[1].textContent).toContain('Angelegt');
     expect(q('[data-testid="table"]')).toBeNull();
 
     await click(q('[data-testid="history-button"]'));
@@ -607,7 +498,7 @@ describe('CashRegistersPage', () => {
     api.list.mockResolvedValue(list([]));
     await create();
 
-    expect(q('[data-testid="empty"]')!.textContent).toContain('Noch keine Kasse erfasst');
+    expect(q('[data-testid="empty"]')!.textContent).toContain('Noch keine Kasse oder kein Schlüsselbehälter gepflegt');
   });
 
   it('shows the error when the list cannot be loaded', async () => {

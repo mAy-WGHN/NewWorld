@@ -3,11 +3,14 @@
   <button mat-stroked-button type="button" data-testid="history-button" [attr.aria-pressed]="showHistory()" (click)="toggleHistory()">
     {{ showHistory() ? 'Kassenliste' : 'Filialhistorie' }}
   </button>
-  @if (canRecord()) {
-    <button mat-flat-button type="button" data-testid="create-button" [disabled]="busy()" (click)="startCreate()">+ Kasse erfassen</button>
-  }
 </wghn-page-head>
-<p class="m-0 mb-5 text-on-surface-variant">Versiegelungen aller Filialkassen im Überblick.</p>
+<p class="m-0 mb-5 text-on-surface-variant">Siegel aller Kassen und Schlüsselbehälter im Überblick.
+  @if (canManageStores()) {
+    <a routerLink="/manage/stores" data-testid="stores-link">Kassen und Schlüsselbehälter pflegen</a>
+  } @else {
+    <span data-testid="stores-hint">Welche Kassen eine Filiale hat, pflegt das Head Office unter Verwalten &gt; Filialen.</span>
+  }
+</p>
 
 <wghn-action-messages [state]="action" />
 
@@ -18,43 +21,6 @@
     <wghn-stat-card label="Versiegelt" [value]="d.summary.sealed" tone="ok" valueTestId="sealed-total" />
     <wghn-stat-card label="Nicht versiegelt" [value]="d.summary.notSealed" tone="attention" valueTestId="not-sealed-total" />
   </div>
-
-  @if (draft(); as f) {
-    <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="form" (submit)="$event.preventDefault(); save()">
-      <h2 class="m-0 mb-3 text-lg font-medium">{{ f.id ? 'Kasse bearbeiten' : 'Kasse erfassen' }}</h2>
-      @if (f.id) {
-        <p class="m-0 mb-3 text-sm text-on-surface-variant">Beim Speichern gilt die Kasse als neu erfasst. Ist das Siegel aufgehoben, bitte das Häkchen bei „Versiegelt“ entfernen.</p>
-      }
-      <div class="flex flex-wrap items-end gap-3">
-        <mat-form-field class="min-w-64">
-          <mat-label>Filiale</mat-label>
-          <select matNativeControl required data-testid="form-store" [value]="f.storeId" (change)="setDraft('storeId', $event)">
-            <option value="" disabled>Filiale wählen</option>
-            @for (s of d.stores; track s.id) {
-              <option [value]="s.id" [selected]="s.id === f.storeId">{{ s.number }} {{ s.name }}</option>
-            }
-          </select>
-        </mat-form-field>
-        <mat-form-field class="min-w-64">
-          <mat-label>Name der Kasse</mat-label>
-          <input matInput required maxlength="100" data-testid="form-name" [value]="f.name" (input)="setDraft('name', $event)" />
-        </mat-form-field>
-        <label class="mb-5 flex items-center gap-2">
-          <input type="checkbox" data-testid="form-sealed" [checked]="f.sealed" (change)="setDraftSealed($event)" />
-          Versiegelt
-        </label>
-      </div>
-      @if (needsSealForm(f)) {
-        <div class="mb-4">
-          <app-seal-fields [value]="f.seal" (valueChange)="setDraftSeal($event)" />
-        </div>
-      }
-      <div class="flex gap-2">
-        <button mat-flat-button type="submit" data-testid="form-save" [disabled]="busy()">Speichern</button>
-        <button mat-stroked-button type="button" data-testid="form-cancel" (click)="draft.set(null)">Abbrechen</button>
-      </div>
-    </form>
-  }
 
   @if (sealing(); as s) {
     <form class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4" data-testid="seal-form" (submit)="$event.preventDefault(); submitSealing()">
@@ -96,7 +62,8 @@
     @if (!showHistory()) {
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <wghn-quick-filter [table]="table" name="status" label="Status" [options]="statusOptions" />
-        <wghn-table-search [table]="table" label="Filiale oder Kasse suchen" />
+        <wghn-quick-filter [table]="table" name="kind" label="Typ" [options]="kindOptions" />
+        <wghn-table-search [table]="table" label="Filiale, Kasse oder Schlüsselbehälter suchen" />
       </div>
 
       <wghn-table
@@ -105,9 +72,10 @@
         testId="table"
         rowTestId="row"
         [rowId]="rowId"
-        [emptyText]="table.total() === 0 ? (d.items.length === 0 ? 'Noch keine Kasse erfasst.' : 'Keine Kasse passt zu diesen Filtern.') : null"
+        [emptyText]="table.total() === 0 ? (d.items.length === 0 ? 'Noch keine Kasse oder kein Schlüsselbehälter gepflegt.' : 'Nichts passt zu diesen Filtern.') : null"
       >
         <ng-template wghnCell="store" let-r>{{ r.storeNumber }} {{ r.storeName }}</ng-template>
+        <ng-template wghnCell="kind" let-r>{{ typeLabel(r.kind) }}</ng-template>
         <ng-template wghnCell="status" let-r>
           <span class="inline-block whitespace-nowrap rounded-full px-3 py-1" [class.bg-primary-container]="r.sealed" [class.text-on-primary-container]="r.sealed" [class.bg-attention]="!r.sealed" [class.text-on-attention]="!r.sealed" data-testid="status-chip">
             {{ r.sealed ? 'Versiegelt' : 'Nicht versiegelt' }}
@@ -123,7 +91,6 @@
         <ng-template wghnCell="actions" let-r>
           <span class="flex flex-wrap justify-end gap-2">
             @if (canRecord()) {
-              <button mat-stroked-button type="button" data-action="edit" [disabled]="busy()" (click)="startEdit(r)">Bearbeiten</button>
               <button mat-stroked-button type="button" data-action="seal" [disabled]="busy()" (click)="startRenew(r)">Siegel erneuern</button>
               @if (r.sealed) {
                 <button mat-stroked-button type="button" data-action="unseal" [disabled]="busy()" (click)="liftSeal(r)">Siegel aufheben</button>
@@ -131,11 +98,6 @@
             }
             @if (r.sealPhotoId; as photoId) {
               <button mat-stroked-button type="button" data-action="photo" (click)="showPhoto(photoId, r.storeNumber + ' ' + r.storeName + ', ' + r.name)">Foto</button>
-            }
-            @if (canDelete()) {
-              <button mat-stroked-button type="button" data-action="delete" [disabled]="busy()" (click)="remove(r)">
-                {{ confirmDelete() === r.id ? 'Wirklich löschen?' : 'Löschen' }}
-              </button>
             }
           </span>
         </ng-template>

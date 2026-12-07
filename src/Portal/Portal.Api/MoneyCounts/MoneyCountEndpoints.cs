@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using Microsoft.EntityFrameworkCore;
+using Portal.Api.CashRegisters;
 using Portal.Api.Http;
 using Portal.Api.Reports;
 using Portal.Core;
@@ -14,19 +15,23 @@ using Shared.Authorization;
 
 namespace Portal.Api.MoneyCounts;
 
-public sealed record MoneyCountStoreDto(Guid Id, string Number, string Name, bool CountedToday, DateOnly? LastDay);
+/// <summary>A cash register of the store to count for (decision 66) with today's state.</summary>
+public sealed record MoneyCountRegisterDto(Guid Id, string Name, bool CountedToday, DateOnly? LastDay);
+
+/// <summary>A store with its cash registers; <c>CountedToday</c> is true when the store has registers and every one was counted today.</summary>
+public sealed record MoneyCountStoreDto(Guid Id, string Number, string Name, bool CountedToday, DateOnly? LastDay, IReadOnlyList<MoneyCountRegisterDto> Registers);
 
 /// <summary>The stores of the person with today's state. Never earlier values.</summary>
 public sealed record MoneyCountFormDto(DateOnly Today, IReadOnlyList<MoneyCountStoreDto> Stores);
 
 /// <summary><c>Values</c> by field key (<c>notes.5</c>, <c>notes.10</c> ... <c>notes.500</c>: number of notes), all required.</summary>
-public sealed record SubmitMoneyCountRequest(Guid? StoreId, Dictionary<string, decimal?>? Values);
+public sealed record SubmitMoneyCountRequest(Guid? StoreId, Guid? RegisterId, Dictionary<string, decimal?>? Values);
 
 /// <summary>The answer to a submitted count (no earlier values). <c>Correction</c>: the store counted already today.</summary>
 public sealed record MoneyCountSubmittedDto(Guid Id, DateOnly Day, DateTimeOffset CountedAt, bool Correction);
 
 public sealed record MoneyCountDto(
-    Guid Id, Guid StoreId, string StoreNumber, string StoreName, DateOnly Day, DateTimeOffset CountedAt, string? CountedBy, IReadOnlyDictionary<string, decimal> Values, decimal Total, bool Superseded);
+    Guid Id, Guid StoreId, string StoreNumber, string StoreName, Guid? RegisterId, string? RegisterName, DateOnly Day, DateTimeOffset CountedAt, string? CountedBy, IReadOnlyDictionary<string, decimal> Values, decimal Total, bool Superseded);
 
 public sealed record MoneyCountListDto(DateOnly Today, IReadOnlyList<MoneyCountStoreDto> Stores, IReadOnlyList<MoneyCountDto> Items);
 
@@ -69,7 +74,8 @@ public static class MoneyCountEndpoints
                     throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
                 }
 
-                var result = await service.SubmitAsync(store.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                var register = await CountableRegisters.EnsureAsync(db, store.StoreId, request.RegisterId, ct);
+                var result = await service.SubmitAsync(store.StoreId, register.Id, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new MoneyCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization();
@@ -94,15 +100,16 @@ public static class MoneyCountEndpoints
                 }
 
                 var counts = await query.OrderByDescending(c => c.Day).ThenByDescending(c => c.CountedAt).Take(Math.Clamp(take ?? 200, 1, MaxItems)).ToListAsync(ct);
-                var latest = counts.GroupBy(c => (c.StoreId, c.Day)).ToDictionary(g => g.Key, g => g.Max(c => c.CountedAt));
+                var latest = counts.GroupBy(c => (c.StoreId, c.RegisterId, c.Day)).ToDictionary(g => g.Key, g => g.Max(c => c.CountedAt));
                 var names = await db.People.AsNoTracking().Where(p => counts.Select(c => c.CountedBy).Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, p => p.Name, ct);
+                var registerNames = await db.CashRegisters.AsNoTracking().Where(r => byStore.Keys.Contains(r.StoreId)).ToDictionaryAsync(r => r.Id, r => r.Name, ct);
                 var open = stores.Where(s => s.IsActive).ToList();
                 return Answer.Ok(new MoneyCountListDto(
                     today,
                     await StoreStatesAsync(open, today, db, ct),
                     [.. counts.Select(c => new MoneyCountDto(
-                        c.Id, c.StoreId, byStore[c.StoreId].StoreNumber, byStore[c.StoreId].Name, c.Day, c.CountedAt, names.GetValueOrDefault(c.CountedBy),
-                        MoneyCountService.Read(c), MoneyCountRules.Total(MoneyCountService.Read(c)), latest[(c.StoreId, c.Day)] != c.CountedAt))]));
+                        c.Id, c.StoreId, byStore[c.StoreId].StoreNumber, byStore[c.StoreId].Name, c.RegisterId, c.RegisterId is { } rid ? registerNames.GetValueOrDefault(rid) : null, c.Day, c.CountedAt, names.GetValueOrDefault(c.CountedBy),
+                        MoneyCountService.Read(c), MoneyCountRules.Total(MoneyCountService.Read(c)), latest[(c.StoreId, c.RegisterId, c.Day)] != c.CountedAt))]));
             })
             .RequireAuthorization();
 
@@ -137,8 +144,15 @@ public static class MoneyCountEndpoints
     private static async Task<IReadOnlyList<MoneyCountStoreDto>> StoreStatesAsync(IReadOnlyList<StoreRecord> stores, DateOnly today, PortalDbContext db, CancellationToken ct)
     {
         var ids = stores.Select(s => s.StoreId).ToList();
-        var last = await db.MoneyCounts.AsNoTracking().Where(c => ids.Contains(c.StoreId)).GroupBy(c => c.StoreId).Select(g => new { g.Key, Day = g.Max(c => c.Day) }).ToDictionaryAsync(g => g.Key, g => g.Day, ct);
-        return [.. stores.Select(s => new MoneyCountStoreDto(s.StoreId, s.StoreNumber, s.Name, last.TryGetValue(s.StoreId, out var day) && day == today, last.TryGetValue(s.StoreId, out var d) ? d : null))];
+        var registers = await CountableRegisters.OfStoresAsync(db, ids, ct);
+        var registerIds = registers.Values.SelectMany(r => r).Select(r => r.Id).ToList();
+        var last = await db.MoneyCounts.AsNoTracking().Where(c => c.RegisterId != null && registerIds.Contains(c.RegisterId.Value)).GroupBy(c => c.RegisterId!.Value)
+            .Select(g => new { g.Key, Day = g.Max(c => c.Day) }).ToDictionaryAsync(g => g.Key, g => g.Day, ct);
+        return [.. stores.Select(s =>
+        {
+            var own = (registers.GetValueOrDefault(s.StoreId) ?? []).Select(r => new MoneyCountRegisterDto(r.Id, r.Name, last.TryGetValue(r.Id, out var day) && day == today, last.TryGetValue(r.Id, out var d) ? d : null)).ToList();
+            return new MoneyCountStoreDto(s.StoreId, s.StoreNumber, s.Name, own.Count > 0 && own.All(r => r.CountedToday), own.Count == 0 ? null : own.Max(r => r.LastDay), own);
+        })];
     }
 
     private static async Task<List<StoreRecord>> StoresInReachAsync(PrivilegeReach? reach, PortalDbContext db, CancellationToken ct, bool includeClosed = false)

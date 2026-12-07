@@ -30,6 +30,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
       { label: 'Personal-Einstellungen', path: 'manage/hr', legacy: 'admin/hr', requires: ['absence:manage-vacation-rules', 'workingtime:manage-rules', 'employee:manage-lists'], about: 'Urlaubs- und Arbeitszeitregeln, Auswahllisten, Nummernkreis.', keywords: ['urlaubsregeln', 'nummernkreis', 'auswahllisten', 'regeln'] },
       { label: 'On-/Offboarding', path: 'manage/onboarding', legacy: 'checklists', requires: ['checklist:read-all', 'checklist:manage-templates'], about: 'Listen zu Eintritt und Austritt, Vorlagen, Gruppen der Zuständigen und die automatische Anlage.', keywords: ['onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'neue mitarbeiter', 'vorlage'] },
       { label: 'Ladenschluss-Module', path: 'manage/closing', legacy: 'closing-manage', requires: ['closing:manage-modules'], about: 'Die Schritte des Ladenschlusses in Modulen pflegen (Checklisten, eingebettete Formulare) und je Filiale ein- oder ausblenden.', keywords: ['ladenschluss', 'module', 'checkliste', 'filiale', 'kaffeemaschine', 'wechselgeld', 'pflicht'] },
+      { label: 'Filialen', path: 'manage/stores', legacy: 'store-registers', requires: ['storeregister:manage'], about: 'Welche Kassen und welchen Schlüsselbehälter eine Filiale hat. Siegel, Wechselgeld und Geldzählung richten sich danach.', keywords: ['kasse', 'kassen', 'schlüsselbehälter', 'filiale', 'siegel', 'wechselgeld'] },
       { label: 'Kurier schreiben', path: 'manage/news', legacy: 'news-write', requires: ['news:write', 'news:manage'], about: 'Beiträge für den Tages-, Wochen- und Monatskurier schreiben und an alle freigeben.', keywords: ['news', 'beitrag', 'schreiben', 'kurier', 'neuigkeiten', 'redaktion'] },
       { label: 'Quiz verwalten', path: 'manage/quiz', legacy: 'quiz-manage', requires: ['quiz:manage-settings', 'quiz:read-status', 'quiz:read-scores', 'quiz:assign', 'quiz-*:manage'], about: 'Fragen der Fachbereiche pflegen, Einsprüche entscheiden, Stand der Teilnehmenden sehen und Segmente einstellen.', keywords: ['quiz', 'fragen', 'segment', 'einspruch', 'teilnehmende', 'punkte', 'überfällig'] },
       { label: 'Schulungen verwalten', path: 'manage/trainings', legacy: 'trainings-manage', requires: ['training:create', 'training:manage-all'], about: 'Schulungen anlegen: PDF-Unterlage, Fragen, Wiederholung, Zuweisung und wer sie erledigt hat.', keywords: ['schulung', 'belehrung', 'quiz anlegen', 'unterlage', 'nachweis', 'pdf'] },
@@ -92,7 +93,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Filialbetrieb',
     items: [
-      { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Versiegelung der Filialkassen im Überblick: Kassen erfassen, Siegel erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
+      { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Siegel der Kassen und Schlüsselbehälter im Überblick: Siegel anbringen oder erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'schlüsselbehälter', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
       { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Ladenschluss, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'ladenschluss', 'unterschrift', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis'] },
     ],
@@ -100,7 +101,7 @@ export const NAV: NavGroup[] = [
   {
     title: 'Verwaltung',
     items: [
-      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
+      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden, Filialen (Kassen) und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
       { label: 'Bereiche ein- und ausblenden', path: 'admin/navigation', requires: ['navigation:manage'], about: 'Festlegen, welche Bereiche des Portals für alle sichtbar sind.', keywords: ['ausblenden', 'einblenden', 'sichtbar', 'bereiche', 'reiter', 'navigation'] },
       { label: 'Änderungsprotokoll', path: 'admin/audit', requires: ['access-audit:read', 'workforce-audit:read', 'portal-audit:read', 'notification-audit:read'], about: 'Wer wann was angelegt, geändert oder gelöscht hat.', keywords: ['protokoll', 'audit', 'änderungen', 'log'] },
     ],
@@ -166,6 +167,7 @@ export const AREA_ICONS: Record<string, string> = {
   'money-counts': 'payments',
   closing: 'nightlight',
   'closing-manage': 'checklist',
+  'store-registers': 'store',
   appointments: 'event',
   reports: 'inbox',
   statistics: 'bar_chart',

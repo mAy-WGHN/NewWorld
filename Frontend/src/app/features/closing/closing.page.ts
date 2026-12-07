@@ -1,12 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { formatDay } from '../change-counts/change-count.api';
+import { NO_REGISTERS_HINT, formatDay } from '../change-counts/change-count.api';
 import { ChangeCountValues, ClosingChangeCountForm } from './closing-change-count.form';
 import { LotteryStockForm } from '../lottery-stocks/lottery-stock.form';
 import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { MoneyCountForm } from '../money-counts/money-count.form';
-import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, EMBEDDED_SIGNATURE, firstOpenStep, openModules, progressText } from './closing.api';
+import { ClosingApi, ClosingRegister, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, EMBEDDED_SIGNATURE, firstOpenStep, openModules, progressText } from './closing.api';
 
 /**
  * "Ladenschluss" (Erledigen): the wizard through the modules of a store. Every module that is shown is mandatory; the person goes step by step (a step is done when
@@ -86,13 +86,24 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
                 }
               </ul>
             } @else if (m.embeddedKey === changeCountKey) {
-              @if (m.done && !correcting()) {
-                <p class="m-0 mb-3" data-testid="count-done">Das Wechselgeld ist heute gezählt.</p>
-                @if (!r.completed) {
-                  <button mat-stroked-button type="button" data-action="correct" (click)="correcting.set(true)">Neu zählen (Korrektur)</button>
-                }
-              } @else if (!r.completed) {
-                <app-closing-change-count [counted]="m.done" [busy]="busy()" (submitted)="submitCount($event)" />
+              @if (m.registers.length === 0) {
+                <p class="m-0 rounded-xl bg-attention px-3 py-2 text-sm" role="status" data-testid="no-registers">{{ noRegistersHint }}</p>
+              }
+              @for (reg of m.registers; track reg.id) {
+                <section class="mb-4 rounded-xl border border-outline-variant bg-surface px-4 py-3" data-testid="register-block" [attr.data-register]="reg.id" [attr.aria-labelledby]="'reg-' + m.id + '-' + reg.id">
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="m-0 text-base font-medium" [id]="'reg-' + m.id + '-' + reg.id">{{ reg.name }}</h3>
+                    <span class="rounded-full px-3 py-1 text-sm" [class.bg-primary-container]="reg.counted" [class.bg-attention]="!reg.counted" data-testid="register-state" [attr.data-counted]="reg.counted">{{ reg.counted ? 'gezählt' : 'offen' }}</span>
+                  </div>
+                  @if (reg.counted && !isCorrecting(m.id, reg.id)) {
+                    <p class="m-0 mb-3" data-testid="count-done">Das Wechselgeld dieser Kasse ist heute gezählt.</p>
+                    @if (!r.completed) {
+                      <button mat-stroked-button type="button" data-action="correct" (click)="startCorrecting(m.id, reg.id)">Neu zählen (Korrektur)</button>
+                    }
+                  } @else if (!r.completed) {
+                    <app-closing-change-count [counted]="reg.counted" [busy]="busy()" (submitted)="submitCount(reg, $event)" />
+                  }
+                </section>
               }
             } @else if (m.embeddedKey === lotteryStockKey) {
               @if (m.done && !correcting()) {
@@ -104,13 +115,24 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
                 <app-lottery-stock-form [counted]="m.done" [busy]="busy()" (submitted)="submitLottery($event)" />
               }
             } @else if (m.embeddedKey === moneyCountKey) {
-              @if (m.done && !correcting()) {
-                <p class="m-0 mb-3" data-testid="money-done">Das Geld ist heute gezählt.</p>
-                @if (!r.completed) {
-                  <button mat-stroked-button type="button" data-action="correct" (click)="correcting.set(true)">Neu zählen (Korrektur)</button>
-                }
-              } @else if (!r.completed) {
-                <app-money-count-form [counted]="m.done" [busy]="busy()" (submitted)="submitMoney($event)" />
+              @if (m.registers.length === 0) {
+                <p class="m-0 rounded-xl bg-attention px-3 py-2 text-sm" role="status" data-testid="no-registers">{{ noRegistersHint }}</p>
+              }
+              @for (reg of m.registers; track reg.id) {
+                <section class="mb-4 rounded-xl border border-outline-variant bg-surface px-4 py-3" data-testid="register-block" [attr.data-register]="reg.id" [attr.aria-labelledby]="'reg-' + m.id + '-' + reg.id">
+                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="m-0 text-base font-medium" [id]="'reg-' + m.id + '-' + reg.id">{{ reg.name }}</h3>
+                    <span class="rounded-full px-3 py-1 text-sm" [class.bg-primary-container]="reg.counted" [class.bg-attention]="!reg.counted" data-testid="register-state" [attr.data-counted]="reg.counted">{{ reg.counted ? 'gezählt' : 'offen' }}</span>
+                  </div>
+                  @if (reg.counted && !isCorrecting(m.id, reg.id)) {
+                    <p class="m-0 mb-3" data-testid="money-done">Das Geld dieser Kasse ist heute gezählt.</p>
+                    @if (!r.completed) {
+                      <button mat-stroked-button type="button" data-action="correct" (click)="startCorrecting(m.id, reg.id)">Neu zählen (Korrektur)</button>
+                    }
+                  } @else if (!r.completed) {
+                    <app-money-count-form [counted]="reg.counted" [busy]="busy()" (submitted)="submitMoney(reg, $event)" />
+                  }
+                </section>
               }
             } @else if (m.embeddedKey === signatureKey) {
               @if (m.done && !correcting()) {
@@ -203,6 +225,9 @@ export class ClosingPage {
   protected readonly run = signal<ClosingRun | null>(null);
   protected readonly step = signal(0);
   protected readonly correcting = signal(false);
+  /** The registers ("module:register") that are counted again as a correction; the change money and money count modules work per register. */
+  private readonly correctingRegisters = signal<ReadonlySet<string>>(new Set());
+  protected readonly noRegistersHint = NO_REGISTERS_HINT;
 
   protected readonly changeCountKey = EMBEDDED_CHANGE_COUNT;
   protected readonly lotteryStockKey = EMBEDDED_LOTTERY_STOCK;
@@ -264,9 +289,18 @@ export class ClosingPage {
   private show(run: ClosingRun, jump = false): void {
     this.run.set(run);
     this.correcting.set(false);
+    this.correctingRegisters.set(new Set());
     if (jump) {
       this.step.set(run.completed ? run.modules.length : firstOpenStep(run));
     }
+  }
+
+  protected isCorrecting(moduleId: string, registerId: string): boolean {
+    return this.correctingRegisters().has(`${moduleId}:${registerId}`);
+  }
+
+  protected startCorrecting(moduleId: string, registerId: string): void {
+    this.correctingRegisters.update((set) => new Set(set).add(`${moduleId}:${registerId}`));
   }
 
   protected async tick(itemId: string, event: Event): Promise<void> {
@@ -282,18 +316,18 @@ export class ClosingPage {
     }
   }
 
-  protected async submitCount(values: ChangeCountValues): Promise<void> {
+  protected async submitCount(register: ClosingRegister, values: ChangeCountValues): Promise<void> {
     const run = this.run();
     if (!run) {
       return;
     }
     let correction = false;
     const done = await this.action.run(async () => {
-      correction = (await this.api.submitChangeCount(run.id, values.rolls, values.otherAmount)).correction;
+      correction = (await this.api.submitChangeCount(run.id, register.id, values.rolls, values.otherAmount)).correction;
       this.show(await this.api.run(run.id));
     });
     if (done) {
-      this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Zählung von heute.' : 'Danke, die Zählung ist gespeichert.');
+      this.action.status.set(correction ? `Die Korrektur für ${register.name} ist gespeichert. Sie ersetzt die erste Zählung von heute.` : `Danke, die Zählung für ${register.name} ist gespeichert.`);
     }
   }
 
@@ -312,18 +346,18 @@ export class ClosingPage {
     }
   }
 
-  protected async submitMoney(values: Record<string, number>): Promise<void> {
+  protected async submitMoney(register: ClosingRegister, values: Record<string, number>): Promise<void> {
     const run = this.run();
     if (!run) {
       return;
     }
     let correction = false;
     const done = await this.action.run(async () => {
-      correction = (await this.api.submitMoneyCount(run.id, values)).correction;
+      correction = (await this.api.submitMoneyCount(run.id, register.id, values)).correction;
       this.show(await this.api.run(run.id));
     });
     if (done) {
-      this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Zählung von heute.' : 'Danke, die Geldzählung ist gespeichert.');
+      this.action.status.set(correction ? `Die Korrektur für ${register.name} ist gespeichert. Sie ersetzt die erste Zählung von heute.` : `Danke, die Geldzählung für ${register.name} ist gespeichert.`);
     }
   }
 

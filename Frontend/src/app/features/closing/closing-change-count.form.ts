@@ -19,7 +19,7 @@ export interface ChangeCountValues {
     <form data-testid="count-form" (submit)="$event.preventDefault(); submit()">
       @if (counted()) {
         <p class="m-0 mb-3 rounded-xl bg-attention px-3 py-2 text-sm" data-testid="correction-hint">
-          Die Filiale wurde heute schon gezählt. Eine neue Eingabe gilt als Korrektur und ersetzt die erste Zählung.
+          Diese Kasse wurde heute schon gezählt. Eine neue Eingabe gilt als Korrektur und ersetzt die erste Zählung.
         </p>
       }
       <div class="grid gap-x-4 sm:grid-cols-2">
@@ -43,7 +43,7 @@ export interface ChangeCountValues {
   `,
 })
 export class ClosingChangeCountForm {
-  /** Today's count of the store is in (a new one is a correction). */
+  /** Today's count of the register is in (a new one is a correction). */
   readonly counted = input(false);
   readonly busy = input(false);
   readonly submitted = output<ChangeCountValues>();
@@ -59,6 +59,13 @@ export class ClosingChangeCountForm {
 
   protected setOther(event: Event): void {
     this.other.set((event.target as HTMLInputElement).value);
+  }
+
+  /** Empties the form (after a successful send). */
+  clear(): void {
+    this.rolls.set({});
+    this.other.set('');
+    this.problem.set(null);
   }
 
   protected submit(): void {

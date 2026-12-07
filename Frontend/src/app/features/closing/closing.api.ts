@@ -41,6 +41,13 @@ export interface ClosingItem {
   checkedAt: string | null;
 }
 
+/** A cash register of the store in an embedded count module: whether today's count of this register is in. */
+export interface ClosingRegister {
+  id: string;
+  name: string;
+  counted: boolean;
+}
+
 export interface ClosingModule {
   id: string;
   name: string;
@@ -48,6 +55,8 @@ export interface ClosingModule {
   embeddedKey: string | null;
   embeddedLabel: string | null;
   done: boolean;
+  /** The registers of the store; filled only for the embedded change money and money count modules (they are done when every register is counted), otherwise empty. */
+  registers: ClosingRegister[];
   items: ClosingItem[];
 }
 
@@ -193,9 +202,9 @@ export class ClosingApi {
     return this.send('put', `/runs/${runId}/items/${itemId}`, { checked });
   }
 
-  /** The embedded change money module: rolls by cent value and the other cash, like the page "Wechselgeld zählen". */
-  submitChangeCount(runId: string, rolls: Record<string, number>, otherAmount: number): Promise<{ correction: boolean }> {
-    return this.send('post', `/runs/${runId}/change-count`, { rolls, otherAmount });
+  /** The embedded change money module, for one register: rolls by cent value and the other cash, like the page "Wechselgeld zählen". */
+  submitChangeCount(runId: string, registerId: string, rolls: Record<string, number>, otherAmount: number): Promise<{ correction: boolean }> {
+    return this.send('post', `/runs/${runId}/change-count`, { registerId, rolls, otherAmount });
   }
 
   /** The embedded lottery stock module: values by field key like the page "Losbestand erfassen". */
@@ -203,9 +212,9 @@ export class ClosingApi {
     return this.send('post', `/runs/${runId}/lottery-stock`, { values });
   }
 
-  /** The embedded money count module: number of notes by field key like the page "Geldzählung". */
-  submitMoneyCount(runId: string, values: Record<string, number>): Promise<{ correction: boolean }> {
-    return this.send('post', `/runs/${runId}/money-count`, { values });
+  /** The embedded money count module, for one register: number of notes by field key like the page "Geldzählung". */
+  submitMoneyCount(runId: string, registerId: string, values: Record<string, number>): Promise<{ correction: boolean }> {
+    return this.send('post', `/runs/${runId}/money-count`, { registerId, values });
   }
 
   /** The signature (a PNG data URL), only when everything else is done; answers with the run. */

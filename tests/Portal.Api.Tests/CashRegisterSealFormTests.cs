@@ -16,12 +16,7 @@ namespace Portal.Api.Tests;
 /// </summary>
 public sealed class CashRegisterSealFormTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
 {
-    private static async Task<Guid> RegisterAsync(PortalApi api, Guid store, string name = "Kasse 1")
-    {
-        using var response = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = store, name });
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
-        return (await DataAsync(response)).GetProperty("id").GetGuid();
-    }
+    private static Task<Guid> RegisterAsync(PortalApi api, Guid store, string name = "Kasse 1") => CreateRegisterIdAsync(api, store, name);
 
     private static async Task<JsonElement> ErrorOfAsync(HttpResponseMessage response, HttpStatusCode expected = HttpStatusCode.UnprocessableEntity)
     {
@@ -94,30 +89,16 @@ public sealed class CashRegisterSealFormTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task A_register_recorded_as_sealed_and_an_edit_into_sealed_need_the_form_too()
-    {
-        await using var api = await StartAsync(postgres);
-        var id = await RegisterAsync(api, StoreA);
-
-        using var create = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, new { storeId = StoreB, name = "Neu", @sealed = true });
-        FieldOf(await ErrorOfAsync(create)).ShouldBe("photoId");
-        using var edit = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreA, name = "Kasse 1", @sealed = true });
-        FieldOf(await ErrorOfAsync(edit)).ShouldBe("photoId");
-
-        using var list = await api.SendAsync(HttpMethod.Get, "/api/cash-registers", Hanna);
-        (await DataAsync(list)).GetProperty("items").GetArrayLength().ShouldBe(1); // the refused create left nothing behind
-    }
-
-    [Fact]
-    public async Task Editing_a_register_that_is_sealed_already_needs_no_new_form_and_lifting_needs_none()
+    public async Task Renaming_a_sealed_register_keeps_the_seal_and_lifting_needs_no_form()
     {
         await using var api = await StartAsync(postgres);
         var id = await RegisterAsync(api, StoreA);
         (await SealAsync(api, id, Hanna, Erika)).Dispose();
 
-        using var keep = await api.SendAsync(HttpMethod.Put, $"/api/cash-registers/{id}", Hanna, new { storeId = StoreA, name = "Kasse eins", @sealed = true });
+        using var keep = await UpdateStoreRegisterAsync(api, id, new { name = "Kasse eins" });
         keep.StatusCode.ShouldBe(HttpStatusCode.OK, await keep.Content.ReadAsStringAsync());
-        (await DataAsync(keep)).GetProperty("sealAttachedByName").GetString().ShouldBe("Erika Mustermann"); // the seal is the same
+        using var listed = await api.SendAsync(HttpMethod.Get, "/api/cash-registers", Hanna);
+        (await DataAsync(listed)).GetProperty("items")[0].GetProperty("sealAttachedByName").GetString().ShouldBe("Erika Mustermann"); // the seal is the same
 
         using var lift = await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/unseal", Hanna);
         var lifted = await DataAsync(lift);
@@ -127,11 +108,12 @@ public sealed class CashRegisterSealFormTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task The_history_shows_photo_and_person_of_every_seal_and_a_register_can_be_sealed_in_one_step_when_recorded()
+    public async Task The_history_shows_photo_and_person_of_every_seal()
     {
         await using var api = await StartAsync(postgres);
-        using var create = await api.SendAsync(HttpMethod.Post, "/api/cash-registers", Hanna, await SealedBodyAsync(api, Hanna, StoreA, "Kasse 1", Erika));
-        create.StatusCode.ShouldBe(HttpStatusCode.Created, await create.Content.ReadAsStringAsync());
+        var id = await RegisterAsync(api, StoreA);
+        using var create = await SealAsync(api, id, Hanna, Erika);
+        create.StatusCode.ShouldBe(HttpStatusCode.OK, await create.Content.ReadAsStringAsync());
         var photo = (await DataAsync(create)).GetProperty("sealPhotoId").GetGuid();
 
         using var history = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/history?storeId={StoreA}", Hanna);
@@ -203,13 +185,13 @@ public sealed class CashRegisterSealFormTests(PostgresFixture postgres) : IClass
     }
 
     [Fact]
-    public async Task The_history_keeps_the_photo_of_a_deleted_register_for_those_who_reach_the_store()
+    public async Task The_history_keeps_the_photo_of_a_deactivated_register_for_those_who_reach_the_store()
     {
         await using var api = await StartAsync(postgres);
         var id = await RegisterAsync(api, StoreA);
         var photo = (await TryPhotoAsync(api, Hanna))!.Value;
         (await api.SendAsync(HttpMethod.Post, $"/api/cash-registers/{id}/seal", Hanna, new { photoId = photo, sealedBy = Hanna })).Dispose();
-        (await api.SendAsync(HttpMethod.Delete, $"/api/cash-registers/{id}", Hanna)).Dispose();
+        (await UpdateStoreRegisterAsync(api, id, new { active = false })).Dispose();
 
         using var view = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/photos/{photo}", Hanna);
 
