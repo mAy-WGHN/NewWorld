@@ -115,17 +115,22 @@ export function moduleProblem(draft: Pick<Draft, 'name' | 'kind' | 'embeddedKey'
     @if (modules(); as list) {
       @if (list.length === 0) {
         <p class="m-0 text-on-surface-variant" data-testid="empty">Es gibt noch kein Modul.</p>
+      } @else {
+        <p class="m-0 mb-3 text-sm text-on-surface-variant" data-testid="order-hint">Die Nummer zeigt die Reihenfolge im Ladenschluss: Modul 1 wird als erster Schritt angezeigt.</p>
       }
       <div class="flex max-w-3xl flex-col gap-2.5" role="list">
         @for (m of list; track m.id; let i = $index) {
           <wghn-row-card data-testid="module">
             <div class="flex flex-wrap items-start justify-between gap-3">
-              <div class="min-w-0">
+              <div class="flex min-w-0 items-start gap-3">
+                <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-on-primary" data-testid="module-number" [attr.title]="i === 0 ? 'Wird als erster Schritt angezeigt' : 'Schritt ' + (i + 1)">{{ i + 1 }}</span>
+                <div class="min-w-0">
                 <strong>{{ m.name }}</strong>
                 <small class="block text-on-surface-variant">
                   {{ m.kind === 'Embedded' ? 'Formular: ' + m.embeddedLabel : m.items.length + (m.items.length === 1 ? ' Punkt' : ' Punkte') }} ·
                   {{ m.storeIds.length }} {{ m.storeIds.length === 1 ? 'Filiale' : 'Filialen' }}
                 </small>
+                </div>
               </div>
               <div class="flex flex-wrap items-center gap-1">
                 <button mat-button type="button" data-action="up" [disabled]="busy() || i === 0" (click)="move(i, -1)">Hoch</button>
