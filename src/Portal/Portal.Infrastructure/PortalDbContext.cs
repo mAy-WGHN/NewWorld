@@ -59,6 +59,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<ClosingStoreModuleRecord> ClosingStoreModules => Set<ClosingStoreModuleRecord>();
     public DbSet<ClosingRunRecord> ClosingRuns => Set<ClosingRunRecord>();
     public DbSet<ClosingRunCheckRecord> ClosingRunChecks => Set<ClosingRunCheckRecord>();
+    public DbSet<ClosingRunSignatureRecord> ClosingRunSignatures => Set<ClosingRunSignatureRecord>();
     public DbSet<QuizSegmentRecord> QuizSegments => Set<QuizSegmentRecord>();
     public DbSet<QuizQuestionRecord> QuizQuestions => Set<QuizQuestionRecord>();
     public DbSet<QuizOptionRecord> QuizOptions => Set<QuizOptionRecord>();
@@ -556,6 +557,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.ToTable("closing_run_checks");
             b.HasKey(c => new { c.RunId, c.ItemId });
             b.HasOne<ClosingRunRecord>().WithMany().HasForeignKey(c => c.RunId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ClosingRunSignatureRecord>(b =>
+        {
+            b.ToTable("closing_run_signatures");
+            b.HasKey(s => s.RunId);
+            b.HasOne<ClosingRunRecord>().WithMany().HasForeignKey(s => s.RunId).OnDelete(DeleteBehavior.Cascade);
+            b.HasIndex(s => s.SignedBy);
         });
         modelBuilder.Entity<ChecklistTemplateItemRecord>(b =>
         {

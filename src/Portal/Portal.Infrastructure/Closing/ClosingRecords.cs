@@ -54,3 +54,15 @@ public sealed class ClosingRunCheckRecord
     public DateTimeOffset CheckedAt { get; set; }
     public Guid CheckedBy { get; set; }
 }
+
+/// <summary>
+/// The drawn signature of the person who completed the steps of a run (PNG, class 2: never on the bus, not in the audit log). One per run; signing again replaces
+/// it, un-ticking a point takes it away. Deleted with the run and with the erasure of the person.
+/// </summary>
+public sealed class ClosingRunSignatureRecord
+{
+    public Guid RunId { get; set; }
+    public Guid SignedBy { get; set; }
+    public DateTimeOffset SignedAt { get; set; }
+    public required byte[] Png { get; set; }
+}

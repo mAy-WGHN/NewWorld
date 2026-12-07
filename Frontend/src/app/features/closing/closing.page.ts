@@ -4,8 +4,9 @@ import { PAGE_UI } from '../../shared/wghn/material';
 import { formatDay } from '../change-counts/change-count.api';
 import { ChangeCountValues, ClosingChangeCountForm } from './closing-change-count.form';
 import { LotteryStockForm } from '../lottery-stocks/lottery-stock.form';
+import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { MoneyCountForm } from '../money-counts/money-count.form';
-import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, firstOpenStep, openModules, progressText } from './closing.api';
+import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, EMBEDDED_SIGNATURE, firstOpenStep, openModules, progressText } from './closing.api';
 
 /**
  * "Ladenschluss" (Erledigen): the wizard through the modules of a store. Every module that is shown is mandatory; the person goes step by step (a step is done when
@@ -15,7 +16,7 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
  */
 @Component({
   selector: 'app-closing',
-  imports: [...PAGE_UI, ClosingChangeCountForm, LotteryStockForm, MoneyCountForm],
+  imports: [...PAGE_UI, ClosingChangeCountForm, LotteryStockForm, MoneyCountForm, WghnSignaturePad],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
     <wghn-page-head title="Ladenschluss" />
@@ -111,6 +112,21 @@ import { ClosingApi, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_
               } @else if (!r.completed) {
                 <app-money-count-form [counted]="m.done" [busy]="busy()" (submitted)="submitMoney($event)" />
               }
+            } @else if (m.embeddedKey === signatureKey) {
+              @if (m.done && !correcting()) {
+                <p class="m-0 mb-3" data-testid="signature-done">Der Ladenschluss ist unterschrieben.</p>
+                @if (!r.completed) {
+                  <button mat-stroked-button type="button" data-action="correct" (click)="correcting.set(true)">Neu unterschreiben</button>
+                }
+              } @else if (!r.completed) {
+                @if (!othersDone()) {
+                  <p class="m-0 text-on-surface-variant" data-testid="sign-wait">Die Unterschrift kommt zuletzt. Bitte zuerst alle anderen Schritte erledigen.</p>
+                } @else {
+                  <p class="m-0 mb-3">Mit meiner Unterschrift bestätige ich, dass die Schritte des Ladenschlusses erledigt sind.</p>
+                  <wghn-signature-pad [disabled]="busy()" (signed)="signature.set($event)" />
+                  <button mat-flat-button type="button" class="mt-3" data-action="sign" [disabled]="busy() || !signature()" (click)="sign()">Unterschreiben</button>
+                }
+              }
             } @else {
               <p class="m-0 text-on-surface-variant" data-testid="unknown-form">Dieses Formular kennt diese Version des Portals nicht.</p>
             }
@@ -191,6 +207,11 @@ export class ClosingPage {
   protected readonly changeCountKey = EMBEDDED_CHANGE_COUNT;
   protected readonly lotteryStockKey = EMBEDDED_LOTTERY_STOCK;
   protected readonly moneyCountKey = EMBEDDED_MONEY_COUNT;
+  protected readonly signatureKey = EMBEDDED_SIGNATURE;
+  /** The drawn signature (a PNG data URL) while the person is on the page; nothing is kept in the browser. */
+  protected readonly signature = signal<string | null>(null);
+  /** Everything except the signature is done: only then the signature can be given. */
+  protected readonly othersDone = computed(() => (this.run()?.modules ?? []).filter((m) => m.embeddedKey !== EMBEDDED_SIGNATURE).every((m) => m.done));
   protected readonly formatDay = formatDay;
   protected readonly chosen = computed(() => this.stores()?.stores.find((s) => s.id === this.storeId()) ?? null);
   protected readonly currentModule = computed(() => this.run()?.modules[this.step()] ?? null);
@@ -303,6 +324,22 @@ export class ClosingPage {
     });
     if (done) {
       this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Zählung von heute.' : 'Danke, die Geldzählung ist gespeichert.');
+    }
+  }
+
+  protected async sign(): Promise<void> {
+    const run = this.run();
+    const png = this.signature();
+    if (!run || !png) {
+      return;
+    }
+    const done = await this.action.run(async () => {
+      this.show(await this.api.submitSignature(run.id, png));
+    });
+    if (done) {
+      this.signature.set(null);
+      this.correcting.set(false);
+      this.action.status.set('Danke, die Unterschrift ist gespeichert.');
     }
   }
 

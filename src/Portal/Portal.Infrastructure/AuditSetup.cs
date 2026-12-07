@@ -25,6 +25,7 @@ public static class AuditExclusions
         // runs of the trainings carry the answers of a person (class 2) and must not live on in the log (decision 56); courses, questions and assignments stay
         .Exclude<Trainings.TrainingRunRecord>()
         .Exclude<Trainings.TrainingSignatureRecord>()
+        .Exclude<Closing.ClosingRunSignatureRecord>()
         .Exclude<Trainings.TrainingReminderRecord>()
         // the IT check (decision 57): confirmations and screenshots can point to devices and threats (class 2) and must not live on in the log
         .Exclude<ItChecks.ItCheckRecord>()

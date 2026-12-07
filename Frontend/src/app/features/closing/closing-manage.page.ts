@@ -1,7 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { AdminModule, ClosingApi, ClosingModuleKind, EmbeddedType, ManageStore, SaveModule } from './closing.api';
+import { AdminModule, ClosingApi, EMBEDDED_SIGNATURE, ClosingModuleKind, EmbeddedType, ManageStore, SaveModule } from './closing.api';
 
 interface Draft {
   id: string | null;
@@ -68,6 +68,12 @@ export function moduleProblem(draft: Pick<Draft, 'name' | 'kind' | 'embeddedKey'
               }
             </select>
           </mat-form-field>
+          @if (d.embeddedKey === signatureKey) {
+            <p class="m-0 mb-3 text-sm text-on-surface-variant" data-testid="signature-hint">
+              Die Person, die den Ladenschluss macht, unterschreibt mit Maus oder Finger. Dieser Schritt kommt <strong>immer zuletzt</strong>, egal wo er in der Liste steht, und erst, wenn alle anderen Schritte erledigt sind.
+              Unter „Filialen“ stellst du ein, für welche Filialen er gilt.
+            </p>
+          }
         } @else {
           <div class="mb-3 flex flex-col gap-2" data-testid="points">
             @for (item of d.items; track $index; let i = $index) {
@@ -127,14 +133,14 @@ export function moduleProblem(draft: Pick<Draft, 'name' | 'kind' | 'embeddedKey'
                 <div class="min-w-0">
                 <strong>{{ m.name }}</strong>
                 <small class="block text-on-surface-variant">
-                  {{ m.kind === 'Embedded' ? 'Formular: ' + m.embeddedLabel : m.items.length + (m.items.length === 1 ? ' Punkt' : ' Punkte') }} ·
+                  {{ m.kind === 'Embedded' ? 'Formular: ' + m.embeddedLabel : m.items.length + (m.items.length === 1 ? ' Punkt' : ' Punkte') }}{{ m.embeddedKey === signatureKey ? ' · kommt immer zuletzt' : '' }} ·
                   {{ m.storeIds.length }} {{ m.storeIds.length === 1 ? 'Filiale' : 'Filialen' }}
                 </small>
                 </div>
               </div>
               <div class="flex flex-wrap items-center gap-1">
-                <button mat-button type="button" data-action="up" [disabled]="busy() || i === 0" (click)="move(i, -1)">Hoch</button>
-                <button mat-button type="button" data-action="down" [disabled]="busy() || i === list.length - 1" (click)="move(i, 1)">Runter</button>
+                <button mat-button type="button" data-action="up" [disabled]="busy() || i === 0 || m.embeddedKey === signatureKey" (click)="move(i, -1)">Hoch</button>
+                <button mat-button type="button" data-action="down" [disabled]="busy() || i === list.length - 1 || m.embeddedKey === signatureKey" (click)="move(i, 1)">Runter</button>
                 <button mat-stroked-button type="button" data-action="edit" (click)="edit(m)">Bearbeiten</button>
                 <button mat-button type="button" data-action="ask-delete" (click)="asking.set(m.id)">Löschen</button>
               </div>
@@ -159,6 +165,7 @@ export class ClosingManagePage {
   protected readonly busy = this.action.busy;
   protected readonly modules = signal<AdminModule[] | null>(null);
   protected readonly types = signal<EmbeddedType[]>([]);
+  protected readonly signatureKey = EMBEDDED_SIGNATURE;
   protected readonly stores = signal<ManageStore[]>([]);
   protected readonly draft = signal<Draft | null>(null);
   protected readonly asking = signal<string | null>(null);

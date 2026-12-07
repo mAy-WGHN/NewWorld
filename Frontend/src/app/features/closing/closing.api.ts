@@ -14,6 +14,8 @@ export type ClosingModuleKind = 'Checklist' | 'Embedded';
 export const EMBEDDED_CHANGE_COUNT = 'change-count';
 export const EMBEDDED_LOTTERY_STOCK = 'lottery-stock';
 export const EMBEDDED_MONEY_COUNT = 'money-count';
+/** The drawn signature of the closing: always the last step, only after everything else is done. */
+export const EMBEDDED_SIGNATURE = 'signature';
 
 export interface ClosingStore {
   id: string;
@@ -141,6 +143,11 @@ export class ClosingApi {
   /** The embedded money count module: number of notes by field key like the page "Geldzählung". */
   submitMoneyCount(runId: string, values: Record<string, number>): Promise<{ correction: boolean }> {
     return this.send('post', `/runs/${runId}/money-count`, { values });
+  }
+
+  /** The signature (a PNG data URL), only when everything else is done; answers with the run. */
+  submitSignature(runId: string, signature: string): Promise<ClosingRun> {
+    return this.send('post', `/runs/${runId}/signature`, { signature });
   }
 
   run(runId: string): Promise<ClosingRun> {

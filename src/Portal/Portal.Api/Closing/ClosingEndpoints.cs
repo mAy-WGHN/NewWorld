@@ -42,6 +42,9 @@ public sealed record SubmitClosingLotteryStockRequest(Dictionary<string, decimal
 /// <summary>The form of the embedded money count module (number of notes by field key, the store is the one of the run).</summary>
 public sealed record SubmitClosingMoneyCountRequest(Dictionary<string, decimal?>? Values);
 
+/// <summary>The drawn signature of the closing as a PNG in base64 (a data URL is fine).</summary>
+public sealed record SubmitClosingSignatureRequest(string? Signature);
+
 public sealed record ClosingAdminItemDto(Guid Id, string Title, string? Hint);
 
 public sealed record ClosingAdminModuleDto(Guid Id, string Name, string Kind, string? EmbeddedKey, string? EmbeddedLabel, int Position, IReadOnlyList<ClosingAdminItemDto> Items, IReadOnlyList<Guid> StoreIds);
@@ -199,6 +202,36 @@ public static class ClosingEndpoints
             })
             .RequireAuthorization(run);
 
+        // The signature: always the last step, only when everything else is done (PNG checked by its content, class 2, only the Head Office opens it).
+        app.MapPost("/api/closing/runs/{id:guid}/signature", async (Guid id, SubmitClosingSignatureRequest request, ClaimsPrincipal user, PortalDbContext db, ClosingService service, CancellationToken ct) =>
+            {
+                var png = Portal.Core.Trainings.TrainingSignatureRules.TryRead(request.Signature, out var problem) ?? throw ApiException.Validation("signature", problem!);
+                switch (await service.SignAsync(id, png, Me(user), ct))
+                {
+                    case ClosingService.SignResult.NoSuchRun:
+                        throw ApiException.NotFound();
+                    case ClosingService.SignResult.Completed:
+                        throw ApiException.Conflict("Der Ladenschluss ist schon abgeschlossen.");
+                    case ClosingService.SignResult.NoSignatureModule:
+                        throw ApiException.Conflict("Dieser Ladenschluss enthält keine Unterschrift.");
+                    case ClosingService.SignResult.NotReady:
+                        throw ApiException.Conflict("Die Unterschrift kommt zuletzt. Bitte zuerst alle anderen Schritte erledigen.");
+                }
+
+                return Answer.Ok(await ViewAsync(id, db, service, ct));
+            })
+            .RequireAuthorization(run);
+
+        app.MapGet("/api/closing/runs/{id:guid}/signature", async (Guid id, HttpContext http, PortalDbContext db, CancellationToken ct) =>
+            {
+                var signature = await db.ClosingRunSignatures.AsNoTracking().FirstOrDefaultAsync(s => s.RunId == id, ct) ?? throw ApiException.NotFound("Es gibt keine Unterschrift.");
+                http.Response.Headers.XContentTypeOptions = "nosniff";
+                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
+                http.Response.Headers.CacheControl = "private, no-store";
+                return Results.File(signature.Png, "image/png");
+            })
+            .RequireAuthorization(manage);
+
         app.MapPost("/api/closing/runs/{id:guid}/complete", async (Guid id, ClaimsPrincipal user, PortalDbContext db, ClosingService service, CancellationToken ct) =>
             {
                 var result = await service.CompleteAsync(id, Me(user), ct) ?? throw ApiException.NotFound();
@@ -349,7 +382,7 @@ public static class ClosingEndpoints
 
     private static async Task<List<ClosingAdminModuleDto>> ModulesAsync(PortalDbContext db, CancellationToken ct)
     {
-        var modules = await db.ClosingModules.AsNoTracking().Include(m => m.Items).OrderBy(m => m.Position).ThenBy(m => m.Id).ToListAsync(ct);
+        var modules = ClosingRules.SignatureLast(await db.ClosingModules.AsNoTracking().Include(m => m.Items).OrderBy(m => m.Position).ThenBy(m => m.Id).ToListAsync(ct), m => m.EmbeddedKey); // the signature is always last
         var stores = (await db.ClosingStoreModules.AsNoTracking().ToListAsync(ct)).GroupBy(s => s.ModuleId).ToDictionary(g => g.Key, g => g.Select(s => s.StoreId).Order().ToList());
         return [.. modules.Select(m => new ClosingAdminModuleDto(
             m.Id, m.Name, m.Kind, m.EmbeddedKey, m.EmbeddedKey is null ? null : ClosingEmbeddedTypes.Label(m.EmbeddedKey), m.Position,

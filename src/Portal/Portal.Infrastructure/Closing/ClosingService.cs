@@ -14,6 +14,9 @@ public sealed record ClosingRunState(ClosingRunRecord Run, IReadOnlyList<Closing
             ? module.EmbeddedKey is not null && EmbeddedDone.Contains(module.EmbeddedKey)
             : module.Items.All(i => Ticked.ContainsKey(i.Id));
 
+    /// <summary>Everything except the signature is done: now the signature can be given.</summary>
+    public bool ReadyToSign() => ClosingRules.ReadyToSign(Modules, Ticked.Keys.ToHashSet(), EmbeddedDone.Contains);
+
     /// <summary>What is still open before the run can be completed (empty = complete it).</summary>
     public IReadOnlyList<ClosingOpenPoint> Open() => ClosingRules.Open(Modules, Ticked.Keys.ToHashSet(), EmbeddedDone.Contains);
 }
@@ -32,7 +35,8 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
     public async Task<List<ClosingModuleRecord>> ModulesOfAsync(Guid storeId, CancellationToken cancellationToken)
     {
         var ids = db.ClosingStoreModules.Where(s => s.StoreId == storeId).Select(s => s.ModuleId);
-        return await db.ClosingModules.AsNoTracking().Include(m => m.Items).Where(m => ids.Contains(m.Id)).OrderBy(m => m.Position).ThenBy(m => m.Id).ToListAsync(cancellationToken);
+        var modules = await db.ClosingModules.AsNoTracking().Include(m => m.Items).Where(m => ids.Contains(m.Id)).OrderBy(m => m.Position).ThenBy(m => m.Id).ToListAsync(cancellationToken);
+        return ClosingRules.SignatureLast(modules, m => m.EmbeddedKey); // the signature is always the last step
     }
 
     /// <summary>The run of the store for today, started with the modules of the store if there is none yet. <c>null</c> if the store has no modules.</summary>
@@ -97,7 +101,54 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
             done.Add(ClosingEmbeddedTypes.MoneyCount);
         }
 
+        if (await db.ClosingRunSignatures.AsNoTracking().AnyAsync(s => s.RunId == run.Id, cancellationToken))
+        {
+            done.Add(ClosingEmbeddedTypes.Signature);
+        }
+
         return new ClosingRunState(run, modules, ticked, done);
+    }
+
+    public enum SignResult { Ok, NoSuchRun, Completed, NoSignatureModule, NotReady }
+
+    /// <summary>Stores the signature of the run (replacing an earlier one) once everything else is done.</summary>
+    public async Task<SignResult> SignAsync(Guid runId, byte[] png, Guid by, CancellationToken cancellationToken)
+    {
+        var state = await StateAsync(runId, cancellationToken);
+        if (state is null)
+        {
+            return SignResult.NoSuchRun;
+        }
+
+        if (state.Run.CompletedAt is not null)
+        {
+            return SignResult.Completed;
+        }
+
+        if (!state.Modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && ClosingRules.IsSignature(m.EmbeddedKey)))
+        {
+            return SignResult.NoSignatureModule;
+        }
+
+        if (!state.ReadyToSign())
+        {
+            return SignResult.NotReady;
+        }
+
+        var existing = await db.ClosingRunSignatures.FirstOrDefaultAsync(s => s.RunId == runId, cancellationToken);
+        if (existing is null)
+        {
+            db.ClosingRunSignatures.Add(new ClosingRunSignatureRecord { RunId = runId, SignedBy = by, SignedAt = time.GetUtcNow(), Png = png });
+        }
+        else
+        {
+            existing.SignedBy = by;
+            existing.SignedAt = time.GetUtcNow();
+            existing.Png = png;
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return SignResult.Ok;
     }
 
     public enum TickResult { Ok, NoSuchRun, NoSuchItem, Completed }
@@ -130,6 +181,8 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
         else if (!isChecked && existing is not null)
         {
             db.ClosingRunChecks.Remove(existing);
+            // the signature confirms the finished steps: if one is open again, the signature has to be given again (it is the last step)
+            await db.ClosingRunSignatures.Where(s => s.RunId == runId).ExecuteDeleteAsync(cancellationToken);
         }
 
         await db.SaveChangesAsync(cancellationToken);

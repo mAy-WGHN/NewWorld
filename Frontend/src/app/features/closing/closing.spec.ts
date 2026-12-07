@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { DENOMINATIONS } from '../change-counts/change-count.api';
 import { ClosingManagePage, moduleProblem } from './closing-manage.page';
 import { AdminModule, ClosingApi, ClosingModule, ClosingRun, ClosingStores, firstOpenStep, openModules, progressText } from './closing.api';
@@ -20,6 +22,7 @@ const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
 
 const counting = (done = false): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, items: [] });
 const money = (done = false): ClosingModule => ({ id: 'm4', name: 'Geldzählung', kind: 'Embedded', embeddedKey: 'money-count', embeddedLabel: 'Geldzählung (Scheine)', done, items: [] });
+const signing = (done = false): ClosingModule => ({ id: 'm5', name: 'Unterschrift', kind: 'Embedded', embeddedKey: 'signature', embeddedLabel: 'Unterschrift (immer der letzte Schritt)', done, items: [] });
 const lottery = (done = false): ClosingModule => ({ id: 'm3', name: 'Losbestand', kind: 'Embedded', embeddedKey: 'lottery-stock', embeddedLabel: 'Losbestand erfassen', done, items: [] });
 
 const runOf = (modules: ClosingModule[], patch: Partial<ClosingRun> = {}): ClosingRun => ({
@@ -69,7 +72,7 @@ describe('closing helpers', () => {
 });
 
 describe('ClosingPage', () => {
-  type Api = Record<'stores' | 'start' | 'setChecked' | 'submitChangeCount' | 'submitLotteryStock' | 'submitMoneyCount' | 'run' | 'complete', ReturnType<typeof vi.fn>>;
+  type Api = Record<'stores' | 'start' | 'setChecked' | 'submitChangeCount' | 'submitLotteryStock' | 'submitMoneyCount' | 'submitSignature' | 'run' | 'complete', ReturnType<typeof vi.fn>>;
   let api: Api;
   let fixture: ComponentFixture<ClosingPage>;
   let root: HTMLElement;
@@ -106,6 +109,7 @@ describe('ClosingPage', () => {
       submitChangeCount: vi.fn().mockResolvedValue({ correction: false }),
       submitLotteryStock: vi.fn().mockResolvedValue({ correction: false }),
       submitMoneyCount: vi.fn().mockResolvedValue({ correction: false }),
+      submitSignature: vi.fn().mockResolvedValue(runOf([checklist({ done: true }), signing(true)], { canComplete: true })),
       run: vi.fn(),
       complete: vi.fn(),
     };
@@ -257,6 +261,33 @@ describe('ClosingPage', () => {
     expect(q('[data-testid="money-done"]')).not.toBeNull();
   });
 
+  it('keeps the signature step closed until everything else is done and then sends the drawn signature', async () => {
+    api.start.mockResolvedValue(runOf([checklist({ done: true }), signing()]));
+    await create();
+    await click(q('[data-action="start"]'));
+    expect(q('[data-testid="module"]')!.getAttribute('data-module')).toBe('Unterschrift'); // the first open step is the signature
+    expect(q('[data-testid="sign-wait"]')).toBeNull();
+    const button = q<HTMLButtonElement>('[data-action="sign"]')!;
+    expect(button.disabled).toBe(true); // nothing drawn
+
+    const pad = fixture.debugElement.query(By.directive(WghnSignaturePad)).componentInstance as WghnSignaturePad;
+    pad.signed.emit('data:image/png;base64,AAAA');
+    await settle();
+    await click(q('[data-action="sign"]'));
+
+    expect(api.submitSignature).toHaveBeenCalledWith('r1', 'data:image/png;base64,AAAA');
+    expect(q('[data-testid="signature-done"]')).not.toBeNull();
+  });
+
+  it('tells the person that the signature comes last while another step is still open', async () => {
+    api.start.mockResolvedValue(runOf([signing(), checklist()])); // as the service would never send it, but the page must not offer the pad
+    await create();
+    await click(q('[data-action="start"]'));
+
+    expect(q('[data-testid="sign-wait"]')!.textContent).toContain('zuletzt');
+    expect(q('[data-action="sign"]')).toBeNull();
+  });
+
   it('refuses an incomplete money count before it asks the service', async () => {
     api.start.mockResolvedValue(runOf([money()]));
     await create();
@@ -394,6 +425,18 @@ describe('ClosingManagePage', () => {
     await click(q('[data-action="delete"]'));
 
     expect(api.deleteModule).toHaveBeenCalledWith('m1');
+  });
+
+  it('explains the signature module and does not let it be moved', async () => {
+    api.embeddedTypes.mockResolvedValue([{ key: 'change-count', label: 'Wechselgeld zählen' }, { key: 'signature', label: 'Unterschrift (immer der letzte Schritt)' }]);
+    api.modules.mockResolvedValue([module(), module({ id: 'sig', name: 'Unterschrift', embeddedKey: 'signature', embeddedLabel: 'Unterschrift (immer der letzte Schritt)', kind: 'Embedded', items: [], position: 1 })]);
+    await create();
+
+    const cards = Array.from(root.querySelectorAll<HTMLElement>('[data-testid="module"]'));
+    expect(cards[1].textContent).toContain('kommt immer zuletzt');
+    expect(cards[1].querySelector<HTMLButtonElement>('[data-action="up"]')!.disabled).toBe(true);
+    expect(cards[0].querySelector<HTMLButtonElement>('[data-action="down"]')!.disabled).toBe(false); // the other one can move, the order is fixed by the service
+    expect(root.querySelectorAll('[data-testid="module-number"]').length).toBe(2);
   });
 
   it('moves a module down and sends the whole order', async () => {

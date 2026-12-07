@@ -361,4 +361,89 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
 
         await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(), HttpStatusCode.Conflict);
     }
+
+    // ------------------------------------------------------------------ signature
+
+    private const string SignaturePng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+
+    private static object Sign(string? png = SignaturePng) => new { signature = png };
+
+    [Fact]
+    public async Task The_signature_is_always_the_last_step_whatever_its_position_and_comes_only_after_everything_else()
+    {
+        var api = await StartedAsync();
+        // the signature is created first, so by position it would come first
+        var signature = await CreateModuleAsync(api, new { name = "Unterschrift", kind = "Embedded", embeddedKey = "signature" }, StoreA);
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        await CreateModuleAsync(api, new { name = "Geldzählung", kind = "Embedded", embeddedKey = "money-count" }, StoreA);
+
+        var admin = await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK);
+        admin.EnumerateArray().Last().GetProperty("id").GetGuid().ShouldBe(signature);
+
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+        run.GetProperty("modules").EnumerateArray().Select(m => m.GetProperty("name").GetString()).ToArray().ShouldBe(["Licht", "Geldzählung", "Unterschrift"]);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(), HttpStatusCode.Conflict); // nothing else done yet
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{ItemIds(run).Single()}", Erika, new { @checked = true }, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(), HttpStatusCode.Conflict); // the count is still open
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(), HttpStatusCode.Created);
+
+        var ready = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        ready.GetProperty("canComplete").GetBoolean().ShouldBeFalse(); // the signature is open
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.UnprocessableEntity);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(""), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(Convert.ToBase64String("kein Bild"u8.ToArray())), HttpStatusCode.UnprocessableEntity);
+        var signed = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign("data:image/png;base64," + SignaturePng), HttpStatusCode.OK);
+        signed.GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+        signed.GetProperty("modules").EnumerateArray().Last().GetProperty("done").GetBoolean().ShouldBeTrue();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(), HttpStatusCode.Conflict); // completed
+    }
+
+    [Fact]
+    public async Task Un_ticking_a_point_takes_the_signature_away_and_only_the_head_office_opens_it()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        await CreateModuleAsync(api, new { name = "Unterschrift", kind = "Embedded", embeddedKey = "signature" }, StoreA);
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+        var item = ItemIds(run).Single();
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{item}", Erika, new { @checked = true }, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Erika, Sign(), HttpStatusCode.OK);
+
+        using (var image = await api.SendAsync(HttpMethod.Get, $"/api/closing/runs/{runId}/signature", It))
+        {
+            image.StatusCode.ShouldBe(HttpStatusCode.OK);
+            image.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+        }
+
+        await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}/signature", Erika, null, HttpStatusCode.Forbidden);
+
+        var reopened = await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{item}", Erika, new { @checked = false }, HttpStatusCode.OK);
+        reopened.GetProperty("modules").EnumerateArray().Last().GetProperty("done").GetBoolean().ShouldBeFalse();
+        await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}/signature", It, null, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_closing_without_the_signature_module_takes_no_signature_and_the_erasure_removes_signatures()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        var plain = (await StartRunAsync(api, Erika, StoreA)).GetProperty("id").GetGuid();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{plain}/signature", Erika, Sign(), HttpStatusCode.Conflict);
+
+        await CreateModuleAsync(api, new { name = "Unterschrift", kind = "Embedded", embeddedKey = "signature" }, StoreB);
+        var run = await StartRunAsync(api, Ben, StoreB);
+        var runId = run.GetProperty("id").GetGuid();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/signature", Ben, Sign(), HttpStatusCode.OK);
+
+        await api.DeliverAsync(new BcIntegration.Contracts.EmployeeDataErasureRequested(Guid.NewGuid(), Guid.NewGuid(), Start, Ben));
+
+        using var scope = api.Services.CreateScope();
+        (await scope.ServiceProvider.GetRequiredService<PortalDbContext>().ClosingRunSignatures.CountAsync()).ShouldBe(0);
+    }
 }

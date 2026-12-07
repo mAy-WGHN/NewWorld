@@ -19,7 +19,11 @@ public static class ClosingEmbeddedTypes
     public const string LotteryStock = "lottery-stock";
     public const string MoneyCount = "money-count";
 
-    public static readonly IReadOnlyList<(string Key, string Label)> All = [(ChangeCount, "Wechselgeld zählen"), (LotteryStock, "Losbestand erfassen"), (MoneyCount, "Geldzählung (Scheine)")];
+    /// <summary>The drawn signature of the person who closes: always the last step, and only after everything else is done.</summary>
+    public const string Signature = "signature";
+
+    public static readonly IReadOnlyList<(string Key, string Label)> All =
+        [(ChangeCount, "Wechselgeld zählen"), (LotteryStock, "Losbestand erfassen"), (MoneyCount, "Geldzählung (Scheine)"), (Signature, "Unterschrift (immer der letzte Schritt)")];
 
     public static bool Exists(string? key) => All.Any(t => t.Key == key);
 
@@ -43,6 +47,11 @@ public static class ClosingRules
 
     /// <summary>How long a run is kept (days); older runs are deleted.</summary>
     public const int RetentionDays = 365;
+
+    public static bool IsSignature(string? embeddedKey) => embeddedKey == ClosingEmbeddedTypes.Signature;
+
+    /// <summary>The signature module is always last, whatever its position is; the rest keeps its order.</summary>
+    public static List<T> SignatureLast<T>(IEnumerable<T> modules, Func<T, string?> embeddedKey) => [.. modules.OrderBy(m => IsSignature(embeddedKey(m)) ? 1 : 0)];
 
     public static bool IsKind(string? kind) => kind is ChecklistKind or EmbeddedKind;
 
@@ -123,6 +132,10 @@ public static class ClosingRules
     /// What is still open in a run: every point not ticked and every embedded module that is not done. <paramref name="embeddedDone"/> tells for an embedded
     /// key whether its own data says it is done (a key it does not know counts as not done). Empty means the run can be completed.
     /// </summary>
+    /// <summary>Whether everything except the signature is done: only then the signature can be given.</summary>
+    public static bool ReadyToSign(IReadOnlyList<ClosingSnapshotModule> modules, IReadOnlySet<Guid> ticked, Func<string, bool> embeddedDone) =>
+        Open([.. modules.Where(m => !IsSignature(m.EmbeddedKey))], ticked, embeddedDone).Count == 0;
+
     public static IReadOnlyList<ClosingOpenPoint> Open(IReadOnlyList<ClosingSnapshotModule> modules, IReadOnlySet<Guid> ticked, Func<string, bool> embeddedDone)
     {
         var open = new List<ClosingOpenPoint>();

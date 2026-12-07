@@ -143,6 +143,7 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         // the closing runs stay (they belong to the store); the person who started, ticked or completed is no longer named
         await db.ClosingRuns.Where(r => r.StartedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.StartedBy, Guid.Empty), cancellationToken);
         await db.ClosingRuns.Where(r => r.CompletedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.CompletedBy, Guid.Empty), cancellationToken);
+        await db.ClosingRunSignatures.Where(s => s.SignedBy == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ClosingRunChecks.Where(c => c.CheckedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedBy, Guid.Empty), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         foreach (var image in itImages)

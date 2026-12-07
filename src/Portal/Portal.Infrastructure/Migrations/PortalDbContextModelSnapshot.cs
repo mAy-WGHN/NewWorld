@@ -653,6 +653,34 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("closing_runs", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingRunSignatureRecord", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<byte[]>("Png")
+                        .IsRequired()
+                        .HasColumnType("bytea")
+                        .HasColumnName("png");
+
+                    b.Property<DateTimeOffset>("SignedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("signed_at");
+
+                    b.Property<Guid>("SignedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("signed_by");
+
+                    b.HasKey("RunId")
+                        .HasName("pk_closing_run_signatures");
+
+                    b.HasIndex("SignedBy")
+                        .HasDatabaseName("ix_closing_run_signatures_signed_by");
+
+                    b.ToTable("closing_run_signatures", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingStoreModuleRecord", b =>
                 {
                     b.Property<Guid>("StoreId")
@@ -3189,6 +3217,16 @@ namespace Portal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_closing_run_checks_closing_runs_run_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingRunSignatureRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Closing.ClosingRunRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_closing_run_signatures_closing_runs_run_id");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingStoreModuleRecord", b =>
