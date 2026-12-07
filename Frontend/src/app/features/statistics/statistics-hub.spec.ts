@@ -13,6 +13,7 @@ import { CashRegisterStatisticView } from '../cash-registers/cash-register-stati
 import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
 import { QuizStatisticView } from '../quiz/quiz-statistic.view';
 import { TrainingStatisticView } from '../trainings/training-statistic.view';
+import { NewsStatisticView } from '../news/news-statistic.view';
 
 @Component({ selector: 'app-statistics', template: '<p data-testid="stub-reports">Meldungen</p>' })
 class StatisticsStub {}
@@ -22,6 +23,8 @@ class LogbookStub {}
 class ChangeCountStub {}
 @Component({ selector: 'app-cash-register-statistic', template: '<p data-testid="stub-cash-registers">Kassenregister</p>' })
 class CashRegisterStub {}
+@Component({ selector: 'app-news-statistic', template: '<p data-testid="stub-news">Kurier</p>' })
+class NewsStub {}
 @Component({ selector: 'app-quiz-statistic', template: '<p data-testid="stub-quiz">Quiz</p>' })
 class QuizStub {}
 @Component({ selector: 'app-training-statistic', template: '<p data-testid="stub-trainings">Schulungen</p>' })
@@ -35,8 +38,8 @@ describe('StatisticsHubPage', () => {
   async function create(...privileges: string[]): Promise<HTMLElement> {
     TestBed.configureTestingModule({ providers: [{ provide: AuthService, useValue: { privileges: signal(grant(...privileges)) } }] });
     TestBed.overrideComponent(StatisticsHubPage, {
-      remove: { imports: [StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView] },
-      add: { imports: [StatisticsStub, LogbookStub, ChangeCountStub, QuizStub, TrainingStub, ItCheckStub, CashRegisterStub] },
+      remove: { imports: [StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView] },
+      add: { imports: [StatisticsStub, LogbookStub, ChangeCountStub, QuizStub, TrainingStub, ItCheckStub, CashRegisterStub, NewsStub] },
     });
     const fixture = TestBed.createComponent(StatisticsHubPage);
     for (let i = 0; i < 4; i++) {
@@ -58,6 +61,14 @@ describe('StatisticsHubPage', () => {
       'Schulungen',
       'Sicherheitscheck',
     ]);
+  });
+
+  it('shows the courier statistic only with its own privilege, not with the right to write or to read', async () => {
+    expect(labels(await create('news:read-statistics'))).toEqual(['Kurier']);
+  });
+
+  it('shows no courier statistic for the right to write or to read the courier', async () => {
+    expect(labels(await create('news:write', 'news:read-own', 'news:manage'))).toEqual([]);
   });
 
   it('shows only the statistics of the privileges a person has', async () => {

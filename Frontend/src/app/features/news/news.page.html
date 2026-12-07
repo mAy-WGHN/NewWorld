@@ -51,6 +51,9 @@
           </div>
           <small class="mb-2 block text-on-surface-variant">{{ post.authorName }} · {{ postDate(post) }}</small>
           <app-faq-content-view [content]="post.content" />
+          @if (post.important && !post.read) {
+            <button mat-flat-button type="button" class="mt-3 !bg-error !text-on-error" data-action="acknowledge" [disabled]="busyPost() === post.id" (click)="acknowledge(post)">Verstanden</button>
+          }
         </article>
       </wghn-row-card>
     }

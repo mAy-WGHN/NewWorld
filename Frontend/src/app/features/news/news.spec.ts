@@ -62,7 +62,7 @@ const post = (patch: Partial<NewsPost> = {}): NewsPost => ({
 
 const period = (posts: NewsPost[], scope: NewsPeriod['scope'] = 'day', begun = true): NewsPeriod => ({ scope, start: '2026-12-01', end: '2026-12-01', begun, posts });
 
-type Api = Record<'period' | 'markRead' | 'unread' | 'mine' | 'save' | 'publish' | 'withdraw' | 'remove', ReturnType<typeof vi.fn>>;
+type Api = Record<'period' | 'markRead' | 'acknowledge' | 'acknowledgements' | 'unread' | 'mine' | 'save' | 'publish' | 'withdraw' | 'remove', ReturnType<typeof vi.fn>>;
 
 function setup(api: Api, privileges = grant('news:read-own')) {
   TestBed.configureTestingModule({
@@ -105,6 +105,8 @@ describe('NewsPage', () => {
     api = {
       period: vi.fn().mockResolvedValue(period([post({ id: 'a', important: true, title: 'Wichtig!' }), post({ id: 'b', title: 'Normal', read: true })])),
       markRead: vi.fn().mockResolvedValue(undefined),
+      acknowledge: vi.fn().mockResolvedValue(undefined),
+      acknowledgements: vi.fn(),
       unread: vi.fn().mockResolvedValue({ day: 0, week: 0, month: 0, total: 0 }),
       mine: vi.fn(),
       save: vi.fn(),
@@ -135,6 +137,29 @@ describe('NewsPage', () => {
     expect(all('[data-testid="new-mark"]')).toHaveLength(1); // only the one that was new
     expect(api.unread).toHaveBeenCalled();
     expect(TestBed.inject(NewsUnreadService).counts().total).toBe(0);
+  });
+
+  it('shows "Verstanden" on an important post that is not confirmed and records it with the service', async () => {
+    await create();
+
+    const important = all('[data-testid="post"]')[0];
+    expect(important.querySelector('[data-action="acknowledge"]')).not.toBeNull();
+    expect(all('[data-testid="post"]')[1].querySelector('[data-action="acknowledge"]')).toBeNull(); // an ordinary post needs none
+
+    await click(important.querySelector('[data-action="acknowledge"]'));
+
+    expect(api.acknowledge).toHaveBeenCalledWith('a');
+    expect(all('[data-testid="post"]')[0].querySelector('[data-action="acknowledge"]')).toBeNull();
+  });
+
+  it('keeps the button and says so when the confirmation could not be saved', async () => {
+    api.acknowledge.mockRejectedValue(new Error('down'));
+    await create();
+
+    await click(all('[data-testid="post"]')[0].querySelector('[data-action="acknowledge"]'));
+
+    expect(all('[data-testid="post"]')[0].querySelector('[data-action="acknowledge"]')).not.toBeNull();
+    expect(q('[data-testid="error"]')).not.toBeNull();
   });
 
   it('does not mark anything when everything is read', async () => {
@@ -225,6 +250,8 @@ describe('NewsWritePage', () => {
     api = {
       period: vi.fn(),
       markRead: vi.fn(),
+      acknowledge: vi.fn(),
+      acknowledgements: vi.fn(),
       unread: vi.fn(),
       mine: vi.fn().mockResolvedValue([draftPost, livePost]),
       save: vi.fn().mockImplementation(async (d: NewsDraft) => post({ id: d.id ?? 'new', status: 'draft', title: d.title })),

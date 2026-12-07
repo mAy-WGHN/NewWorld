@@ -19,10 +19,13 @@ public sealed class NewsPostRecord
     public DateTimeOffset? PublishedAt { get; set; }
 }
 
-/// <summary>That a person has seen a post (for the unread marks). Not part of the audit log; goes with the person when data is erased.</summary>
+/// <summary>That a person has seen a post (for the unread marks) and, for important posts, confirmed it ("Verstanden"). Not part of the audit log; goes with the person when data is erased.</summary>
 public sealed class NewsReadRecord
 {
     public Guid PostId { get; set; }
     public Guid EmployeeId { get; set; }
     public DateTimeOffset ReadAt { get; set; }
+
+    /// <summary>When the person pressed "Verstanden" on an important post (null: only seen, or not important). Reading alone never sets it.</summary>
+    public DateTimeOffset? AcknowledgedAt { get; set; }
 }

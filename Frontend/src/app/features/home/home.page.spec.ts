@@ -28,7 +28,7 @@ describe('HomePage', () => {
   let pending: ReturnType<typeof vi.fn>;
   let upcoming: ReturnType<typeof vi.fn>;
   let newsPeriod: ReturnType<typeof vi.fn>;
-  let newsApi: { period: ReturnType<typeof vi.fn>; markRead?: ReturnType<typeof vi.fn> };
+  let newsApi: { period: ReturnType<typeof vi.fn>; acknowledge?: ReturnType<typeof vi.fn> };
 
   async function create(): Promise<void> {
     TestBed.configureTestingModule({
@@ -292,16 +292,16 @@ describe('HomePage', () => {
     expect(q('[data-testid="news-important"]')!.textContent!.replace(/\s+/g, ' ')).toContain(long.trim()); // nothing cut
   });
 
-  it('lets the person acknowledge an important post: it is marked read, stays in the feed and loses the signal', async () => {
+  it('lets the person acknowledge an important post (tracked as confirmed): it is marked read, stays in the feed and loses the signal', async () => {
     feed([post({ id: 'b', title: 'Outlook gestört', important: true, read: false, content: doc('Störung.') })]);
-    const markRead = vi.fn().mockResolvedValue(undefined);
-    newsApi.markRead = markRead;
+    const acknowledge = vi.fn().mockResolvedValue(undefined);
+    newsApi.acknowledge = acknowledge;
     await create();
 
     (q('[data-action="acknowledge"]') as HTMLButtonElement).click();
     await settle();
 
-    expect(markRead).toHaveBeenCalledWith(['b']);
+    expect(acknowledge).toHaveBeenCalledWith('b');
     const card = q('[data-testid="news-important"]')!;
     expect(card.getAttribute('data-read')).toBe('true');
     expect(card.textContent).toContain('Störung.');
@@ -311,7 +311,7 @@ describe('HomePage', () => {
 
   it('keeps an important post unread if marking it fails, so that it can be tried again', async () => {
     feed([post({ id: 'b', title: 'Outlook gestört', important: true, read: false })]);
-    newsApi.markRead = vi.fn().mockRejectedValue(new Error('down'));
+    newsApi.acknowledge = vi.fn().mockRejectedValue(new Error('down'));
     await create();
 
     (q('[data-action="acknowledge"]') as HTMLButtonElement).click();

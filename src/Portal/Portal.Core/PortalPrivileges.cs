@@ -91,6 +91,9 @@ public static class PortalPrivileges
     public const string NewsWrite = "news:write";
     public const string NewsManage = "news:manage";
 
+    /// <summary>The statistic of the courier: who confirmed the important posts and who has not.</summary>
+    public const string NewsReadStatistics = "news:read-statistics";
+
     /// <summary>Trainings (decision 56): additional quizzes of the Head Office with a PDF. Everybody takes their own; the roles of the Head Office create trainings and maintain those of their own role; the administrator maintains all.</summary>
     public const string TrainingTake = "training:take-own";
 
@@ -158,6 +161,7 @@ public static class PortalPrivileges
         (NewsReadOwn, false, "Den Kurier lesen: die freigegebenen Beiträge des Tages, der Woche und des Monats, und sie als gelesen markieren."),
         (NewsWrite, false, "Beiträge für den Kurier schreiben, die eigenen ändern, an alle freigeben, zurückziehen und löschen."),
         (NewsManage, false, "Alle Beiträge des Kurier ändern, zurückziehen und löschen, auch die von anderen."),
+        (NewsReadStatistics, false, "Die Statistik des Kurier im Bereich „Statistik“ ansehen: bei wichtigen Beiträgen, wer „Verstanden“ gedrückt hat und wer noch nicht (mit Name, Personalnummer und Filiale)."),
         (TrainingTake, false, "Die eigenen Schulungen ansehen, die Unterlage (PDF) als gelesen bestätigen und das Quiz der Schulung machen."),
         (TrainingReadResults, false, "Die Statistik der Schulungen im Bereich „Statistik“ ansehen (je Schulung zugewiesen, erledigt, offen, überfällig) und den Nachweis als Datei laden, für die Schulungen der eigenen Rollen (alle Schulungen mit „Alle Schulungen verwalten“)."),
         (TrainingCreate, false, "Schulungen (zusätzliche Quizze mit PDF) anlegen und die Schulungen der eigenen verantwortlichen Rolle pflegen: Fragen, Unterlage, Einstellungen, Zuweisung und Ergebnisse."),

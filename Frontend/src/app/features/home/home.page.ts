@@ -116,7 +116,7 @@ export class HomePage {
   protected async acknowledge(post: NewsPost): Promise<void> {
     this.newsBusy.set(post.id);
     try {
-      await this.newsApi.markRead([post.id]);
+      await this.newsApi.acknowledge(post.id);
       this.newsPosts.update((list) => list?.map((p) => (p.id === post.id ? { ...p, read: true } : p)) ?? null);
       await this.newsUnread.refresh();
     } catch {

@@ -245,6 +245,129 @@ public sealed class NewsEndpointTests(PostgresFixture postgres) : IClassFixture<
         (await db.NewsPosts.CountAsync()).ShouldBe(1);
     }
 
+    // ------------------------------------------------------------------ confirmation ("Verstanden") of important posts
+
+    [Fact]
+    public async Task Seeing_an_important_post_is_not_a_confirmation_and_only_Verstanden_takes_the_signal_away()
+    {
+        var api = await StartedAsync();
+        var id = await CreateAsync(api, Ben, Post("Wichtig", important: true));
+        await PublishAsync(api, id, Ben);
+
+        await SendAsync(api, HttpMethod.Post, "/api/news/read", Erika, new { ids = new[] { id } }, HttpStatusCode.NoContent); // seen in the courier
+        (await PostsAsync(api, Erika, "day")).Single().GetProperty("read").GetBoolean().ShouldBeFalse(); // the signal stays
+
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{id}/acknowledge", Erika, null, HttpStatusCode.NoContent);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{id}/acknowledge", Erika, null, HttpStatusCode.NoContent); // twice is fine
+        (await PostsAsync(api, Erika, "day")).Single().GetProperty("read").GetBoolean().ShouldBeTrue();
+        (await PostsAsync(api, It, "day")).Single().GetProperty("read").GetBoolean().ShouldBeFalse(); // others are not affected
+    }
+
+    [Fact]
+    public async Task Only_a_released_important_post_that_applies_can_be_confirmed()
+    {
+        var api = await StartedAsync();
+        var ordinary = await CreateAsync(api, Ben, Post("Gewöhnlich"));
+        var draft = await CreateAsync(api, Ben, Post("Entwurf", important: true));
+        var future = await CreateAsync(api, Ben, Post("Später", "day", "2026-10-30", important: true));
+        await PublishAsync(api, ordinary, Ben);
+        await PublishAsync(api, future, Ben);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{ordinary}/acknowledge", Erika, null, HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{draft}/acknowledge", Erika, null, HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{future}/acknowledge", Erika, null, HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{Guid.NewGuid()}/acknowledge", Erika, null, HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{ordinary}/acknowledge", Revisor, null, HttpStatusCode.Forbidden); // no right to read the courier
+    }
+
+    [Fact]
+    public async Task The_statistic_shows_who_confirmed_and_who_has_not_and_who_only_saw_it()
+    {
+        var api = await StartedAsync();
+        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.NewsReadStatistics));
+        var id = await CreateAsync(api, Ben, Post("Wichtig", important: true));
+        await PublishAsync(api, id, Ben);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{id}/acknowledge", Erika, null, HttpStatusCode.NoContent);
+        await SendAsync(api, HttpMethod.Post, "/api/news/read", It, new { ids = new[] { id } }, HttpStatusCode.NoContent);
+
+        var report = await SendAsync(api, HttpMethod.Get, $"/api/news/{id}/acknowledgements", Hanna, expected: HttpStatusCode.OK);
+
+        var people = report.GetProperty("people").EnumerateArray().ToList();
+        report.GetProperty("total").GetInt32().ShouldBe(people.Count);
+        people.Select(p => p.GetProperty("employeeId").GetGuid()).ShouldNotContain(Ben); // the author does not confirm their own post
+        report.GetProperty("acknowledged").GetInt32().ShouldBe(1);
+        people.Single(p => p.GetProperty("employeeId").GetGuid() == Erika).GetProperty("acknowledgedAt").ValueKind.ShouldBe(JsonValueKind.String);
+        var ingo = people.Single(p => p.GetProperty("employeeId").GetGuid() == It);
+        ingo.GetProperty("acknowledgedAt").ValueKind.ShouldBe(JsonValueKind.Null);
+        ingo.GetProperty("readAt").ValueKind.ShouldBe(JsonValueKind.String); // seen, not confirmed
+        people[^1].GetProperty("employeeId").GetGuid().ShouldBe(Erika); // the open ones come first, the confirmed last
+    }
+
+    [Fact]
+    public async Task The_statistic_lists_the_released_important_posts_with_the_numbers_and_needs_its_own_right()
+    {
+        var api = await StartedAsync();
+        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.NewsReadStatistics));
+        var important = await CreateAsync(api, Ben, Post("Wichtig", important: true));
+        var draft = await CreateAsync(api, Ben, Post("Entwurf", important: true));
+        var ordinary = await CreateAsync(api, Ben, Post("Gewöhnlich"));
+        await PublishAsync(api, important, Ben);
+        await PublishAsync(api, ordinary, Ben);
+        await SendAsync(api, HttpMethod.Post, $"/api/news/{important}/acknowledge", Erika, null, HttpStatusCode.NoContent);
+
+        var list = (await SendAsync(api, HttpMethod.Get, "/api/news/statistics", Hanna, expected: HttpStatusCode.OK)).EnumerateArray().ToList();
+
+        var item = list.ShouldHaveSingleItem(); // no draft, no ordinary post
+        item.GetProperty("id").GetGuid().ShouldBe(important);
+        item.GetProperty("acknowledged").GetInt32().ShouldBe(1);
+        item.GetProperty("total").GetInt32().ShouldBeGreaterThan(1);
+        item.GetProperty("authorName").GetString().ShouldNotBeNullOrEmpty();
+        draft.ShouldNotBe(Guid.Empty);
+
+        // the right to write or to read does not show the statistic
+        await SendAsync(api, HttpMethod.Get, "/api/news/statistics", Ben, expected: HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, "/api/news/statistics", Erika, expected: HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, $"/api/news/{important}/acknowledgements", Ben, expected: HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, $"/api/news/{important}/acknowledgements", Erika, expected: HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
+    public async Task The_detail_of_the_statistic_is_only_for_released_important_posts()
+    {
+        var api = await StartedAsync();
+        api.Grant(Hanna, TestGrant.Everywhere(PortalPrivileges.NewsReadStatistics));
+        var important = await CreateAsync(api, Ben, Post("Wichtig", important: true));
+        var ordinary = await CreateAsync(api, Ben, Post("Gewöhnlich"));
+        await PublishAsync(api, ordinary, Ben);
+
+        await SendAsync(api, HttpMethod.Get, $"/api/news/{important}/acknowledgements", Hanna, expected: HttpStatusCode.Conflict); // still a draft
+        await SendAsync(api, HttpMethod.Get, $"/api/news/{ordinary}/acknowledgements", Hanna, expected: HttpStatusCode.Conflict); // not important
+        await SendAsync(api, HttpMethod.Get, $"/api/news/{Guid.NewGuid()}/acknowledgements", Hanna, expected: HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task People_who_have_left_or_not_yet_started_are_not_expected_to_confirm()
+    {
+        var api = await StartedAsync();
+        api.Grant(Ben, TestGrant.Everywhere(PortalPrivileges.NewsReadOwn), TestGrant.Everywhere(PortalPrivileges.NewsWrite), TestGrant.Everywhere(PortalPrivileges.NewsReadStatistics));
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+            (await db.People.SingleAsync(p => p.EmployeeId == Revisor)).ExitDate = new DateOnly(2026, 10, 1);
+            (await db.People.SingleAsync(p => p.EmployeeId == Hanna)).EntryDate = new DateOnly(2026, 11, 1);
+            await db.SaveChangesAsync();
+        }
+
+        var id = await CreateAsync(api, Ben, Post("Wichtig", important: true));
+        await PublishAsync(api, id, Ben);
+
+        var ids = (await SendAsync(api, HttpMethod.Get, $"/api/news/{id}/acknowledgements", Ben, expected: HttpStatusCode.OK)).GetProperty("people").EnumerateArray()
+            .Select(p => p.GetProperty("employeeId").GetGuid()).ToList();
+        ids.ShouldNotContain(Revisor);
+        ids.ShouldNotContain(Hanna);
+        ids.ShouldContain(Erika);
+    }
+
     // ------------------------------------------------------------------ notifying
 
     [Fact]

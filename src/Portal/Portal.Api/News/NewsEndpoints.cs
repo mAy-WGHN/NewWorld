@@ -29,6 +29,14 @@ public sealed record PublishNewsRequest(bool? Confirmed, bool? Notify);
 
 public sealed record ReadNewsRequest(List<Guid>? Ids);
 
+/// <summary>One person in the confirmation list of an important post: <c>AcknowledgedAt</c> is the "Verstanden", <c>ReadAt</c> when they only saw it (both null: neither).</summary>
+public sealed record NewsAcknowledgementDto(Guid EmployeeId, string Name, string PersonnelNumber, string? Store, DateTimeOffset? AcknowledgedAt, DateTimeOffset? ReadAt);
+
+/// <summary>An important post in the statistics: how many of the expected people have confirmed it.</summary>
+public sealed record NewsStatisticItemDto(Guid Id, string Title, string Scope, DateOnly PeriodStart, DateOnly PeriodEnd, DateTimeOffset? PublishedAt, string AuthorName, int Total, int Acknowledged);
+
+public sealed record NewsAcknowledgementsDto(Guid PostId, string Title, DateTimeOffset? PublishedAt, int Total, int Acknowledged, IReadOnlyList<NewsAcknowledgementDto> People);
+
 /// <summary>
 /// The courier (decision 55): posts of the Head Office for the day, the week or the month. Everybody with <c>news:read-own</c> reads what is released and whose period
 /// has begun; <c>news:write</c> writes, changes and releases the own posts (a confirmation, no second person); <c>news:manage</c> may change and delete all.
@@ -56,7 +64,10 @@ public static class NewsEndpoints
                 var rows = await db.NewsPosts.AsNoTracking().Where(p => p.Status == NewsStatus.Published && p.Scope == kind && p.PeriodStart == start).ToListAsync(ct);
                 rows = [.. rows.OrderByDescending(p => p.Important).ThenByDescending(p => p.PublishedAt).ThenByDescending(p => p.CreatedAt)];
                 var ids = rows.Select(p => p.Id).ToList();
-                var seen = (await db.NewsReads.AsNoTracking().Where(r => r.EmployeeId == me && ids.Contains(r.PostId)).Select(r => r.PostId).ToListAsync(ct)).ToHashSet();
+                // For an important post "read" means confirmed ("Verstanden"): seeing it in the courier does not take the signal away.
+                var reads = await db.NewsReads.AsNoTracking().Where(r => r.EmployeeId == me && ids.Contains(r.PostId)).Select(r => new { r.PostId, r.AcknowledgedAt }).ToListAsync(ct);
+                var important = rows.Where(p => p.Important).Select(p => p.Id).ToHashSet();
+                var seen = reads.Where(r => !important.Contains(r.PostId) || r.AcknowledgedAt is not null).Select(r => r.PostId).ToHashSet();
                 var names = await NamesAsync(rows, db, ct);
                 return Answer.Ok(new NewsPeriodDto(kind.ToString().ToLowerInvariant(), start, end, true, [.. rows.Select(p => ToDto(p, names, seen.Contains(p.Id), false))]));
             })
@@ -90,6 +101,91 @@ public static class NewsEndpoints
                 return Answer.NoContent();
             })
             .RequireAuthorization(read);
+
+        // "Verstanden" on an important post: the confirmation that is tracked (seeing the post in the courier is not one).
+        app.MapPost("/api/news/{id:guid}/acknowledge", async (Guid id, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var me = Me(user);
+                var today = Today(clock, options);
+                var post = await db.NewsPosts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id && p.Status == NewsStatus.Published && p.PeriodStart <= today, ct) ?? throw ApiException.NotFound();
+                if (!post.Important)
+                {
+                    throw ApiException.Conflict("Dieser Beitrag ist nicht als wichtig markiert, er muss nicht bestätigt werden.");
+                }
+
+                var now = clock.GetUtcNow();
+                var row = await db.NewsReads.FirstOrDefaultAsync(r => r.PostId == id && r.EmployeeId == me, ct);
+                if (row is null)
+                {
+                    db.NewsReads.Add(new NewsReadRecord { PostId = id, EmployeeId = me, ReadAt = now, AcknowledgedAt = now });
+                }
+                else if (row.AcknowledgedAt is null)
+                {
+                    row.AcknowledgedAt = now;
+                }
+
+                await db.SaveChangesAsync(ct);
+                return Answer.NoContent();
+            })
+            .RequireAuthorization(read);
+
+        // ---- statistics: who confirmed the important posts (own privilege, like every statistic)
+        var statistics = AppPolicies.Privilege(PortalPrivileges.NewsReadStatistics);
+
+        // The released important posts, newest first, with how many have confirmed (the people behind the numbers come with the detail, loaded on demand).
+        app.MapGet("/api/news/statistics", async (LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var today = Today(clock, options);
+                var posts = await db.NewsPosts.AsNoTracking().Where(p => p.Important && p.Status == NewsStatus.Published).OrderByDescending(p => p.PublishedAt).Take(100).ToListAsync(ct);
+                var ids = posts.Select(p => p.Id).ToList();
+                var acknowledged = (await db.NewsReads.AsNoTracking().Where(r => ids.Contains(r.PostId) && r.AcknowledgedAt != null).Select(r => new { r.PostId, r.EmployeeId }).ToListAsync(ct))
+                    .GroupBy(r => r.PostId).ToDictionary(g => g.Key, g => g.Select(r => r.EmployeeId).ToHashSet());
+                var active = (await db.People.AsNoTracking().Where(p => (p.ExitDate == null || p.ExitDate >= today) && (p.EntryDate == null || p.EntryDate <= today)).Select(p => p.EmployeeId).ToListAsync(ct)).ToHashSet();
+                var names = await NamesAsync(posts, db, ct);
+                var items = posts.Select(p =>
+                {
+                    var done = acknowledged.GetValueOrDefault(p.Id) ?? [];
+                    var expected = active.Where(e => e != p.PublishedBy).Concat(done.Where(e => e != p.PublishedBy)).ToHashSet();
+                    return new NewsStatisticItemDto(
+                        p.Id, p.Title, p.Scope.ToString().ToLowerInvariant(), p.PeriodStart, NewsPeriods.End(p.Scope, p.PeriodStart), p.PublishedAt, names.GetValueOrDefault(p.CreatedBy, string.Empty),
+                        expected.Count, expected.Count(e => done.Contains(e)));
+                });
+                return Answer.Ok(items);
+            })
+            .RequireAuthorization(statistics);
+
+        // Who confirmed one post and who has not: everybody who has not left and has started, except the one who released it (and those who confirmed and left since).
+        app.MapGet("/api/news/{id:guid}/acknowledgements", async (Guid id, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var post = await db.NewsPosts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound();
+                if (!post.Important)
+                {
+                    throw ApiException.Conflict("Nur wichtige Beiträge werden bestätigt.");
+                }
+
+                if (post.Status != NewsStatus.Published)
+                {
+                    throw ApiException.Conflict("Der Beitrag ist noch nicht freigegeben.");
+                }
+
+                var today = Today(clock, options);
+                var reads = await db.NewsReads.AsNoTracking().Where(r => r.PostId == id).ToDictionaryAsync(r => r.EmployeeId, ct);
+                var people = await db.People.AsNoTracking()
+                    .Where(p => p.EmployeeId != post.PublishedBy && ((p.ExitDate == null || p.ExitDate >= today) && (p.EntryDate == null || p.EntryDate <= today) || reads.Keys.Contains(p.EmployeeId)))
+                    .ToListAsync(ct);
+                var stores = await db.Stores.AsNoTracking().ToDictionaryAsync(s => s.StoreId, s => $"{s.StoreNumber} {s.Name}", ct);
+                var items = people
+                    .Select(p =>
+                    {
+                        reads.TryGetValue(p.EmployeeId, out var r);
+                        return new NewsAcknowledgementDto(
+                            p.EmployeeId, p.Name, p.PersonnelNumber, p.HomeStoreId is { } s ? stores.GetValueOrDefault(s) : null, r?.AcknowledgedAt, r?.ReadAt);
+                    })
+                    .OrderBy(i => i.AcknowledgedAt is not null).ThenBy(i => i.Name, StringComparer.CurrentCultureIgnoreCase)
+                    .ToList();
+                return Answer.Ok(new NewsAcknowledgementsDto(post.Id, post.Title, post.PublishedAt, items.Count, items.Count(i => i.AcknowledgedAt is not null), items));
+            })
+            .RequireAuthorization(statistics);
 
         // ---- writing
         app.MapGet("/api/news/mine", async (ClaimsPrincipal user, IPermissionCache cache, PortalDbContext db, CancellationToken ct) =>

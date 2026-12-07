@@ -7,6 +7,7 @@ import { LotteryStockHistoryPage } from '../lottery-stocks/lottery-stock-history
 import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
 import { CashRegisterStatisticView } from '../cash-registers/cash-register-statistic.view';
 import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
+import { NewsStatisticView } from '../news/news-statistic.view';
 import { QuizStatisticView } from '../quiz/quiz-statistic.view';
 import { TrainingStatisticView } from '../trainings/training-statistic.view';
 import { StatisticsPage } from './statistics.page';
@@ -29,6 +30,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
   { id: 'quiz', label: 'Quiz', requires: ['quiz:read-status', 'quiz:read-scores'] },
   { id: 'trainings', label: 'Schulungen', requires: ['training:read-results'] },
   { id: 'it-check', label: 'Sicherheitscheck', requires: ['itcheck:read-report'] },
+  { id: 'news', label: 'Kurier', requires: ['news:read-statistics'] },
 ];
 
 /**
@@ -37,7 +39,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -70,6 +72,9 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   }
                   @case ('trainings') {
                     <app-training-statistic />
+                  }
+                  @case ('news') {
+                    <app-news-statistic />
                   }
                   @case ('it-check') {
                     <app-it-check-statistic />

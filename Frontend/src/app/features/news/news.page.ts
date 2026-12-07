@@ -7,7 +7,7 @@ import { NewsApi, NewsPeriod, NewsPost, NewsScope, NewsUnreadService, SCOPES, fo
 
 /**
  * "Kurier": what the Head Office has to say for the day, the week or the month. Three tabs, back and forward through the periods, "Heute" jumps to the running
- * one. Important posts come first. Showing a post marks it as read (the marks in the navigation count down); the posts stay marked "Neu" on the screen until
+ * one. Important posts come first. Showing a post marks it as seen (the marks in the navigation count down); an important post stays "Neu" until "Verstanden" is pressed (tracked for the author). The posts stay marked on the screen until
  * it is left, so nothing flickers away while it is read.
  */
 @Component({
@@ -25,6 +25,7 @@ export class NewsPage {
   /** Any day of the period on show. */
   protected readonly date = signal(todayIso());
   protected readonly period = signal<NewsPeriod | null>(null);
+  protected readonly busyPost = signal<string | null>(null);
 
   protected readonly start = computed(() => periodStart(this.scope(), this.date()));
   protected readonly isCurrent = computed(() => this.start() === periodStart(this.scope(), todayIso()));
@@ -35,6 +36,19 @@ export class NewsPage {
   /** The day it was released (local), or the first day of its period. */
   protected postDate(post: NewsPost): string {
     return formatDay(post.publishedAt ? todayIso(new Date(post.publishedAt)) : post.periodStart);
+  }
+
+  /** "Verstanden" on an important post: the confirmation the Head Office sees. Failing leaves the post as it was, the person can try again. */
+  protected async acknowledge(post: NewsPost): Promise<void> {
+    this.busyPost.set(post.id);
+    try {
+      await this.api.acknowledge(post.id);
+      this.period.update((p) => (p ? { ...p, posts: p.posts.map((x) => (x.id === post.id ? { ...x, read: true } : x)) } : p));
+    } catch {
+      this.action.error.set('Die Bestätigung konnte nicht gespeichert werden. Bitte noch einmal versuchen.');
+    } finally {
+      this.busyPost.set(null);
+    }
   }
 
   constructor() {

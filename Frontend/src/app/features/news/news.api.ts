@@ -45,6 +45,38 @@ export interface NewsUnread {
   total: number;
 }
 
+/** One person in the confirmation list: `acknowledgedAt` is the "Verstanden", `readAt` when they only saw the post. */
+export interface NewsAcknowledgement {
+  employeeId: string;
+  name: string;
+  personnelNumber: string;
+  store: string | null;
+  acknowledgedAt: string | null;
+  readAt: string | null;
+}
+
+export interface NewsAcknowledgements {
+  postId: string;
+  title: string;
+  publishedAt: string | null;
+  total: number;
+  acknowledged: number;
+  people: NewsAcknowledgement[];
+}
+
+/** An important post in the statistics: how many of the expected people have confirmed it. */
+export interface NewsStatisticItem {
+  id: string;
+  title: string;
+  scope: NewsScope;
+  periodStart: string;
+  periodEnd: string;
+  publishedAt: string | null;
+  authorName: string;
+  total: number;
+  acknowledged: number;
+}
+
 /** What the author edits. `date` is any day of the period (the service takes the Monday or the first of the month from it). */
 export interface NewsDraft {
   id: string | null;
@@ -79,6 +111,21 @@ export class NewsApi {
 
   markRead(ids: string[]): Promise<unknown> {
     return firstValueFrom(this.http.post(this.url('/read'), { ids }));
+  }
+
+  /** "Verstanden" on an important post: the confirmation the author sees (seeing the post is not one). */
+  acknowledge(id: string): Promise<unknown> {
+    return firstValueFrom(this.http.post(this.url(`/${id}/acknowledge`), {}));
+  }
+
+  /** The released important posts with how many confirmed (statistics privilege). */
+  statistics(): Promise<NewsStatisticItem[]> {
+    return firstValueFrom(this.http.get<Envelope<NewsStatisticItem[]>>(this.url('/statistics')).pipe(map((a) => a.data)));
+  }
+
+  /** Who confirmed an important post and who has not (statistics privilege). */
+  acknowledgements(id: string): Promise<NewsAcknowledgements> {
+    return firstValueFrom(this.http.get<Envelope<NewsAcknowledgements>>(this.url(`/${id}/acknowledgements`)).pipe(map((a) => a.data)));
   }
 
   mine(): Promise<NewsPost[]> {
