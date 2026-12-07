@@ -517,6 +517,161 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("person_roles", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingModuleItemRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Hint")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)")
+                        .HasColumnName("hint");
+
+                    b.Property<Guid>("ModuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("module_id");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)")
+                        .HasColumnName("title");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closing_module_items");
+
+                    b.HasIndex("ModuleId")
+                        .HasDatabaseName("ix_closing_module_items_module_id");
+
+                    b.ToTable("closing_module_items", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingModuleRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("EmbeddedKey")
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("embedded_key");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("kind");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("name");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer")
+                        .HasColumnName("position");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closing_modules");
+
+                    b.ToTable("closing_modules", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingRunCheckRecord", b =>
+                {
+                    b.Property<Guid>("RunId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("run_id");
+
+                    b.Property<Guid>("ItemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("item_id");
+
+                    b.Property<DateTimeOffset>("CheckedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("checked_at");
+
+                    b.Property<Guid>("CheckedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("checked_by");
+
+                    b.HasKey("RunId", "ItemId")
+                        .HasName("pk_closing_run_checks");
+
+                    b.ToTable("closing_run_checks", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingRunRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<Guid?>("CompletedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("completed_by");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<string>("SnapshotJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("snapshot_json");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.Property<Guid>("StartedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("started_by");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_closing_runs");
+
+                    b.HasIndex("StoreId", "Day")
+                        .IsUnique()
+                        .HasDatabaseName("ix_closing_runs_store_id_day");
+
+                    b.ToTable("closing_runs", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingStoreModuleRecord", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<Guid>("ModuleId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("module_id");
+
+                    b.HasKey("StoreId", "ModuleId")
+                        .HasName("pk_closing_store_modules");
+
+                    b.HasIndex("ModuleId")
+                        .HasDatabaseName("ix_closing_store_modules_module_id");
+
+                    b.ToTable("closing_store_modules", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Faqs.FaqAttachmentRecord", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1218,6 +1373,42 @@ namespace Portal.Infrastructure.Migrations
                         .HasDatabaseName("ix_logbook_week_stats_week");
 
                     b.ToTable("logbook_week_stats", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.LotteryStocks.LotteryStockRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<DateTimeOffset>("CountedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("counted_at");
+
+                    b.Property<Guid>("CountedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("counted_by");
+
+                    b.Property<DateOnly>("Day")
+                        .HasColumnType("date")
+                        .HasColumnName("day");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<string>("ValuesJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("values_json");
+
+                    b.HasKey("Id")
+                        .HasName("pk_lottery_stocks");
+
+                    b.HasIndex("StoreId", "Day", "CountedAt")
+                        .HasDatabaseName("ix_lottery_stocks_store_id_day_counted_at");
+
+                    b.ToTable("lottery_stocks", "portal");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Messaging.MainStoreCopyRecord", b =>
@@ -2893,6 +3084,36 @@ namespace Portal.Infrastructure.Migrations
                         .HasConstraintName("fk_checklist_items_checklists_checklist_id");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingModuleItemRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Closing.ClosingModuleRecord", null)
+                        .WithMany("Items")
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_closing_module_items_closing_modules_module_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingRunCheckRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Closing.ClosingRunRecord", null)
+                        .WithMany()
+                        .HasForeignKey("RunId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_closing_run_checks_closing_runs_run_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingStoreModuleRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.Closing.ClosingModuleRecord", null)
+                        .WithMany()
+                        .HasForeignKey("ModuleId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_closing_store_modules_closing_modules_module_id");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Faqs.FaqAttachmentRecord", b =>
                 {
                     b.HasOne("Portal.Infrastructure.Faqs.FaqRecord", null)
@@ -3048,6 +3269,11 @@ namespace Portal.Infrastructure.Migrations
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Checklists.ChecklistRecord", b =>
+                {
+                    b.Navigation("Items");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.Closing.ClosingModuleRecord", b =>
                 {
                     b.Navigation("Items");
                 });

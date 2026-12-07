@@ -1,0 +1,326 @@
+using System.Net;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
+using Portal.Core;
+using Portal.Infrastructure;
+using Shared.Testing;
+using static Portal.Api.Tests.PortalApi;
+
+namespace Portal.Api.Tests;
+
+/// <summary>
+/// The closing wizard (docs/ladenschluss.md). Erika (main store A) and Ben (main store B) may carry out a closing (<c>closing:run-own</c>, for any store for now);
+/// Ingo (IT, Head Office) maintains the modules (<c>closing:manage-modules</c>); Rita has neither. The clock is Friday 2026-10-23, 12:00 UTC.
+/// </summary>
+public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixture<PostgresFixture>
+{
+    private static readonly string[] Keys = ["200", "100", "50", "20", "10", "5", "2", "1"];
+
+    private async Task<PortalApi> StartedAsync()
+    {
+        var api = await StartAsync(postgres);
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn));
+        api.Grant(Ben, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn));
+        api.Grant(It, TestGrant.Everywhere(PortalPrivileges.ClosingManageModules));
+        return api;
+    }
+
+    private static async Task<JsonElement> SendAsync(PortalApi api, HttpMethod method, string url, Guid? person, object? body, HttpStatusCode expected)
+    {
+        using var response = await api.SendAsync(method, url, person, body);
+        response.StatusCode.ShouldBe(expected, await response.Content.ReadAsStringAsync());
+        return response.IsSuccessStatusCode && response.StatusCode != HttpStatusCode.NoContent ? await DataAsync(response) : default;
+    }
+
+    private static object Checklist(string name, params string[] points) =>
+        new { name, kind = "Checklist", items = points.Select(p => new { title = p, hint = (string?)null }).ToArray() };
+
+    private static object CountModule(string name = "Wechselgeld") => new { name, kind = "Embedded", embeddedKey = "change-count" };
+
+    private static async Task<Guid> CreateModuleAsync(PortalApi api, object module, params Guid[] stores)
+    {
+        var created = await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, module, HttpStatusCode.Created);
+        var id = created.GetProperty("id").GetGuid();
+        if (stores.Length > 0)
+        {
+            await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{id}/stores", It, new { storeIds = stores }, HttpStatusCode.OK);
+        }
+
+        return id;
+    }
+
+    private static Task<JsonElement> StartRunAsync(PortalApi api, Guid person, Guid store, HttpStatusCode expected = HttpStatusCode.OK) =>
+        SendAsync(api, HttpMethod.Post, $"/api/closing/stores/{store}/run", person, null, expected);
+
+    private static IEnumerable<Guid> ItemIds(JsonElement run) =>
+        run.GetProperty("modules").EnumerateArray().SelectMany(m => m.GetProperty("items").EnumerateArray()).Select(i => i.GetProperty("id").GetGuid());
+
+    private static object Count(int rolls = 5, decimal other = 120.50m) => new { rolls = Keys.ToDictionary(k => k, _ => rolls), otherAmount = other };
+
+    // ------------------------------------------------------------------ rights
+
+    [Fact]
+    public async Task Carrying_out_needs_the_privilege_to_run_and_maintaining_the_privilege_to_manage()
+    {
+        var api = await StartedAsync();
+
+        await SendAsync(api, HttpMethod.Get, "/api/closing/stores", null, null, HttpStatusCode.Unauthorized);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/stores", Revisor, null, HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/stores/{StoreA}/run", Revisor, null, HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/stores", Erika, null, HttpStatusCode.OK);
+
+        await SendAsync(api, HttpMethod.Get, "/api/closing/modules", Erika, null, HttpStatusCode.Forbidden); // may run, may not maintain
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", Erika, Checklist("Kaffee", "Reinigen"), HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/embedded-types", Revisor, null, HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Get, "/api/closing/runs/" + Guid.NewGuid(), Revisor, null, HttpStatusCode.Forbidden);
+    }
+
+    // ------------------------------------------------------------------ maintaining
+
+    [Fact]
+    public async Task A_checklist_and_an_embedded_module_are_created_changed_ordered_and_deleted()
+    {
+        var api = await StartedAsync();
+        var coffee = await CreateModuleAsync(api, Checklist("Kaffeemaschine", "Reinigen", "Bohnen auffüllen"));
+        var cash = await CreateModuleAsync(api, CountModule());
+
+        var list = await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK);
+        list.EnumerateArray().Select(m => m.GetProperty("name").GetString()).ShouldBe(["Kaffeemaschine", "Wechselgeld"]);
+        list[1].GetProperty("embeddedLabel").GetString().ShouldBe("Wechselgeld zählen");
+
+        var changed = await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{coffee}", It,
+            new { name = "Kaffeemaschine", kind = "Checklist", items = new[] { new { id = (Guid?)null, title = "Reinigen", hint = "Siehe Aushang" } } }, HttpStatusCode.OK);
+        changed.GetProperty("items").GetArrayLength().ShouldBe(1);
+        changed.GetProperty("items")[0].GetProperty("hint").GetString().ShouldBe("Siehe Aushang");
+
+        var ordered = await SendAsync(api, HttpMethod.Put, "/api/closing/modules/order", It, new { moduleIds = new[] { cash, coffee } }, HttpStatusCode.OK);
+        ordered.EnumerateArray().Select(m => m.GetProperty("id").GetGuid()).ShouldBe([cash, coffee]);
+        await SendAsync(api, HttpMethod.Put, "/api/closing/modules/order", It, new { moduleIds = new[] { cash } }, HttpStatusCode.UnprocessableEntity);
+
+        await SendAsync(api, HttpMethod.Delete, $"/api/closing/modules/{cash}", It, null, HttpStatusCode.NoContent);
+        await SendAsync(api, HttpMethod.Delete, $"/api/closing/modules/{cash}", It, null, HttpStatusCode.NotFound);
+        (await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK)).GetArrayLength().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_module_with_wrong_content_is_refused()
+    {
+        var api = await StartedAsync();
+
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, Checklist(" ", "Reinigen"), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, Checklist("Kaffee"), HttpStatusCode.UnprocessableEntity); // no point
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, Checklist("Kaffee", " "), HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, new { name = "X", kind = "Embedded", embeddedKey = "unknown" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, "/api/closing/modules", It, new { name = "X", kind = "Other" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{Guid.NewGuid()}", It, Checklist("Kaffee", "Reinigen"), HttpStatusCode.NotFound);
+        (await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK)).GetArrayLength().ShouldBe(0);
+    }
+
+    [Fact]
+    public async Task A_module_is_shown_only_for_the_stores_it_is_set_for()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Kaffeemaschine", "Reinigen"), StoreA);
+
+        var stores = await SendAsync(api, HttpMethod.Get, "/api/closing/stores", Erika, null, HttpStatusCode.OK);
+        stores.GetProperty("homeStoreId").GetGuid().ShouldBe(StoreA);
+        var byId = stores.GetProperty("stores").EnumerateArray().ToDictionary(s => s.GetProperty("id").GetGuid(), s => s.GetProperty("hasModules").GetBoolean());
+        byId[StoreA].ShouldBeTrue();
+        byId[StoreB].ShouldBeFalse();
+        byId.ContainsKey(StoreD).ShouldBeFalse(); // closed
+
+        var module = (await SendAsync(api, HttpMethod.Get, "/api/closing/modules", It, null, HttpStatusCode.OK))[0];
+        module.GetProperty("storeIds").EnumerateArray().Select(s => s.GetGuid()).ShouldBe([StoreA]);
+
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{module.GetProperty("id").GetGuid()}/stores", It, new { storeIds = new[] { Guid.NewGuid() } }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{module.GetProperty("id").GetGuid()}/stores", It, new { storeIds = Array.Empty<Guid>() }, HttpStatusCode.OK);
+        (await SendAsync(api, HttpMethod.Get, "/api/closing/stores", Erika, null, HttpStatusCode.OK)).GetProperty("stores").EnumerateArray().ShouldAllBe(s => !s.GetProperty("hasModules").GetBoolean());
+    }
+
+    // ------------------------------------------------------------------ carrying out
+
+    [Fact]
+    public async Task A_store_without_modules_cannot_start_a_closing_and_a_closed_or_unknown_store_neither()
+    {
+        var api = await StartedAsync();
+
+        await StartRunAsync(api, Erika, StoreA, HttpStatusCode.Conflict);
+        await StartRunAsync(api, Erika, StoreD, HttpStatusCode.UnprocessableEntity);
+        await StartRunAsync(api, Erika, Guid.NewGuid(), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task Everything_shown_is_mandatory_and_the_closing_completes_only_when_all_is_done()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Kaffeemaschine", "Reinigen", "Bohnen auffüllen"), StoreA);
+        await CreateModuleAsync(api, CountModule(), StoreA);
+
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+        run.GetProperty("completed").GetBoolean().ShouldBeFalse();
+        run.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+        run.GetProperty("modules").EnumerateArray().Select(m => m.GetProperty("name").GetString()).ShouldBe(["Kaffeemaschine", "Wechselgeld"]);
+        var items = ItemIds(run).ToList();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.UnprocessableEntity);
+
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{items[0]}", Erika, new { @checked = true }, HttpStatusCode.OK);
+        var afterOne = await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{items[1]}", Erika, new { @checked = true }, HttpStatusCode.OK);
+        afterOne.GetProperty("modules")[0].GetProperty("done").GetBoolean().ShouldBeTrue();
+        afterOne.GetProperty("modules")[1].GetProperty("done").GetBoolean().ShouldBeFalse(); // not counted yet
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.UnprocessableEntity);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(), HttpStatusCode.Created);
+        (await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+
+        var done = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Erika, null, HttpStatusCode.OK);
+        done.GetProperty("completed").GetBoolean().ShouldBeTrue();
+        done.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+
+        // read-only afterwards; a second start the same day gives the same run
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{items[0]}", Erika, new { @checked = false }, HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(), HttpStatusCode.Conflict);
+        (await StartRunAsync(api, Ben, StoreA)).GetProperty("id").GetGuid().ShouldBe(runId);
+        (await SendAsync(api, HttpMethod.Get, "/api/closing/stores", Erika, null, HttpStatusCode.OK)).GetProperty("stores").EnumerateArray()
+            .Single(s => s.GetProperty("id").GetGuid() == StoreA).GetProperty("state").GetString().ShouldBe("done");
+    }
+
+    [Fact]
+    public async Task A_person_of_another_store_may_carry_out_the_closing_and_unticking_reopens_the_point()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Kaffeemaschine", "Reinigen"), StoreA);
+
+        var run = await StartRunAsync(api, Ben, StoreA); // Ben's main store is B
+        var runId = run.GetProperty("id").GetGuid();
+        var item = ItemIds(run).Single();
+
+        (await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{item}", Ben, new { @checked = true }, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+        (await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{item}", Erika, new { @checked = false }, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{Guid.NewGuid()}", Ben, new { @checked = true }, HttpStatusCode.NotFound);
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{item}", Ben, new { }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{Guid.NewGuid()}/items/{item}", Ben, new { @checked = true }, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_run_keeps_the_modules_it_started_with()
+    {
+        var api = await StartedAsync();
+        var coffee = await CreateModuleAsync(api, Checklist("Kaffeemaschine", "Reinigen"), StoreA);
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/modules/{coffee}", It, Checklist("Kaffeemaschine", "Reinigen", "Neuer Punkt"), HttpStatusCode.OK);
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        await SendAsync(api, HttpMethod.Delete, $"/api/closing/modules/{coffee}", It, null, HttpStatusCode.NoContent);
+
+        var again = await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Erika, null, HttpStatusCode.OK);
+        again.GetProperty("modules").EnumerateArray().Select(m => m.GetProperty("name").GetString()).ShouldBe(["Kaffeemaschine"]);
+        ItemIds(again).Count().ShouldBe(1);
+        (await StartRunAsync(api, Ben, StoreA)).GetProperty("modules").GetArrayLength().ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task The_next_day_starts_a_new_run()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        var first = (await StartRunAsync(api, Erika, StoreA)).GetProperty("id").GetGuid();
+
+        api.Services.GetRequiredService<FakeTimeProvider>().Advance(TimeSpan.FromDays(1));
+        var second = await StartRunAsync(api, Erika, StoreA);
+
+        second.GetProperty("id").GetGuid().ShouldNotBe(first);
+        second.GetProperty("completed").GetBoolean().ShouldBeFalse();
+    }
+
+    // ------------------------------------------------------------------ embedded change money
+
+    [Fact]
+    public async Task The_embedded_count_uses_the_rules_of_the_change_money_and_says_nothing_about_differences()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, CountModule(), StoreA);
+        var runId = (await StartRunAsync(api, Ben, StoreA)).GetProperty("id").GetGuid(); // Ben counts away from his main store
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, new { rolls = new { }, otherAmount = (decimal?)null }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(other: 1.234m), HttpStatusCode.UnprocessableEntity);
+
+        var answer = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(), HttpStatusCode.Created);
+        answer.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        answer.GetRawText().ShouldNotContain("ifference");
+        (await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(rolls: 6), HttpStatusCode.Created)).GetProperty("correction").GetBoolean().ShouldBeTrue();
+
+        using var scope = api.Services.CreateScope();
+        var counts = await scope.ServiceProvider.GetRequiredService<PortalDbContext>().ChangeCounts.ToListAsync();
+        counts.Count.ShouldBe(2);
+        counts.ShouldAllBe(c => c.StoreId == StoreA && c.CountedBy == Ben);
+    }
+
+    [Fact]
+    public async Task A_closing_without_the_change_money_module_takes_no_count()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        var runId = (await StartRunAsync(api, Erika, StoreA)).GetProperty("id").GetGuid();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(), HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{Guid.NewGuid()}/change-count", Erika, Count(), HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task A_count_made_earlier_today_already_counts_for_the_embedded_module()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, CountModule(), StoreA);
+        api.Grant(Erika, TestGrant.Everywhere(PortalPrivileges.ClosingRunOwn), TestGrant.Everywhere(PortalPrivileges.ChangeCountSubmitOwn));
+        await SendAsync(api, HttpMethod.Post, "/api/change-counts", Erika, new { storeId = StoreA, rolls = Keys.ToDictionary(k => k, _ => 3), otherAmount = 10m }, HttpStatusCode.Created);
+
+        var run = await StartRunAsync(api, Erika, StoreA);
+
+        run.GetProperty("modules")[0].GetProperty("done").GetBoolean().ShouldBeTrue();
+        run.GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+    }
+
+    // ------------------------------------------------------------------ embedded lottery stock
+
+    private static object Stock(int tickets = 5, decimal amount = 12.50m) =>
+        new { values = Portal.Core.LotteryStocks.LotteryStockRules.Keys.ToDictionary(k => k, k => Portal.Core.LotteryStocks.LotteryStockRules.IsTickets(k) ? (decimal)tickets : amount) };
+
+    [Fact]
+    public async Task The_embedded_lottery_stock_is_a_mandatory_module_that_the_wizard_fills_for_the_store_of_the_run()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, new { name = "Losbestand", kind = "Embedded", embeddedKey = "lottery-stock" }, StoreA);
+        var run = await StartRunAsync(api, Ben, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+        run.GetProperty("canComplete").GetBoolean().ShouldBeFalse();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Ben, new { values = new { } }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Ben, Count(), HttpStatusCode.Conflict); // no change money module in this run
+
+        var answer = await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Ben, Stock(), HttpStatusCode.Created);
+        answer.GetProperty("correction").GetBoolean().ShouldBeFalse();
+        (await SendAsync(api, HttpMethod.Get, $"/api/closing/runs/{runId}", Ben, null, HttpStatusCode.OK)).GetProperty("canComplete").GetBoolean().ShouldBeTrue();
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/complete", Ben, null, HttpStatusCode.OK);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Ben, Stock(), HttpStatusCode.Conflict); // completed
+
+        using var scope = api.Services.CreateScope();
+        var stocks = await scope.ServiceProvider.GetRequiredService<PortalDbContext>().LotteryStocks.ToListAsync();
+        stocks.ShouldHaveSingleItem().StoreId.ShouldBe(StoreA);
+    }
+
+    [Fact]
+    public async Task A_closing_without_the_lottery_stock_module_takes_no_stock()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        var runId = (await StartRunAsync(api, Erika, StoreA)).GetProperty("id").GetGuid();
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Erika, Stock(), HttpStatusCode.Conflict);
+    }
+}

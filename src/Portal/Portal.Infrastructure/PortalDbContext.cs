@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using Portal.Core.Reports;
 using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.ChangeCounts;
+using Portal.Infrastructure.LotteryStocks;
+using Portal.Infrastructure.Closing;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
 using Portal.Infrastructure.Messaging;
@@ -49,6 +51,12 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
     public DbSet<ChangeCountRecord> ChangeCounts => Set<ChangeCountRecord>();
+    public DbSet<LotteryStockRecord> LotteryStocks => Set<LotteryStockRecord>();
+    public DbSet<ClosingModuleRecord> ClosingModules => Set<ClosingModuleRecord>();
+    public DbSet<ClosingModuleItemRecord> ClosingModuleItems => Set<ClosingModuleItemRecord>();
+    public DbSet<ClosingStoreModuleRecord> ClosingStoreModules => Set<ClosingStoreModuleRecord>();
+    public DbSet<ClosingRunRecord> ClosingRuns => Set<ClosingRunRecord>();
+    public DbSet<ClosingRunCheckRecord> ClosingRunChecks => Set<ClosingRunCheckRecord>();
     public DbSet<QuizSegmentRecord> QuizSegments => Set<QuizSegmentRecord>();
     public DbSet<QuizQuestionRecord> QuizQuestions => Set<QuizQuestionRecord>();
     public DbSet<QuizOptionRecord> QuizOptions => Set<QuizOptionRecord>();
@@ -255,6 +263,14 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(c => c.RollsJson).HasColumnType("jsonb");
             b.Property(c => c.DifferencesJson).HasColumnType("jsonb");
             b.Property(c => c.OtherAmount).HasPrecision(12, 2);
+            b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
+        });
+        modelBuilder.Entity<LotteryStockRecord>(b =>
+        {
+            b.ToTable("lottery_stocks");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.ValuesJson).HasColumnType("jsonb");
             b.HasIndex(c => new { c.StoreId, c.Day, c.CountedAt });
         });
         modelBuilder.Entity<CashRegisterReminderSettingsRecord>(b =>
@@ -483,6 +499,44 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
         {
             b.ToTable("checklist_group_members");
             b.HasKey(m => new { m.GroupId, m.EmployeeId });
+        });
+        modelBuilder.Entity<ClosingModuleRecord>(b =>
+        {
+            b.ToTable("closing_modules");
+            b.HasKey(m => m.Id);
+            b.Property(m => m.Id).ValueGeneratedNever();
+            b.Property(m => m.Name).HasMaxLength(100);
+            b.Property(m => m.Kind).HasMaxLength(20);
+            b.Property(m => m.EmbeddedKey).HasMaxLength(50);
+            b.HasMany(m => m.Items).WithOne().HasForeignKey(i => i.ModuleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ClosingModuleItemRecord>(b =>
+        {
+            b.ToTable("closing_module_items");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.Title).HasMaxLength(200);
+            b.Property(i => i.Hint).HasMaxLength(500);
+        });
+        modelBuilder.Entity<ClosingStoreModuleRecord>(b =>
+        {
+            b.ToTable("closing_store_modules");
+            b.HasKey(s => new { s.StoreId, s.ModuleId });
+            b.HasOne<ClosingModuleRecord>().WithMany().HasForeignKey(s => s.ModuleId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<ClosingRunRecord>(b =>
+        {
+            b.ToTable("closing_runs");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.SnapshotJson).HasColumnType("jsonb");
+            b.HasIndex(r => new { r.StoreId, r.Day }).IsUnique();
+        });
+        modelBuilder.Entity<ClosingRunCheckRecord>(b =>
+        {
+            b.ToTable("closing_run_checks");
+            b.HasKey(c => new { c.RunId, c.ItemId });
+            b.HasOne<ClosingRunRecord>().WithMany().HasForeignKey(c => c.RunId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ChecklistTemplateItemRecord>(b =>
         {

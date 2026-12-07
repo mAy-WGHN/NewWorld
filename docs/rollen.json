@@ -21,6 +21,8 @@
         "news:read-own",
         "training:take-own",
         "changecount:submit-own",
+        "lotterystock:submit-own",
+        "closing:run-own",
         "absence:read-team-own"
       ]
     },
@@ -73,7 +75,8 @@
         "news:manage",
         "training:create",
         "itcheck:submit",
-        "training:read-results"
+        "training:read-results",
+        "closing:manage-modules"
       ]
     },
     {
@@ -147,6 +150,7 @@
         "training:create",
         "itcheck:submit",
         "changecount:read",
+        "lotterystock:read",
         "logbook:read-evaluation",
         "training:read-results",
         "cashregister:read-statistics"
@@ -169,21 +173,26 @@
         "news:write",
         "training:create",
         "training:read-results",
-        "itcheck:read-report"
+        "itcheck:read-report",
+        "closing:manage-modules"
       ]
     },
     {
       "name": "Revision",
       "privileges": [
         "changecount:read",
-        "changecount:receive-alerts"
+        "lotterystock:read",
+        "changecount:receive-alerts",
+        "closing:manage-modules"
       ]
     },
     {
       "name": "Finanzbuchhaltung",
       "privileges": [
         "changecount:read",
-        "changecount:receive-alerts"
+        "lotterystock:read",
+        "changecount:receive-alerts",
+        "closing:manage-modules"
       ]
     }
   ]

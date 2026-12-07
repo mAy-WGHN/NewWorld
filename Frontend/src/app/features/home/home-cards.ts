@@ -34,7 +34,9 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
       { label: 'Sicherheitscheck', path: '/it-check', requires: ['itcheck:submit'] },
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
+      { label: 'Ladenschluss', path: '/closing', requires: ['closing:run-own'] },
       { label: 'Wechselgeld zählen', path: '/change-counts', requires: ['changecount:submit-own', 'changecount:submit'] },
+      { label: 'Losbestand erfassen', path: '/lottery-stocks', requires: ['lotterystock:submit-own', 'lotterystock:submit'] },
       { label: 'Störung melden', path: '/report-issue' },
     ],
   },
@@ -102,7 +104,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report'] },
     ],
   },
 ];

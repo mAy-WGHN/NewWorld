@@ -52,6 +52,17 @@ public static class PortalPrivileges
     public const string ChangeCountRead = "changecount:read";
     public const string ChangeCountReceiveAlerts = "changecount:receive-alerts";
 
+    /// <summary>Losbestand (decision 64): the daily lottery stock of a store, same mechanics as the change money count.</summary>
+    public const string LotteryStockSubmit = "lotterystock:submit";
+
+    public const string LotteryStockSubmitOwn = "lotterystock:submit-own";
+    public const string LotteryStockRead = "lotterystock:read";
+
+    /// <summary>Ladenschluss-Wizard (docs/ladenschluss.md): everybody carries out the closing of a store for now; the Head Office maintains the modules and shows them per store.</summary>
+    public const string ClosingRunOwn = "closing:run-own";
+
+    public const string ClosingManageModules = "closing:manage-modules";
+
     /// <summary>Quiz of the departments (decision 51). The rights to maintain the questions of one segment are made per segment (<c>quiz-&lt;segment&gt;:manage</c>) and registered with Access when segments are added.</summary>
     public const string QuizTake = "quiz:take-own";
 
@@ -128,7 +139,12 @@ public static class PortalPrivileges
         (ChangeCountSubmitOwn, false, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),
         (ChangeCountRead, true, "Die Wechselgeld-Bestandsabfragen ansehen: Zählungen der Filialen im Verlauf mit den Abweichungen zum Vortag, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
         (ChangeCountReceiveAlerts, false, "Bei einer Abweichung in der Wechselgeld-Bestandsabfrage einer Filiale benachrichtigt werden (Revision und Finanzbuchhaltung; Bezirksleitungen werden immer benachrichtigt)."),
-        (QuizTake, false, "Das eigene Quiz absolvieren, die eigene Auswertung mit den richtigen Antworten ansehen und Einspruch einlegen."),
+        (LotteryStockSubmit, true, "Den täglichen Losbestand der Filiale ausfüllen (Lose je Spiel, Terminal-Verkäufe, Kassenbestand Lotto), begrenzt auf die Filialen, für die das Recht gilt. Frühere Zählungen sieht man damit nicht."),
+        (LotteryStockSubmitOwn, false, "Den täglichen Losbestand der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Frühere Zählungen sieht man damit nicht."),
+        (LotteryStockRead, true, "Die Losbestände ansehen: Zählungen der Filialen im Verlauf, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer die Filialen ihres Bezirks)."),
+        (ClosingRunOwn, false, "Den Ladenschluss einer Filiale durchführen: die Module der Filiale (Checklisten und eingebettete Formulare wie das Wechselgeld) Schritt für Schritt abarbeiten und abschließen (Rolle „Public User“; die Einschränkung auf anwesende Personen folgt)."),
+        (ClosingManageModules, false, "Die Module des Ladenschlusses pflegen (Checklisten mit Punkten, eingebettete Formulare, Reihenfolge) und je Filiale ein- oder ausblenden. Alle eingeblendeten Module sind für die Filiale Pflicht (Head Office)."),
+        (QuizTake, false,"Das eigene Quiz absolvieren, die eigene Auswertung mit den richtigen Antworten ansehen und Einspruch einlegen."),
         (QuizAssign, true, "Das ganze Quiz für einzelne Personen anstoßen (zum Beispiel wenn jemand wiederholt dasselbe falsch macht), begrenzt auf die Filialen und Personen, für die das Recht gilt."),
         (QuizReadScores, true, "Die Punktzahlen des Quiz (gesamt und je Segment, ohne die Fragen) der Mitarbeitenden ansehen, begrenzt auf die Filialen und Personen, für die das Recht gilt."),
         (QuizReadStatus, true, "Nur sehen, ob jemand das Quiz noch machen muss, überfällig ist oder fertig ist (ohne Punktzahlen), begrenzt auf die Filialen, für die das Recht gilt."),

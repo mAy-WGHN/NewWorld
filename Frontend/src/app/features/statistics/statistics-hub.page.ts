@@ -3,6 +3,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
+import { LotteryStockHistoryPage } from '../lottery-stocks/lottery-stock-history.page';
 import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
 import { CashRegisterStatisticView } from '../cash-registers/cash-register-statistic.view';
 import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
@@ -24,6 +25,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
   { id: 'logbook', label: 'Berichtsheft', requires: ['logbook:read-evaluation'] },
   { id: 'cash-registers', label: 'Kassenregister', requires: ['cashregister:read-statistics'] },
   { id: 'change-counts', label: 'Wechselgeld', requires: ['changecount:read'] },
+  { id: 'lottery-stocks', label: 'Losbestand', requires: ['lotterystock:read'] },
   { id: 'quiz', label: 'Quiz', requires: ['quiz:read-status', 'quiz:read-scores'] },
   { id: 'trainings', label: 'Schulungen', requires: ['training:read-results'] },
   { id: 'it-check', label: 'Sicherheitscheck', requires: ['itcheck:read-report'] },
@@ -35,7 +37,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -56,6 +58,9 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   }
                   @case ('change-counts') {
                     <app-change-count-history />
+                  }
+                  @case ('lottery-stocks') {
+                    <app-lottery-stock-history />
                   }
                   @case ('cash-registers') {
                     <app-cash-register-statistic />

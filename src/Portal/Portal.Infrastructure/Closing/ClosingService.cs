@@ -1,0 +1,159 @@
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Portal.Core.ChangeCounts;
+using Portal.Core.Closing;
+using Portal.Core.Logbook;
+
+namespace Portal.Infrastructure.Closing;
+
+/// <summary>A run with what the page needs: the frozen modules, the ticked points (with the time) and which embedded forms are done.</summary>
+public sealed record ClosingRunState(ClosingRunRecord Run, IReadOnlyList<ClosingSnapshotModule> Modules, IReadOnlyDictionary<Guid, DateTimeOffset> Ticked, IReadOnlySet<string> EmbeddedDone)
+{
+    public bool IsDone(ClosingSnapshotModule module) =>
+        module.Kind == ClosingRules.EmbeddedKind
+            ? module.EmbeddedKey is not null && EmbeddedDone.Contains(module.EmbeddedKey)
+            : module.Items.All(i => Ticked.ContainsKey(i.Id));
+
+    /// <summary>What is still open before the run can be completed (empty = complete it).</summary>
+    public IReadOnlyList<ClosingOpenPoint> Open() => ClosingRules.Open(Modules, Ticked.Keys.ToHashSet(), EmbeddedDone.Contains);
+}
+
+/// <summary>
+/// The closing wizard (docs/ladenschluss.md): starts the run of a store for the local day with a frozen copy of its modules, ticks points, and completes the
+/// run when everything is done. Embedded forms are done when their own data says so (the change money: counted today), so there is no second state.
+/// </summary>
+public sealed class ClosingService(PortalDbContext db, LogbookOptions options, TimeProvider time)
+{
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
+
+    public DateOnly Today() => ChangeCountRules.DayOf(time.GetUtcNow(), options.Zone);
+
+    /// <summary>The modules shown for a store, in order (empty: the store has none, no run can start).</summary>
+    public async Task<List<ClosingModuleRecord>> ModulesOfAsync(Guid storeId, CancellationToken cancellationToken)
+    {
+        var ids = db.ClosingStoreModules.Where(s => s.StoreId == storeId).Select(s => s.ModuleId);
+        return await db.ClosingModules.AsNoTracking().Include(m => m.Items).Where(m => ids.Contains(m.Id)).OrderBy(m => m.Position).ThenBy(m => m.Id).ToListAsync(cancellationToken);
+    }
+
+    /// <summary>The run of the store for today, started with the modules of the store if there is none yet. <c>null</c> if the store has no modules.</summary>
+    public async Task<ClosingRunRecord?> StartAsync(Guid storeId, Guid by, CancellationToken cancellationToken)
+    {
+        var now = time.GetUtcNow();
+        var day = Today();
+        var existing = await db.ClosingRuns.AsNoTracking().FirstOrDefaultAsync(r => r.StoreId == storeId && r.Day == day, cancellationToken);
+        if (existing is not null)
+        {
+            return existing;
+        }
+
+        var modules = await ModulesOfAsync(storeId, cancellationToken);
+        if (modules.Count == 0)
+        {
+            return null;
+        }
+
+        var snapshot = modules.Select(m => new ClosingSnapshotModule(
+            m.Id, m.Name, m.Kind, m.EmbeddedKey, [.. m.Items.OrderBy(i => i.Position).ThenBy(i => i.Id).Select(i => new ClosingSnapshotItem(i.Id, i.Title, i.Hint))])).ToList();
+        var run = new ClosingRunRecord { StoreId = storeId, Day = day, StartedAt = now, StartedBy = by, SnapshotJson = JsonSerializer.Serialize(snapshot, Json) };
+        db.ClosingRuns.Add(run);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // somebody else started the run of this store at the same moment: take theirs
+            db.Entry(run).State = EntityState.Detached;
+            return await db.ClosingRuns.AsNoTracking().FirstAsync(r => r.StoreId == storeId && r.Day == day, cancellationToken);
+        }
+
+        await db.ClosingRuns.Where(r => r.Day < day.AddDays(-ClosingRules.RetentionDays)).ExecuteDeleteAsync(cancellationToken);
+        return run;
+    }
+
+    public async Task<ClosingRunState?> StateAsync(Guid runId, CancellationToken cancellationToken)
+    {
+        var run = await db.ClosingRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
+        return run is null ? null : await StateAsync(run, cancellationToken);
+    }
+
+    public async Task<ClosingRunState> StateAsync(ClosingRunRecord run, CancellationToken cancellationToken)
+    {
+        var modules = JsonSerializer.Deserialize<List<ClosingSnapshotModule>>(run.SnapshotJson, Json) ?? [];
+        var ticked = await db.ClosingRunChecks.AsNoTracking().Where(c => c.RunId == run.Id).ToDictionaryAsync(c => c.ItemId, c => c.CheckedAt, cancellationToken);
+        var done = new HashSet<string>(StringComparer.Ordinal);
+        if (await db.ChangeCounts.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
+        {
+            done.Add(ClosingEmbeddedTypes.ChangeCount);
+        }
+
+        if (await db.LotteryStocks.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
+        {
+            done.Add(ClosingEmbeddedTypes.LotteryStock);
+        }
+
+        return new ClosingRunState(run, modules, ticked, done);
+    }
+
+    public enum TickResult { Ok, NoSuchRun, NoSuchItem, Completed }
+
+    /// <summary>Ticks or unticks a point of the frozen modules of an open run.</summary>
+    public async Task<TickResult> SetCheckedAsync(Guid runId, Guid itemId, bool isChecked, Guid by, CancellationToken cancellationToken)
+    {
+        var run = await db.ClosingRuns.AsNoTracking().FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
+        if (run is null)
+        {
+            return TickResult.NoSuchRun;
+        }
+
+        if (run.CompletedAt is not null)
+        {
+            return TickResult.Completed;
+        }
+
+        var modules = JsonSerializer.Deserialize<List<ClosingSnapshotModule>>(run.SnapshotJson, Json) ?? [];
+        if (!modules.SelectMany(m => m.Items).Any(i => i.Id == itemId))
+        {
+            return TickResult.NoSuchItem;
+        }
+
+        var existing = await db.ClosingRunChecks.FirstOrDefaultAsync(c => c.RunId == runId && c.ItemId == itemId, cancellationToken);
+        if (isChecked && existing is null)
+        {
+            db.ClosingRunChecks.Add(new ClosingRunCheckRecord { RunId = runId, ItemId = itemId, CheckedAt = time.GetUtcNow(), CheckedBy = by });
+        }
+        else if (!isChecked && existing is not null)
+        {
+            db.ClosingRunChecks.Remove(existing);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return TickResult.Ok;
+    }
+
+    /// <summary>Completes the run if nothing is open; otherwise returns what is open and changes nothing. A completed run stays as it is.</summary>
+    public async Task<(ClosingRunState State, IReadOnlyList<ClosingOpenPoint> Open)?> CompleteAsync(Guid runId, Guid by, CancellationToken cancellationToken)
+    {
+        var run = await db.ClosingRuns.FirstOrDefaultAsync(r => r.Id == runId, cancellationToken);
+        if (run is null)
+        {
+            return null;
+        }
+
+        var state = await StateAsync(run, cancellationToken);
+        if (run.CompletedAt is not null)
+        {
+            return (state, []);
+        }
+
+        var open = state.Open();
+        if (open.Count == 0)
+        {
+            run.CompletedAt = time.GetUtcNow();
+            run.CompletedBy = by;
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
+        return (state, open);
+    }
+}

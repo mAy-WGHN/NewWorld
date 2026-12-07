@@ -16,6 +16,7 @@ const MOVED: Record<string, string> = {
   'admin/access': 'manage/access',
   'admin/hr': 'manage/hr',
   checklists: 'manage/onboarding',
+  'closing-manage': 'manage/closing',
   'news-write': 'manage/news',
   'quiz-manage': 'manage/quiz',
   'trainings-manage': 'manage/trainings',
