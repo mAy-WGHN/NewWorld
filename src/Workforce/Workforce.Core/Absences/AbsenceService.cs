@@ -86,6 +86,11 @@ public sealed class AbsenceService(
         var sick = NewAbsence(employeeId, AbsenceType.Sickness, from, to, AbsenceStatus.Reported, now);
         sick.Kind = kind;
         sick.ElectronicCertificate = electronicCertificate;
+        if (electronicCertificate)
+        {
+            sick.CertificateStatus = Certificates.CertificateStatus.ElectronicPending;
+        }
+
         store.Add(sick);
 
         foreach (var vacation in existing.Where(a => a.Type == AbsenceType.Vacation && a.Status is AbsenceStatus.Requested or AbsenceStatus.Approved && a.Range.Overlaps(range)))
@@ -120,7 +125,16 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.InvalidState);
         }
 
+        if (absence.CertificateStatus == Certificates.CertificateStatus.ElectronicVerified)
+        {
+            // HR has already confirmed it: nothing changes, and it cannot be taken back.
+            return electronic ? AbsenceResult.Ok(absence) : AbsenceResult.Fail(AbsenceError.InvalidState);
+        }
+
         absence.ElectronicCertificate = electronic;
+        absence.CertificateStatus = electronic
+            ? Certificates.CertificateStatus.ElectronicPending
+            : absence.CertificateStatus == Certificates.CertificateStatus.ElectronicPending ? Certificates.CertificateStatus.Missing : absence.CertificateStatus;
         return AbsenceResult.Ok(absence);
     }
 

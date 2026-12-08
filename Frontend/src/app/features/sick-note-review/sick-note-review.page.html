@@ -33,7 +33,7 @@
 
 <div class="flex flex-col gap-2.5" role="list">
   @for (n of items(); track n.absenceId) {
-    <wghn-row-card [attention]="n.certificateStatus === 'Submitted'" data-testid="sick-row" [attr.data-id]="n.absenceId">
+    <wghn-row-card [attention]="n.certificateStatus === 'Submitted' || n.certificateStatus === 'ElectronicPending'" data-testid="sick-row" [attr.data-id]="n.absenceId">
       <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <div class="flex flex-col">
           <strong>{{ n.employeeName }}</strong>
@@ -51,10 +51,19 @@
         <mat-chip-set aria-label="Stand">
           @if (n.electronicCertificate) {
             <mat-chip data-testid="electronic-chip">eAU (DATEV)</mat-chip>
+            @if (n.certificateStatus === 'ElectronicPending' || n.certificateStatus === 'ElectronicVerified') {
+              <mat-chip data-testid="electronic-status">{{ statusLabel(n.certificateStatus) }}</mat-chip>
+            }
           } @else {
             <mat-chip>{{ statusLabel(n.certificateStatus) }}</mat-chip>
           }
         </mat-chip-set>
+        @if (canReview() && isElectronicPending(n)) {
+          <div class="flex flex-wrap items-center gap-2" data-testid="electronic-actions">
+            <button mat-flat-button type="button" data-action="verify-electronic" [disabled]="busy()" (click)="verifyElectronic(n)">In DATEV bestätigt</button>
+            <button mat-stroked-button type="button" data-action="reject-electronic" [disabled]="busy()" (click)="rejectElectronic(n)">Nicht gefunden</button>
+          </div>
+        }
         <button mat-stroked-button type="button" data-action="toggle" [attr.aria-expanded]="expanded() === n.absenceId" (click)="toggle(n)">
           {{ expanded() === n.absenceId ? 'Schließen' : 'Dokumente' }}
         </button>

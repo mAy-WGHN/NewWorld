@@ -42,9 +42,12 @@ export interface CertificateDocument {
 /** The filter "eAU" is no certificate status: it asks for the sick notes marked as eAU. */
 export const ELECTRONIC_FILTER = 'electronic';
 
+/** AU uploaded or eAU marked: in both cases HR has to decide. */
+export const WAITING_FILTER = 'Submitted,ElectronicPending';
+
 /** The filter above the list; `null` is "all". The order is the order of the buttons. */
 export const STATUS_FILTERS: readonly { value: string | null; label: string }[] = [
-  { value: 'Submitted', label: 'Wartet auf Prüfung' },
+  { value: WAITING_FILTER, label: 'Wartet auf Prüfung' },
   { value: 'Missing', label: 'AU fehlt' },
   { value: 'Rejected', label: 'Abgelehnt' },
   { value: ELECTRONIC_FILTER, label: 'eAU' },
@@ -57,6 +60,8 @@ const CERTIFICATES: Record<string, string> = {
   Submitted: 'Wartet auf Prüfung',
   Verified: 'AU geprüft',
   Rejected: 'AU abgelehnt',
+  ElectronicPending: 'eAU wartet auf Prüfung',
+  ElectronicVerified: 'eAU bestätigt',
 };
 
 export const certificateStatusLabel = (status: string): string => CERTIFICATES[status] ?? status;
@@ -70,6 +75,9 @@ export const REJECTION_REASONS: readonly { value: string; label: string }[] = [
 ];
 
 export const rejectionLabel = (reason: string | null): string => REJECTION_REASONS.find((r) => r.value === reason)?.label ?? reason ?? '';
+
+/** Whether HR still has to check the eAU the person marked (nothing was uploaded; HR looks it up in DATEV). */
+export const isElectronicPending = (note: SickNoteOverview): boolean => note.electronicCertificate && note.certificateStatus === 'ElectronicPending';
 
 /** Whether HR still has to decide on this document. */
 export const isOpenForReview = (document: CertificateDocument): boolean => document.state === 'Submitted';

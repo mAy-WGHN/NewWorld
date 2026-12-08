@@ -706,4 +706,66 @@ public sealed class CertificateEndpointTests(PostgresFixture postgres) : IClassF
         anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         without.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
+
+    // ------------------------------------------------------------------ eAU: HR checks it (DATEV)
+
+    private static string ElectronicDecision(Guid absenceId, string action) => $"/api/absences/{absenceId}/electronic-certificate/{action}";
+
+    [Fact]
+    public async Task An_electronic_certificate_waits_for_the_check_and_HR_filters_for_it()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await api.PostAbsenceAsync("/api/me/absences/sick", Erika, Sick with { ElectronicCertificate = true });
+
+        absence.CertificateStatus.ShouldBe("ElectronicPending");
+        (await api.GetAsync<PageDto<SickNoteOverviewDto>>("/api/sick-notes?certificateStatus=ElectronicPending", Hanna)).Items.Select(i => i.AbsenceId).ShouldBe([absence.Id]);
+        (await api.GetAsync<PageDto<SickNoteOverviewDto>>("/api/sick-notes?certificateStatus=Missing", Hanna)).Items.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task HR_confirms_the_electronic_certificate_and_nobody_else_can()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await api.PostAbsenceAsync("/api/me/absences/sick", Erika, Sick with { ElectronicCertificate = true });
+        var verify = ElectronicDecision(absence.Id, "verify");
+
+        (await api.SendAsync(HttpMethod.Post, verify, Erika)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await api.SendAsync(HttpMethod.Post, verify, Max)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await api.SendAsync(HttpMethod.Post, verify, null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        using var ok = await api.SendAsync(HttpMethod.Post, verify, Hanna);
+
+        ok.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await ok.Content.ReadFromJsonAsync<ElectronicDecisionDto>())!.CertificateStatus.ShouldBe("ElectronicVerified");
+        var own = (await api.GetAsync<List<AbsenceDto>>("/api/me/absences", Erika)).Single();
+        (own.CertificateStatus, own.ElectronicCertificate).ShouldBe(("ElectronicVerified", true));
+        (await api.SendAsync(HttpMethod.Post, verify, Hanna)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.SendAsync(HttpMethod.Post, ElectronicDecision(absence.Id, "reject"), Hanna)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.GetAsync<PageDto<CertificateAccessEntryDto>>($"/api/certificates/access-log?absenceId={absence.Id}", Hanna)).Items.Single().Action.ShouldBe("ElectronicVerified");
+    }
+
+    [Fact]
+    public async Task HR_rejects_the_electronic_certificate_and_the_person_is_asked_for_a_paper_one()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await api.PostAbsenceAsync("/api/me/absences/sick", Erika, Sick with { ElectronicCertificate = true });
+
+        (await api.SendAsync(HttpMethod.Post, ElectronicDecision(absence.Id, "reject"), Max)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        using var rejected = await api.SendAsync(HttpMethod.Post, ElectronicDecision(absence.Id, "reject"), Hanna);
+
+        rejected.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var own = (await api.GetAsync<List<AbsenceDto>>("/api/me/absences", Erika)).Single();
+        (own.CertificateStatus, own.ElectronicCertificate).ShouldBe(("Rejected", false));
+        (await api.OutboxAsync()).Last(m => m.MessageType == "SendNotification").Payload.ShouldContain("workforce.sick-note-certificate-rejected.employee");
+        (await api.UploadOkAsync(Own(absence.Id), Erika, Pdf, "2026-10-23", "2026-10-25")).State.ShouldBe("Submitted");
+    }
+
+    [Fact]
+    public async Task Only_a_sick_note_with_a_pending_electronic_mark_can_be_decided()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await ReportedAsync(api); // no eAU mark
+
+        (await api.SendAsync(HttpMethod.Post, ElectronicDecision(absence.Id, "verify"), Hanna)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.SendAsync(HttpMethod.Post, ElectronicDecision(Guid.NewGuid(), "verify"), Hanna)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
 }

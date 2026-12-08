@@ -58,6 +58,8 @@ const CERTIFICATES: Record<string, string> = {
   Submitted: 'AU eingereicht',
   Verified: 'AU geprüft',
   Rejected: 'AU abgelehnt',
+  ElectronicPending: 'eAU wartet auf Prüfung',
+  ElectronicVerified: 'eAU bestätigt',
 };
 
 const KINDS: Record<string, string> = { First: 'Erstkrankmeldung', FollowUp: 'Folgekrankmeldung' };
@@ -151,9 +153,9 @@ export const canUpload = (a: Absence): boolean => a.type === 'Sickness' && a.sta
 export const needsCertificate = (a: Absence): boolean =>
   a.type === 'Sickness' && a.status === 'Reported' && !a.electronicCertificate && (a.certificateStatus === 'Missing' || a.certificateStatus === 'Rejected');
 
-/** Whether the person can still mark the AU as an eAU: not while an uploaded AU waits for the check or was confirmed. */
+/** Whether the person can still mark the AU as an eAU: not while an uploaded AU waits for the check or was confirmed, nor once HR confirmed the eAU. */
 export const canMarkElectronic = (a: Absence): boolean =>
-  a.type === 'Sickness' && a.status === 'Reported' && a.certificateStatus !== 'Submitted' && a.certificateStatus !== 'Verified';
+  a.type === 'Sickness' && a.status === 'Reported' && a.certificateStatus !== 'Submitted' && a.certificateStatus !== 'Verified' && a.certificateStatus !== 'ElectronicVerified';
 
 /** The own sick notes: those that still need an AU first (apart, each note only once), the others below; newest first in both. */
 export function splitSickNotes(absences: readonly Absence[]): { attention: Absence[]; others: Absence[] } {

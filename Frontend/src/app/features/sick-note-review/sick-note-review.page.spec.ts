@@ -22,7 +22,7 @@ const doc = (over: Partial<CertificateDocument> = {}): CertificateDocument => ({
 const problem = (title: string, status = 409) => new HttpErrorResponse({ status, error: { title } });
 
 describe('SickNoteReviewPage', () => {
-  let api: Record<'list' | 'documents' | 'verify' | 'reject' | 'remove' | 'content', ReturnType<typeof vi.fn>>;
+  let api: Record<'list' | 'documents' | 'verify' | 'reject' | 'verifyElectronic' | 'rejectElectronic' | 'remove' | 'content', ReturnType<typeof vi.fn>>;
   const privileges = signal(grant('certificate:read-status', 'certificate:review', 'certificate:delete'));
   let fixture: ComponentFixture<SickNoteReviewPage>;
   let root: HTMLElement;
@@ -55,6 +55,8 @@ describe('SickNoteReviewPage', () => {
       documents: vi.fn().mockResolvedValue([doc()]),
       verify: vi.fn().mockResolvedValue({}),
       reject: vi.fn().mockResolvedValue({}),
+      verifyElectronic: vi.fn().mockResolvedValue({}),
+      rejectElectronic: vi.fn().mockResolvedValue({}),
       remove: vi.fn().mockResolvedValue(undefined),
       content: vi.fn().mockResolvedValue(new Blob(['x'], { type: 'application/pdf' })),
     };
@@ -63,7 +65,7 @@ describe('SickNoteReviewPage', () => {
   it('starts with what waits for the check, and marks it yellow', async () => {
     await create();
 
-    expect(api['list']).toHaveBeenCalledWith('Submitted', 1, 25);
+    expect(api['list']).toHaveBeenCalledWith('Submitted,ElectronicPending', 1, 25);
     const r = q('[data-testid="sick-row"]')!;
     expect(r.textContent).toContain('Erika Mustermann');
     expect(r.textContent).toContain('05.11.2026 – 07.11.2026');
@@ -79,6 +81,54 @@ describe('SickNoteReviewPage', () => {
     expect(r.querySelector('[data-testid="kind"]')!.textContent).toContain('Folgekrankmeldung');
     expect(r.querySelector('[data-testid="electronic-chip"]')!.textContent).toContain('eAU');
     expect(r.textContent).not.toContain('AU fehlt');
+  });
+
+  const electronicRow = (over: Record<string, unknown> = {}) =>
+    row({ certificateStatus: 'ElectronicPending', electronicCertificate: true, ...over });
+
+  it('shows an eAU that waits for the check as waiting, with buttons to confirm or reject it right in the row', async () => {
+    api['list'].mockResolvedValue({ items: [electronicRow()], total: 1, page: 1, pageSize: 25 });
+    await create();
+
+    const r = q('[data-testid="sick-row"]')!;
+    expect(r.classList.contains('attention')).toBe(true);
+    expect(r.querySelector('[data-testid="electronic-status"]')!.textContent).toContain('eAU wartet auf Prüfung');
+    expect(r.querySelector('[data-action="verify-electronic"]')).not.toBeNull();
+    expect(r.querySelector('[data-action="reject-electronic"]')).not.toBeNull();
+  });
+
+  it('confirms an eAU found in DATEV and loads the list again', async () => {
+    api['list'].mockResolvedValue({ items: [electronicRow()], total: 1, page: 1, pageSize: 25 });
+    await create();
+
+    await click('[data-action="verify-electronic"]');
+
+    expect(api['verifyElectronic']).toHaveBeenCalledWith('a1');
+    expect(q('[data-testid="status"]')!.textContent).toContain('eAU bestätigt');
+    expect(api['list']).toHaveBeenCalledTimes(2);
+  });
+
+  it('rejects an eAU that is not in DATEV', async () => {
+    api['list'].mockResolvedValue({ items: [electronicRow()], total: 1, page: 1, pageSize: 25 });
+    await create();
+
+    await click('[data-action="reject-electronic"]');
+
+    expect(api['rejectElectronic']).toHaveBeenCalledWith('a1');
+    expect(q('[data-testid="status"]')!.textContent).toContain('nicht gefunden');
+  });
+
+  it('offers no decision on a confirmed eAU or without the review privilege', async () => {
+    api['list'].mockResolvedValue({ items: [electronicRow({ certificateStatus: 'ElectronicVerified' })], total: 1, page: 1, pageSize: 25 });
+    await create();
+    expect(q('[data-action="verify-electronic"]')).toBeNull();
+    expect(q('[data-testid="sick-row"]')!.classList.contains('attention')).toBe(false);
+
+    TestBed.resetTestingModule();
+    privileges.set(grant('certificate:read-status'));
+    api['list'].mockResolvedValue({ items: [electronicRow()], total: 1, page: 1, pageSize: 25 });
+    await create();
+    expect(q('[data-action="verify-electronic"]')).toBeNull();
   });
 
   it('asks for the sick notes marked as eAU with the filter "eAU"', async () => {
@@ -133,7 +183,7 @@ describe('SickNoteReviewPage', () => {
 
     await click('[data-action="more"]');
 
-    expect(api['list']).toHaveBeenLastCalledWith('Submitted', 2, 25);
+    expect(api['list']).toHaveBeenLastCalledWith('Submitted,ElectronicPending', 2, 25);
     expect(root.querySelectorAll('[data-testid="sick-row"]').length).toBe(2);
     expect(q('[data-action="more"]')).toBeNull();
   });

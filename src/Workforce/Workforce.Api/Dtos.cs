@@ -100,6 +100,9 @@ public sealed record SickNoteOverviewDto(
     Guid AbsenceId, Guid EmployeeId, string EmployeeName, Guid? StoreId, DateOnly From, DateOnly? To, string CertificateStatus,
     DateOnly? CertifiedThrough, int RemindersSent, DateTimeOffset? LastReminderAt, string Kind, bool ElectronicCertificate);
 
+/// <summary>The outcome of HR's decision on an eAU: the new status of the sick note and whether the eAU mark is still set.</summary>
+public sealed record ElectronicDecisionDto(Guid AbsenceId, string CertificateStatus, bool ElectronicCertificate);
+
 public sealed record PageDto<T>(IReadOnlyList<T> Items, int Total, int Page, int PageSize);
 
 /// <summary>An entry of the certificate access log: who did what to which document, when.</summary>

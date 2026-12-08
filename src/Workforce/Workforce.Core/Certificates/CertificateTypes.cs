@@ -20,6 +20,12 @@ public enum CertificateStatus
 
     /// <summary>HR rejected the latest upload; the person has to upload again.</summary>
     Rejected = 4,
+
+    /// <summary>The person says the certificate is an eAU (in DATEV); HR has not checked it yet. Nothing to upload, no reminder.</summary>
+    ElectronicPending = 5,
+
+    /// <summary>HR confirmed that the eAU is there (found in DATEV).</summary>
+    ElectronicVerified = 6,
 }
 
 /// <summary>State of one uploaded document.</summary>
@@ -62,6 +68,12 @@ public enum CertificateAction
 
     /// <summary>HR changed the reminder rhythm (no document involved).</summary>
     RemindersChanged = 9,
+
+    /// <summary>HR confirmed an eAU (no document involved, <see cref="CertificateAccessEntry.DocumentId"/> is empty).</summary>
+    ElectronicVerified = 10,
+
+    /// <summary>HR did not find the eAU in DATEV (no document involved).</summary>
+    ElectronicRejected = 11,
 }
 
 /// <summary>The reminder rhythm HR has set (see <see cref="CertificateOptions"/> for the meaning).</summary>

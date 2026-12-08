@@ -159,6 +159,17 @@ public static class CertificateEndpoints
                     : await Decide(absenceId, documentId, user, auth, db, uow, (me, token) => service.RejectAsync(documentId, me, reason, token), ct))
             .RequireAuthorization();
 
+        // HR: confirm or reject an eAU the person marked (nothing was uploaded; HR looks it up in DATEV). Same privilege as for uploads.
+        app.MapPost("/api/absences/{absenceId:guid}/electronic-certificate/verify", (
+                Guid absenceId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
+                DecideElectronic(absenceId, user, auth, db, uow, (me, token) => service.VerifyElectronicAsync(absenceId, me, token), ct))
+            .RequireAuthorization();
+
+        app.MapPost("/api/absences/{absenceId:guid}/electronic-certificate/reject", (
+                Guid absenceId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
+                DecideElectronic(absenceId, user, auth, db, uow, (me, token) => service.RejectElectronicAsync(absenceId, me, token), ct))
+            .RequireAuthorization();
+
         // HR overview: which sick notes still lack a certificate, which are waiting for the check. Filterable; only people in the caller's reach.
         app.MapGet("/api/sick-notes", async (
                 string? certificateStatus, bool? electronic, DateOnly? from, DateOnly? to, Guid? storeId, Guid? employeeId, int? page, int? pageSize,
@@ -345,6 +356,31 @@ public static class CertificateEndpoints
 
         var result = await uow.RunAsync(() => decision(me, ct), r => r.Error == AbsenceError.None, ct);
         return result.Error == AbsenceError.None ? Results.Ok(ToDto(result.Document!, me, actorMayReview: true)) : Endpoints.Problem(result.Error);
+    }
+
+    private static async Task<IResult> DecideElectronic(
+        Guid absenceId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, WorkforceUnitOfWork uow,
+        Func<Guid, CancellationToken, Task<CertificateResult>> decision, CancellationToken ct)
+    {
+        if (Endpoints.Me(user) is not { } me)
+        {
+            return Results.Forbid();
+        }
+
+        if (await db.Absences.AsNoTracking().Where(a => a.Id == absenceId && a.Type == AbsenceType.Sickness).Select(a => (Guid?)a.EmployeeId).FirstOrDefaultAsync(ct) is not { } owner)
+        {
+            return Results.NotFound();
+        }
+
+        if (!await Endpoints.Allows(auth, user, new EmployeeResource(owner), CertificatePrivileges.Review))
+        {
+            return await Denied(auth, user, owner);
+        }
+
+        var result = await uow.RunAsync(() => decision(me, ct), r => r.Error == AbsenceError.None, ct);
+        return result.Error == AbsenceError.None
+            ? Results.Ok(new ElectronicDecisionDto(absenceId, result.Absence!.CertificateStatus.ToString(), result.Absence.ElectronicCertificate))
+            : Endpoints.Problem(result.Error);
     }
 
     /// <summary>

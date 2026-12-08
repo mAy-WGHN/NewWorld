@@ -55,7 +55,7 @@
         }
         <mat-chip>{{ statusLabel(a.status) }}</mat-chip>
         @if (a.electronicCertificate) {
-          <mat-chip data-testid="electronic-chip">eAU</mat-chip>
+          <mat-chip data-testid="electronic-chip">{{ a.certificateStatus?.startsWith('Electronic') ? certificateLabel(a.certificateStatus) : 'eAU' }}</mat-chip>
         } @else if (certificateLabel(a.certificateStatus); as cert) {
           <mat-chip>{{ cert }}</mat-chip>
         }

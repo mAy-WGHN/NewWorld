@@ -36,6 +36,16 @@ export class SickNoteReviewApi {
     return firstValueFrom(this.http.post(this.url(`/absences/${absenceId}/certificates/${documentId}/reject`), { reason }));
   }
 
+  /** HR found the eAU in DATEV. */
+  verifyElectronic(absenceId: string): Promise<unknown> {
+    return firstValueFrom(this.http.post(this.url(`/absences/${absenceId}/electronic-certificate/verify`), null));
+  }
+
+  /** HR did not find the eAU in DATEV: the person is asked for a paper AU. */
+  rejectElectronic(absenceId: string): Promise<unknown> {
+    return firstValueFrom(this.http.post(this.url(`/absences/${absenceId}/electronic-certificate/reject`), null));
+  }
+
   remove(absenceId: string, documentId: string): Promise<unknown> {
     return firstValueFrom(this.http.delete(this.url(`/absences/${absenceId}/certificates/${documentId}`)));
   }

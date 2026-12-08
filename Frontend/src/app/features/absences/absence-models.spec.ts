@@ -1,6 +1,7 @@
 import {
   Absence,
   canEnd,
+  canMarkElectronic,
   canUpload,
   canWithdraw,
   certificateLabel,
@@ -253,5 +254,20 @@ describe('validateCertificateFile', () => {
     expect(validateCertificateFile(file('au.pdf', 'application/pdf', 0))).toContain('leer oder zu groß');
     expect(validateCertificateFile(file('au.pdf', 'application/pdf', 10 * 1024 * 1024 + 1))).toContain('leer oder zu groß');
     expect(validateCertificateFile(file('au.pdf', 'application/pdf', 10 * 1024 * 1024))).toBeNull();
+  });
+});
+
+describe('electronic certificate (eAU)', () => {
+  const sickNote = (patch: Partial<Absence>) => absence({ type: 'Sickness', status: 'Reported', to: null, electronicCertificate: true, certificateStatus: 'ElectronicPending', ...patch });
+
+  it('names the states of the eAU', () => {
+    expect(certificateLabel('ElectronicPending')).toBe('eAU wartet auf Prüfung');
+    expect(certificateLabel('ElectronicVerified')).toBe('eAU bestätigt');
+  });
+
+  it('needs no AU from the person while HR checks the eAU, but can be marked and unmarked until HR confirmed it', () => {
+    expect(needsCertificate(sickNote({}))).toBe(false);
+    expect(canMarkElectronic(sickNote({}))).toBe(true);
+    expect(canMarkElectronic(sickNote({ certificateStatus: 'ElectronicVerified' }))).toBe(false);
   });
 });

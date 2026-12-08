@@ -7,9 +7,11 @@ import {
   CertificateDocument,
   REJECTION_REASONS,
   STATUS_FILTERS,
+  WAITING_FILTER,
   SickNoteOverview,
   certificateStatusLabel,
   formatSize,
+  isElectronicPending,
   isOpenForReview,
   rejectionLabel,
 } from './sick-note-review-models';
@@ -38,7 +40,7 @@ export class SickNoteReviewPage {
 
   protected readonly filters = STATUS_FILTERS;
   protected readonly reasons = REJECTION_REASONS;
-  protected readonly filter = signal<string | null>('Submitted');
+  protected readonly filter = signal<string | null>(WAITING_FILTER);
 
   protected readonly items = signal<SickNoteOverview[]>([]);
   protected readonly total = signal(0);
@@ -68,6 +70,7 @@ export class SickNoteReviewPage {
   protected readonly statusLabel = certificateStatusLabel;
   protected readonly rejectionLabel = rejectionLabel;
   protected readonly isOpenForReview = isOpenForReview;
+  protected readonly isElectronicPending = isElectronicPending;
 
   constructor() {
     void this.load();
@@ -171,6 +174,22 @@ export class SickNoteReviewPage {
       return;
     }
     await this.decide(document, () => this.api.reject(document.absenceId, document.id, current.reason), 'AU abgelehnt. Die Person wird benachrichtigt.');
+  }
+
+  /** The eAU is in DATEV: HR confirms it. */
+  protected async verifyElectronic(note: SickNoteOverview): Promise<void> {
+    await this.run(async () => {
+      await this.api.verifyElectronic(note.absenceId);
+      await this.load();
+    }, 'eAU bestätigt.');
+  }
+
+  /** The eAU was not found in DATEV: the mark is removed and the person is asked for a paper AU. */
+  protected async rejectElectronic(note: SickNoteOverview): Promise<void> {
+    await this.run(async () => {
+      await this.api.rejectElectronic(note.absenceId);
+      await this.load();
+    }, 'eAU nicht gefunden. Die Person wird benachrichtigt und kann eine AU hochladen.');
   }
 
   protected askDelete(document: CertificateDocument): void {

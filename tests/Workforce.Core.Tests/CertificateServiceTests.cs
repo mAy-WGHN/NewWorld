@@ -814,4 +814,116 @@ public class CertificateServiceTests
         (await Absences().SetElectronicCertificateAsync(sick.Id, false, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
         sick.ElectronicCertificate.ShouldBeFalse();
     }
+
+    // ------------------------------------------------------------------ eAU: HR checks it (DATEV)
+
+    private async Task<Absence> ElectronicSickNote()
+    {
+        var sick = (await Absences().ReportSickAsync(Erika, D("2026-07-15"), D("2026-07-17"), SickNoteKind.First, electronicCertificate: true, CancellationToken.None)).Absence!;
+        _messages.Sent.Clear();
+        return sick;
+    }
+
+    [Fact]
+    public async Task A_sick_note_with_the_electronic_mark_waits_for_the_check_instead_of_staying_missing()
+    {
+        var sick = await ElectronicSickNote();
+
+        sick.CertificateStatus.ShouldBe(CertificateStatus.ElectronicPending);
+    }
+
+    [Fact]
+    public async Task Marking_afterwards_waits_for_the_check_and_taking_the_mark_back_makes_it_missing_again()
+    {
+        var sick = await SickNote("2026-07-15", "2026-07-17");
+
+        await Absences().SetElectronicCertificateAsync(sick.Id, true, CancellationToken.None);
+        sick.CertificateStatus.ShouldBe(CertificateStatus.ElectronicPending);
+
+        await Absences().SetElectronicCertificateAsync(sick.Id, false, CancellationToken.None);
+        sick.CertificateStatus.ShouldBe(CertificateStatus.Missing);
+    }
+
+    [Fact]
+    public async Task HR_confirms_an_electronic_certificate_and_it_is_logged_without_a_document()
+    {
+        var sick = await ElectronicSickNote();
+
+        var result = await Service().VerifyElectronicAsync(sick.Id, Hanna, CancellationToken.None);
+
+        result.Error.ShouldBe(AbsenceError.None);
+        (sick.CertificateStatus, sick.ElectronicCertificate).ShouldBe((CertificateStatus.ElectronicVerified, true));
+        var entry = _certificates.LogEntries.ShouldHaveSingleItem();
+        (entry.Action, entry.ActorId, entry.AbsenceId, entry.EmployeeId, entry.DocumentId).ShouldBe((CertificateAction.ElectronicVerified, Hanna, sick.Id, Erika, Guid.Empty));
+    }
+
+    [Fact]
+    public async Task A_confirmed_electronic_certificate_is_never_reminded_and_cannot_be_taken_back()
+    {
+        var sick = await ElectronicSickNote();
+        await Service().VerifyElectronicAsync(sick.Id, Hanna, CancellationToken.None);
+        _time.Advance(TimeSpan.FromDays(10));
+
+        (await Service().SendRemindersAsync(CancellationToken.None)).ShouldBe(0);
+        (await Absences().SetElectronicCertificateAsync(sick.Id, false, CancellationToken.None)).Error.ShouldBe(AbsenceError.InvalidState);
+        (await Absences().SetElectronicCertificateAsync(sick.Id, true, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
+        sick.CertificateStatus.ShouldBe(CertificateStatus.ElectronicVerified);
+    }
+
+    [Fact]
+    public async Task HR_rejecting_an_electronic_certificate_removes_the_mark_notifies_without_data_and_the_reminder_follows()
+    {
+        var sick = await ElectronicSickNote();
+
+        var result = await Service().RejectElectronicAsync(sick.Id, Hanna, CancellationToken.None);
+
+        result.Error.ShouldBe(AbsenceError.None);
+        (sick.CertificateStatus, sick.ElectronicCertificate).ShouldBe((CertificateStatus.Rejected, false));
+        _certificates.LogEntries.Single().Action.ShouldBe(CertificateAction.ElectronicRejected);
+        var notification = _messages.Of<SendNotification>().Single();
+        notification.TemplateKey.ShouldBe(CertificateService.RejectedTemplate);
+        notification.RecipientEmployeeIds.ShouldBe([Erika]);
+        notification.Data.ShouldBeEmpty();
+
+        _time.Advance(TimeSpan.FromDays(3));
+        (await Service().SendRemindersAsync(CancellationToken.None)).ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task After_a_rejection_the_person_can_mark_again_or_upload_a_paper_certificate()
+    {
+        var sick = await ElectronicSickNote();
+        await Service().RejectElectronicAsync(sick.Id, Hanna, CancellationToken.None);
+
+        (await Absences().SetElectronicCertificateAsync(sick.Id, true, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
+        sick.CertificateStatus.ShouldBe(CertificateStatus.ElectronicPending);
+
+        (await Service().UploadAsync(sick.Id, Erika, Pdf, D("2026-07-15"), D("2026-07-17"), CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
+        (sick.CertificateStatus, sick.ElectronicCertificate).ShouldBe((CertificateStatus.Submitted, false));
+    }
+
+    [Fact]
+    public async Task HR_may_confirm_their_own_electronic_certificate()
+    {
+        var sick = (await Absences().ReportSickAsync(Hanna, D("2026-07-15"), D("2026-07-17"), SickNoteKind.First, electronicCertificate: true, CancellationToken.None)).Absence!;
+
+        (await Service().VerifyElectronicAsync(sick.Id, Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
+
+        sick.CertificateStatus.ShouldBe(CertificateStatus.ElectronicVerified);
+        _certificates.LogEntries.Single().ActorId.ShouldBe(Hanna);
+    }
+
+    [Fact]
+    public async Task Only_a_pending_electronic_mark_can_be_decided_and_only_once()
+    {
+        var plain = await SickNote("2026-07-20", "2026-07-21");
+        (await Service().VerifyElectronicAsync(plain.Id, Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.InvalidState);
+        (await Service().RejectElectronicAsync(plain.Id, Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.InvalidState);
+        (await Service().VerifyElectronicAsync(Guid.NewGuid(), Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.NotFound);
+
+        var electronic = await ElectronicSickNote();
+        await Service().VerifyElectronicAsync(electronic.Id, Hanna, CancellationToken.None);
+        (await Service().VerifyElectronicAsync(electronic.Id, Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.InvalidState);
+        (await Service().RejectElectronicAsync(electronic.Id, Hanna, CancellationToken.None)).Error.ShouldBe(AbsenceError.InvalidState);
+    }
 }

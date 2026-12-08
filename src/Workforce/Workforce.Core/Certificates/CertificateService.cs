@@ -196,6 +196,57 @@ public sealed class CertificateService(
         return CertificateResult.Ok(document, absence);
     }
 
+    /// <summary>
+    /// HR confirms that the eAU the person marked is there (found in DATEV). Only for a sick note whose mark waits for the check;
+    /// HR may also decide on their own eAU. No document is involved, the decision is logged with an empty document id.
+    /// </summary>
+    public async Task<CertificateResult> VerifyElectronicAsync(Guid absenceId, Guid reviewerId, CancellationToken cancellationToken)
+    {
+        var (error, absence) = await PendingElectronicAsync(absenceId, cancellationToken);
+        if (absence is null)
+        {
+            return CertificateResult.Fail(error);
+        }
+
+        var now = time.GetUtcNow();
+        absence.CertificateStatus = CertificateStatus.ElectronicVerified;
+        LogElectronic(absence, CertificateAction.ElectronicVerified, reviewerId, now);
+        return new CertificateResult(AbsenceError.None, Absence: absence);
+    }
+
+    /// <summary>
+    /// HR did not find the eAU in DATEV: the mark is removed, the status is "rejected" (the person is reminded like after a rejected upload and
+    /// can upload a paper certificate) and the person is told, without data.
+    /// </summary>
+    public async Task<CertificateResult> RejectElectronicAsync(Guid absenceId, Guid reviewerId, CancellationToken cancellationToken)
+    {
+        var (error, absence) = await PendingElectronicAsync(absenceId, cancellationToken);
+        if (absence is null)
+        {
+            return CertificateResult.Fail(error);
+        }
+
+        var now = time.GetUtcNow();
+        absence.ElectronicCertificate = false;
+        absence.CertificateStatus = CertificateStatus.Rejected;
+        LogElectronic(absence, CertificateAction.ElectronicRejected, reviewerId, now);
+        Notify(RejectedTemplate, [absence.EmployeeId], absence, $"{absence.Id}:electronic-rejected:{now.UtcTicks}", now);
+        return new CertificateResult(AbsenceError.None, Absence: absence);
+    }
+
+    private async Task<(AbsenceError Error, Absence? Absence)> PendingElectronicAsync(Guid absenceId, CancellationToken cancellationToken)
+    {
+        if (await absences.GetAsync(absenceId, cancellationToken) is not { } absence)
+        {
+            return (AbsenceError.NotFound, null);
+        }
+
+        // Unlike an uploaded file, the eAU is only looked up in DATEV: HR may confirm their own (a sick head of HR has nobody else).
+        return absence is { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported, ElectronicCertificate: true, CertificateStatus: CertificateStatus.ElectronicPending }
+            ? (AbsenceError.None, absence)
+            : (AbsenceError.InvalidState, null);
+    }
+
     // ------------------------------------------------------------------ deleting
 
     /// <summary>
@@ -437,6 +488,18 @@ public sealed class CertificateService(
             AbsenceId = document.AbsenceId,
             DocumentId = document.Id,
             EmployeeId = document.EmployeeId,
+        });
+
+    private void LogElectronic(Absence absence, CertificateAction action, Guid actorId, DateTimeOffset now) =>
+        certificates.Log(new CertificateAccessEntry
+        {
+            Id = Guid.CreateVersion7(now),
+            At = now,
+            ActorId = actorId,
+            Action = action,
+            AbsenceId = absence.Id,
+            DocumentId = Guid.Empty,
+            EmployeeId = absence.EmployeeId,
         });
 
     private void Notify(string templateKey, IReadOnlyList<Guid> recipients, Absence absence, string idempotencyKey, DateTimeOffset now) =>

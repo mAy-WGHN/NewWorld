@@ -832,9 +832,11 @@ public class AbsenceServiceTests
 
         (await Service().SetElectronicCertificateAsync(sick.Id, true, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
         sick.ElectronicCertificate.ShouldBeTrue();
+        sick.CertificateStatus.ShouldBe(Certificates.CertificateStatus.ElectronicPending);
         (await Service().SetElectronicCertificateAsync(sick.Id, false, CancellationToken.None)).Error.ShouldBe(AbsenceError.None);
 
         sick.ElectronicCertificate.ShouldBeFalse();
+        sick.CertificateStatus.ShouldBe(Certificates.CertificateStatus.Missing);
         sick.Version.ShouldBe(1);
         _messages.Sent.ShouldBeEmpty(); // not part of what goes to BC
     }
