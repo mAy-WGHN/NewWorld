@@ -206,6 +206,9 @@ describe('StoreKeysPage', () => {
     await click(q('[data-action="confirm-hand-over"]'));
     expect(api.handOver).toHaveBeenCalledWith('k1', 'b');
     expect(root.textContent).toContain('sobald Ben Beispiel den Erhalt bestätigt');
+    expect(q('[data-testid="key-animation"]')).not.toBeNull();
+    await click(q('[data-testid="key-animation"]'));
+    expect(q('[data-testid="key-animation"]')).toBeNull();
     expect(q('[data-testid="hand-over-box"]')).toBeNull();
   });
 

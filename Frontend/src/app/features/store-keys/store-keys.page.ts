@@ -4,6 +4,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { KeyPersonPicker } from '../store-registers/person-picker';
+import { KeyHandoverAnimation } from './key-handover-animation';
 import { StoreKey, StoreKeyApi, StoreKeyIncoming, StoreKeyMine, StoreKeyPersonHit, StoreKeyTransfer, transferText } from '../store-registers/store-key.api';
 
 /**
@@ -13,7 +14,7 @@ import { StoreKey, StoreKeyApi, StoreKeyIncoming, StoreKeyMine, StoreKeyPersonHi
  */
 @Component({
   selector: 'app-store-keys',
-  imports: [...PAGE_UI, KeyPersonPicker, DatePipe],
+  imports: [...PAGE_UI, KeyPersonPicker, KeyHandoverAnimation, DatePipe],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Mein Bereich</p>
     <wghn-page-head title="Schlüssel" />
@@ -23,6 +24,10 @@ import { StoreKey, StoreKeyApi, StoreKeyIncoming, StoreKeyMine, StoreKeyPersonHi
     </p>
 
     <wghn-action-messages [state]="action" />
+
+    @if (handoverAnimation()) {
+      <app-key-handover-animation (closed)="handoverAnimation.set(false)" />
+    }
 
     @if (mine(); as m) {
       @if (m.incoming.length > 0) {
@@ -201,6 +206,8 @@ export class StoreKeysPage {
   protected readonly all = signal<StoreKey[] | null>(null);
   protected readonly ownStore = signal<StoreKey[] | null>(null);
   protected readonly handingOver = signal<string | null>(null);
+  /** The pop-up animation after a handover was started. */
+  protected readonly handoverAnimation = signal(false);
   protected readonly recipient = signal<StoreKeyPersonHit | null>(null);
   protected readonly storeFilter = signal('');
   protected readonly historyOf = signal<string | null>(null);
@@ -267,6 +274,7 @@ export class StoreKeysPage {
     }, `Die Übergabe von „${key.name}“ an ${to.name} ist angestoßen. Sie wirkt, sobald ${to.name} den Erhalt bestätigt.`);
     if (done) {
       this.stopHandOver();
+      this.handoverAnimation.set(true);
     }
   }
 

@@ -53,6 +53,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Meine Abwesenheiten', path: '/absences', requires: ['absence:read-own', 'absence:create-own'] },
       { label: 'Arbeitszeitkonto', path: '/working-time', requires: ['workingtime:read-own'] },
       { label: 'Meine Karte', path: '/employee-card', requires: ['employee:read-own'] },
+      { label: 'Schlüssel', path: '/store-keys', requires: ['storekey:handover-own', 'storekey:read'] },
     ],
   },
   {

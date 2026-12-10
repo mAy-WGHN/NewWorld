@@ -113,6 +113,7 @@ describe('HomePage', () => {
     expect(links()).toContain('FAQ');
     expect(links()).not.toContain('Genehmigungen');
     expect(links()).not.toContain('Arbeitszeitkonto');
+    expect(links()).not.toContain('Schlüssel');
   });
 
   it('offers Berichtsheft and Kassenregister only with their privileges', async () => {
