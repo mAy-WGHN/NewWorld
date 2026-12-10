@@ -68,6 +68,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Quiz.QuizReminderService>();
         services.AddHostedService<Quiz.QuizAssignmentBackgroundService>();
         services.AddScoped<CashRegisters.CashRegisterNotifier>();
+        services.AddScoped<StoreKeys.StoreKeyNotifier>();
         services.AddScoped<ChangeCounts.ChangeCountNotifier>();
         services.AddScoped<ChangeCounts.ChangeCountService>();
         services.AddScoped<LotteryStocks.LotteryStockService>();

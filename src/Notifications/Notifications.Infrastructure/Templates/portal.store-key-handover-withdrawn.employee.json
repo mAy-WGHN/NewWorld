@@ -1,0 +1,17 @@
+{
+  "key": "portal.store-key-handover-withdrawn.employee",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Schlüsselübergabe zurückgenommen",
+    "body": "Eine Schlüsselübergabe an Sie wurde zurückgenommen. Sie müssen nichts bestätigen."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

@@ -24,6 +24,7 @@
         "lotterystock:submit-own",
         "moneycount:submit-own",
         "closing:run-own",
+        "storekey:handover-own",
         "absence:read-team-own"
       ]
     },
@@ -79,7 +80,8 @@
         "itcheck:submit",
         "training:read-results",
         "closing:manage-modules",
-        "storeregister:manage"
+        "storeregister:manage",
+        "storekey:read"
       ]
     },
     {
@@ -99,6 +101,7 @@
         "logbook:write",
         "cashregister:read",
         "cashregister:record",
+        "storekey:read",
         "quiz:read-status",
         "logbook:read-evaluation"
       ]
@@ -119,6 +122,7 @@
         "preference:update-own",
         "logbook:review",
         "cashregister:read",
+        "storekey:read",
         "quiz:read-status",
         "storefolder:read",
         "logbook:read-evaluation",
@@ -144,6 +148,7 @@
         "cashregister:read",
         "cashregister:manage-reminders",
         "storeregister:manage",
+        "storekey:read",
         "quiz:read-status",
         "storefolder:read",
         "storefolder:manage",

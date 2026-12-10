@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 import { ConfigService } from '../../core/config';
+import { StoreKey } from './store-key.api';
 
 interface Envelope<T> {
   success: boolean;
@@ -31,6 +32,8 @@ export interface StoreRegisterStore {
 export interface StoreRegisterList {
   stores: StoreRegisterStore[];
   items: StoreRegister[];
+  /** The digital keys with their holders (decision 67). */
+  keys: StoreKey[];
 }
 
 export const MAX_NAME_LENGTH = 100;

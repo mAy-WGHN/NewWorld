@@ -15,7 +15,8 @@ public sealed record StoreRegisterStoreDto(Guid Id, string Number, string Name);
 /// <summary><c>Kind</c>: <c>register</c> or <c>keybox</c>.</summary>
 public sealed record StoreRegisterDto(Guid Id, Guid StoreId, string StoreNumber, string StoreName, string Name, string Kind, bool Active);
 
-public sealed record StoreRegisterListDto(IReadOnlyList<StoreRegisterStoreDto> Stores, IReadOnlyList<StoreRegisterDto> Items);
+/// <summary><c>Items</c>: the cash registers and key boxes; <c>Keys</c>: the digital keys with their holders (decision 67, own table, no seal and no count).</summary>
+public sealed record StoreRegisterListDto(IReadOnlyList<StoreRegisterStoreDto> Stores, IReadOnlyList<StoreRegisterDto> Items, IReadOnlyList<Portal.Api.StoreKeys.StoreKeyDto> Keys);
 
 /// <summary>Creating: store, name and kind (<c>register</c> or <c>keybox</c>); the kind is fixed afterwards.</summary>
 public sealed record CreateStoreRegisterRequest(Guid? StoreId, string? Name, string? Kind);
@@ -37,7 +38,7 @@ public static class StoreRegisterEndpoints
     {
         var manage = AppPolicies.Privilege(PortalPrivileges.StoreRegisterManage);
 
-        app.MapGet("/api/store-registers", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/store-registers", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.StoreRegisterManage);
                 var stores = await StoresInReachAsync(reach, db, ct);
@@ -52,7 +53,8 @@ public static class StoreRegisterEndpoints
                 var rows = await query.ToListAsync(ct);
                 return Answer.Ok(new StoreRegisterListDto(
                     [.. stores.Select(s => new StoreRegisterStoreDto(s.StoreId, s.StoreNumber, s.Name))],
-                    [.. rows.OrderBy(r => byStore[r.StoreId].StoreNumber, StringComparer.Ordinal).ThenBy(r => r.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => ToDto(r, byStore[r.StoreId]))]));
+                    [.. rows.OrderBy(r => byStore[r.StoreId].StoreNumber, StringComparer.Ordinal).ThenBy(r => r.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => ToDto(r, byStore[r.StoreId]))],
+                    await Portal.Api.StoreKeys.StoreKeyEndpoints.ForStoresAsync(db, ids, storeId, clock, ct)));
             })
             .RequireAuthorization(manage);
 
@@ -178,7 +180,7 @@ public static class StoreRegisterEndpoints
     }
 
     /// <summary>The store must be in reach (403), exist (404) and be open (422).</summary>
-    private static async Task<Portal.Infrastructure.Messaging.StoreRecord> EnsureStoreAsync(Guid storeId, PrivilegeReach? reach, PortalDbContext db, CancellationToken ct)
+    internal static async Task<Portal.Infrastructure.Messaging.StoreRecord> EnsureStoreAsync(Guid storeId, PrivilegeReach? reach, PortalDbContext db, CancellationToken ct)
     {
         if (reach is null || (!reach.Unrestricted && !reach.StoreIds.Contains(storeId)))
         {

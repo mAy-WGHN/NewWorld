@@ -145,6 +145,13 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         await db.ClosingRuns.Where(r => r.CompletedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.CompletedBy, Guid.Empty), cancellationToken);
         await db.ClosingRunSignatures.Where(s => s.SignedBy == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ClosingRunChecks.Where(c => c.CheckedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedBy, Guid.Empty), cancellationToken);
+        // digital keys: the key stays (it belongs to the store) but nobody holds it any more; open handovers with the person are void; the person is no longer named in the steps
+        await db.StoreKeys.Where(k => k.HolderId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(k => k.HolderId, (Guid?)null).SetProperty(k => k.HolderSince, (DateTimeOffset?)null), cancellationToken);
+        await db.StoreKeyTransfers.Where(t => t.Status == Portal.Core.StoreKeys.StoreKeyTransferStatus.Pending && (t.FromId == message.EmployeeId || t.ToId == message.EmployeeId))
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, Portal.Core.StoreKeys.StoreKeyTransferStatus.Cancelled), cancellationToken);
+        await db.StoreKeyTransfers.Where(t => t.FromId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.FromId, (Guid?)Guid.Empty), cancellationToken);
+        await db.StoreKeyTransfers.Where(t => t.ToId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.ToId, Guid.Empty), cancellationToken);
+        await db.StoreKeyTransfers.Where(t => t.RequestedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.RequestedBy, Guid.Empty), cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
         foreach (var image in itImages)
         {

@@ -43,6 +43,11 @@ public static class PortalPrivileges
     /// <summary>Filialen verwalten (decision 66): the cash registers and key boxes of a store (master data, not from BC). Scopable by store.</summary>
     public const string StoreRegisterManage = "storeregister:manage";
 
+    /// <summary>Digital keys (decision 67): everybody hands over and confirms their own keys; the privilege to read shows who holds which key (scopable by store). Maintaining the keys needs <see cref="StoreRegisterManage"/>.</summary>
+    public const string StoreKeyHandoverOwn = "storekey:handover-own";
+
+    public const string StoreKeyRead = "storekey:read";
+
     public const string CashRegisterReadStatistics = "cashregister:read-statistics";
     public const string CashRegisterManageReminders = "cashregister:manage-reminders";
 
@@ -147,7 +152,9 @@ public static class PortalPrivileges
         (CashRegisterRead, true, "Das Kassenregister ansehen: die Kassen der Filialen mit Versiegelung, letzter Erfassung und die Filialhistorie, begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterRecord, true, "Das Siegel einer Kasse oder eines Schlüsselbehälters anbringen, erneuern und das Siegel aufheben (die Kasse als nicht versiegelt vermerken), begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterReadStatistics, true, "Die Statistik des Kassenregisters im Bereich „Statistik“ ansehen: je Filiale versiegelte und nicht versiegelte Kassen, seit wann Kassen nicht versiegelt sind, und wie oft im Monat Siegel angebracht oder aufgehoben wurden, begrenzt auf die Filialen, für die das Recht gilt (Bezirksleitungen sehen immer ihren Bezirk)."),
-        (StoreRegisterManage, true, "Unter „Verwalten“ pflegen, welche Kassen (mit Namen) und welchen Schlüsselbehälter eine Filiale hat: anlegen, umbenennen und deaktivieren, begrenzt auf die Filialen, für die das Recht gilt. Siegel, Wechselgeld und Geldzählung richten sich danach."),
+        (StoreRegisterManage, true, "Unter „Verwalten“ pflegen, welche Kassen (mit Namen) und welchen Schlüsselbehälter eine Filiale hat und welche digitalen Schlüssel (mit Besitzer): anlegen, umbenennen, deaktivieren und den Besitzer eines Schlüssels festlegen, begrenzt auf die Filialen, für die das Recht gilt. Siegel, Wechselgeld und Geldzählung richten sich danach."),
+        (StoreKeyHandoverOwn, false, "Die eigenen digitalen Schlüssel der Filiale ansehen, einen Schlüssel zusammen mit dem echten Schlüssel an eine andere Person übergeben, eine eigene Übergabe zurücknehmen und den Erhalt eines übergebenen Schlüssels bestätigen oder ablehnen (Rolle „Public User“)."),
+        (StoreKeyRead, true, "Ansehen, wer welchen Schlüssel einer Filiale gerade hat, und die Übergaben eines Schlüssels nachverfolgen, begrenzt auf die Filialen, für die das Recht gilt."),
         (CashRegisterManageReminders, false, "Die tägliche Erinnerung an nicht versiegelte Kassen pflegen: ein oder aus und die Uhrzeit (Bezirksleitungen werden immer erinnert; der Text läuft über die Textpflege der Personalabteilung)."),
         (ChangeCountSubmit, true, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Filiale ausfüllen (Anzahl der Rollen je Münzwert und sonstiges Bargeld), begrenzt auf die Filialen, für die das Recht gilt. Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),
         (ChangeCountSubmitOwn, false, "Die tägliche Wechselgeld-Bestandsabfrage der eigenen Hauptfiliale ausfüllen (Rolle „Public User“: jede Person einer Filiale). Die abgegebenen Werte und frühere Zählungen sieht man damit nicht."),

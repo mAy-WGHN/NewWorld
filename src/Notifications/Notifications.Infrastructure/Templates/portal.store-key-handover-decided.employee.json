@@ -1,0 +1,17 @@
+{
+  "key": "portal.store-key-handover-decided.employee",
+  "mandatory": true,
+  "placeholders": {},
+  "inApp": {
+    "title": "Schlüsselübergabe beantwortet",
+    "body": "Eine Schlüsselübergabe von Ihnen wurde beantwortet. Unter „Schlüssel“ sehen Sie, wer den Schlüssel jetzt hat."
+  },
+  "push": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Öffnen, um die Mitteilung zu lesen."
+  },
+  "email": {
+    "title": "Neue Mitteilung im Portal",
+    "body": "Es liegt eine neue Mitteilung für Sie im Portal bereit."
+  }
+}

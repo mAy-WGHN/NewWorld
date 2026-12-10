@@ -2,6 +2,7 @@ import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MAX_NAME_LENGTH, StoreRegister, StoreRegisterApi, StoreRegisterList, kindName, nameProblem } from './store-register.api';
+import { StoreKey, StoreKeyApi } from './store-key.api';
 import { StoreRegistersPage } from './store-registers.page';
 
 const entry = (patch: Partial<StoreRegister>): StoreRegister => ({
@@ -15,7 +16,20 @@ const entry = (patch: Partial<StoreRegister>): StoreRegister => ({
   ...patch,
 });
 
-const listOf = (items: StoreRegister[], stores = [{ id: 's1', number: '017', name: 'Augsburg' }]): StoreRegisterList => ({ stores, items });
+const keyOf = (patch: Partial<StoreKey>): StoreKey => ({
+  id: 'dk1',
+  storeId: 's1',
+  storeNumber: '017',
+  storeName: 'Augsburg',
+  name: 'Ladenschlüssel',
+  active: true,
+  holder: { id: 'p1', name: 'Erika Mustermann', left: false },
+  holderSince: '2026-12-01T08:00:00Z',
+  pending: null,
+  ...patch,
+});
+
+const listOf = (items: StoreRegister[], stores = [{ id: 's1', number: '017', name: 'Augsburg' }], keys: StoreKey[] = []): StoreRegisterList => ({ stores, items, keys });
 
 describe('store register helpers', () => {
   it('names the kinds in German', () => {
@@ -70,6 +84,7 @@ describe('StoreRegisterApi', () => {
 
 describe('StoreRegistersPage', () => {
   let api: Record<'list' | 'create' | 'update', ReturnType<typeof vi.fn>>;
+  let keyApi: Record<'create' | 'update' | 'assign' | 'people', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<StoreRegistersPage>;
   let root: HTMLElement;
 
@@ -93,7 +108,7 @@ describe('StoreRegistersPage', () => {
   };
 
   async function create(): Promise<void> {
-    TestBed.configureTestingModule({ providers: [{ provide: StoreRegisterApi, useValue: api }] });
+    TestBed.configureTestingModule({ providers: [{ provide: StoreRegisterApi, useValue: api }, { provide: StoreKeyApi, useValue: keyApi }] });
     fixture = TestBed.createComponent(StoreRegistersPage);
     root = fixture.nativeElement as HTMLElement;
     await settle();
@@ -104,6 +119,12 @@ describe('StoreRegistersPage', () => {
       list: vi.fn().mockResolvedValue(listOf([entry({ id: 'e2', name: 'Kasse 2' }), entry({ id: 'e1' }), entry({ id: 'k1', name: 'Schlüsselbehälter', kind: 'keybox' })])),
       create: vi.fn().mockResolvedValue(entry({})),
       update: vi.fn().mockResolvedValue(entry({})),
+    };
+    keyApi = {
+      create: vi.fn().mockResolvedValue(keyOf({})),
+      update: vi.fn().mockResolvedValue(keyOf({})),
+      assign: vi.fn().mockResolvedValue(keyOf({})),
+      people: vi.fn().mockResolvedValue([{ id: 'b', name: 'Ben Beispiel' }]),
     };
   });
 
@@ -157,7 +178,7 @@ describe('StoreRegistersPage', () => {
   it('offers the key box only while the store has no active one, and adds it when chosen', async () => {
     api.list.mockResolvedValue(listOf([entry({})]));
     await create();
-    expect(all('[data-testid="new-kind"] option').map((o) => (o as HTMLOptionElement).value)).toEqual(['register', 'keybox']);
+    expect(all('[data-testid="new-kind"] option').map((o) => (o as HTMLOptionElement).value)).toEqual(['register', 'keybox', 'key']);
 
     await type('[data-testid="new-name"]', 'Schlüsselbehälter');
     await type('[data-testid="new-kind"]', 'keybox', 'change');
@@ -168,7 +189,7 @@ describe('StoreRegistersPage', () => {
   it('does not offer a second key box and says why', async () => {
     await create();
 
-    expect(all('[data-testid="new-kind"] option').map((o) => (o as HTMLOptionElement).value)).toEqual(['register']);
+    expect(all('[data-testid="new-kind"] option').map((o) => (o as HTMLOptionElement).value)).toEqual(['register', 'key']);
     expect(q('[data-testid="keybox-hint"]')!.textContent).toContain('nur einen');
   });
 
@@ -176,7 +197,7 @@ describe('StoreRegistersPage', () => {
     api.list.mockResolvedValue(listOf([entry({ id: 'k1', name: 'Alt', kind: 'keybox', active: false })]));
     await create();
 
-    expect(all('[data-testid="new-kind"] option')).toHaveLength(2);
+    expect(all('[data-testid="new-kind"] option')).toHaveLength(3);
     expect(q('[data-testid="keybox-hint"]')).toBeNull();
   });
 
@@ -239,5 +260,89 @@ describe('StoreRegistersPage', () => {
     api.list.mockRejectedValue(new HttpErrorResponse({ status: 403, error: { success: false, message: 'Keine Berechtigung.', errors: [] } }));
     await create();
     expect(q('[data-testid="error"]')!.textContent).toContain('Keine Berechtigung');
+  });
+
+  // ------------------------------------------------------------------ digital keys (decision 67)
+
+  it('lists the digital keys of the chosen store with holder, waiting handover and a warning for a holder who has left', async () => {
+    api.list.mockResolvedValue(
+      listOf([entry({})], undefined, [
+        keyOf({}),
+        keyOf({ id: 'dk2', name: 'Hintertür', holder: { id: 'p2', name: 'Ben Beispiel', left: true }, pending: { id: 't1', toId: 'p3', toName: 'Rita Revisorin', requestedAt: 'x' } }),
+        keyOf({ id: 'dk3', name: 'Reserve', holder: null, holderSince: null, active: false }),
+        keyOf({ id: 'dkx', storeId: 's2', name: 'Andere Filiale' }),
+      ]),
+    );
+    await create();
+
+    expect(all('[data-testid="key-name"]').map((x) => x.textContent!.trim())).toEqual(['Hintertür', 'Ladenschlüssel', 'Reserve']);
+    const holders = all('[data-testid="key-holder"]').map((x) => x.textContent!.replace(/\s+/g, ' '));
+    expect(holders[1]).toContain('Hat Erika Mustermann seit 01.12.2026');
+    expect(holders[0]).toContain('Übergabe an Rita Revisorin wartet auf Bestätigung');
+    expect(q('[data-testid="key-left"]')!.textContent).toContain('zurückholen');
+    expect(holders[2]).toContain('Niemand hat diesen Schlüssel');
+    expect(all('[data-testid="key-status"]').map((x) => x.textContent!.trim())).toEqual(['Aktiv', 'Aktiv', 'Deaktiviert']);
+  });
+
+  it('says so when a store has no digital key', async () => {
+    await create();
+
+    expect(q('[data-testid="no-keys"]')!.textContent).toContain('noch kein Schlüssel');
+  });
+
+  it('adds a digital key as the third kind, with the holder that was searched for', async () => {
+    await create();
+
+    await type('[data-testid="new-name"]', ' Ladenschlüssel ');
+    await type('[data-testid="new-kind"]', 'key', 'change');
+    await type('[data-testid="person-search"]', 'be');
+    await click(q('[data-action="person-search"]'));
+    await click(q('[data-testid="person-hit"]'));
+    expect(q('[data-testid="new-holder-name"]')!.textContent).toContain('Ben Beispiel');
+    await click(q('[data-testid="create-save"]'));
+
+    expect(keyApi.people).toHaveBeenCalledWith('be', true);
+    expect(keyApi.create).toHaveBeenCalledWith('s1', 'Ladenschlüssel', 'b');
+    expect(api.create).not.toHaveBeenCalled();
+    expect(api.list).toHaveBeenCalledTimes(2);
+    expect(q('[data-testid="status"]')!.textContent).toContain('Ladenschlüssel');
+  });
+
+  it('adds a digital key without a holder', async () => {
+    await create();
+
+    await type('[data-testid="new-name"]', 'Reserve');
+    await type('[data-testid="new-kind"]', 'key', 'change');
+    await click(q('[data-testid="create-save"]'));
+
+    expect(keyApi.create).toHaveBeenCalledWith('s1', 'Reserve', undefined);
+  });
+
+  it('assigns the holder at once from the list of keys', async () => {
+    api.list.mockResolvedValue(listOf([entry({})], undefined, [keyOf({})]));
+    await create();
+
+    await click(q('[data-action="key-assign"]'));
+    await type('[data-testid="person-search"]', 'be');
+    await click(q('[data-action="person-search"]'));
+    await click(q('[data-testid="person-hit"]'));
+
+    expect(keyApi.assign).toHaveBeenCalledWith('dk1', 'b');
+    expect(q('[data-testid="key-assign-box"]')).toBeNull();
+    expect(q('[data-testid="status"]')!.textContent).toContain('Ben Beispiel hat jetzt „Ladenschlüssel“');
+  });
+
+  it('renames and deactivates a digital key', async () => {
+    api.list.mockResolvedValue(listOf([entry({})], undefined, [keyOf({})]));
+    await create();
+
+    await click(q('[data-action="key-rename"]'));
+    await type('[data-testid="key-rename-name"]', 'Hauptschlüssel');
+    await click(q('[data-testid="key-rename-save"]'));
+    expect(keyApi.update).toHaveBeenCalledWith('dk1', { name: 'Hauptschlüssel' });
+
+    await click(q('[data-action="key-toggle"]'));
+    expect(keyApi.update).toHaveBeenCalledWith('dk1', { active: false });
+    expect(q('[data-testid="status"]')!.textContent).toContain('deaktiviert');
   });
 });

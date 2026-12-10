@@ -5,6 +5,7 @@ using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.ChangeCounts;
 using Portal.Infrastructure.LotteryStocks;
 using Portal.Infrastructure.MoneyCounts;
+using Portal.Infrastructure.StoreKeys;
 using Portal.Infrastructure.Closing;
 using Portal.Infrastructure.Faqs;
 using Portal.Infrastructure.Logbook;
@@ -50,6 +51,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<LogbookReminderSettingsRecord> LogbookReminderSettings => Set<LogbookReminderSettingsRecord>();
     public DbSet<CashRegisterRecord> CashRegisters => Set<CashRegisterRecord>();
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
+    public DbSet<StoreKeyRecord> StoreKeys => Set<StoreKeyRecord>();
+    public DbSet<StoreKeyTransferRecord> StoreKeyTransfers => Set<StoreKeyTransferRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
     public DbSet<ChangeCountRecord> ChangeCounts => Set<ChangeCountRecord>();
     public DbSet<LotteryStockRecord> LotteryStocks => Set<LotteryStockRecord>();
@@ -713,6 +716,27 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(e => e.RegisterName).HasMaxLength(100);
             b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
             b.HasIndex(e => new { e.StoreId, e.At });
+        });
+        modelBuilder.Entity<StoreKeyRecord>(b =>
+        {
+            b.ToTable("store_keys");
+            b.HasKey(k => k.Id);
+            b.Property(k => k.Id).ValueGeneratedNever();
+            b.Property(k => k.Name).HasMaxLength(100);
+            b.Property(k => k.IsActive).HasDefaultValue(true);
+            b.HasIndex(k => new { k.StoreId, k.Name }).IsUnique();
+            b.HasIndex(k => k.HolderId);
+        });
+        modelBuilder.Entity<StoreKeyTransferRecord>(b =>
+        {
+            b.ToTable("store_key_transfers");
+            b.HasKey(t => t.Id);
+            b.Property(t => t.Id).ValueGeneratedNever();
+            b.Property(t => t.Status).HasConversion<string>().HasMaxLength(20);
+            b.HasIndex(t => new { t.KeyId, t.RequestedAt });
+            b.HasIndex(t => t.ToId);
+            // one open handover per key: the database keeps it even when two requests meet
+            b.HasIndex(t => t.KeyId).IsUnique().HasFilter("status = 'Pending'");
         });
         modelBuilder.Entity<FaqRecord>(b =>
         {
