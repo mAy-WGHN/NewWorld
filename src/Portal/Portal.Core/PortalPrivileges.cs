@@ -125,6 +125,14 @@ public static class PortalPrivileges
 
     public const string ItCheckReadReport = "itcheck:read-report";
 
+    /// <summary>Spesenabrechnung (decision 68): only people who travel for the company (not in the role "Public User"); the lists (kinds of expense, currencies) are maintained by the Head Office.</summary>
+    public const string ExpenseSubmit = "expense:submit";
+
+    public const string ExpenseManageLists = "expense:manage-lists";
+
+    /// <summary>The statistic of the expense statements for the finance and payroll accounting: every month of every person, as PDF and Excel (not scopable).</summary>
+    public const string ExpenseReadStatistics = "expense:read-statistics";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -192,6 +200,9 @@ public static class PortalPrivileges
         (ItCheckSubmit, false, "Den monatlichen IT-Sicherheitscheck bestätigen (Virenscan und Updates durchgeführt, ob etwas aufgefallen ist), zwei Screenshots hochladen und den eigenen Verlauf sehen. Für die Rollen des Head Office."),
         (ItCheckManage, false, "Den IT-Sicherheitscheck verwalten: alle Bestätigungen und Screenshots sehen, Meldungen mit Aufmerksamkeit bearbeiten, Erinnerungen einstellen und den Monatsbericht als PDF exportieren (IT)."),
         (OfficeHoursManage, false, "Die Abteilungen der Sprechstunden anlegen und pflegen: Name, die Rolle, deren Inhaber die Sprechstunden anbieten und beantworten, und die Themenbereiche mit ihren Zuständigen."),
+        (ExpenseSubmit, false, "Die eigene Spesenabrechnung führen: Ausgaben mit Datum, Beschreibung, Art, Betrag und Währung erfassen, die Monatsübersicht je Währung ansehen und als PDF exportieren. Für Personen, die unterwegs Auslagen haben (z. B. Springer, Bezirksleitung); jede Person sieht nur die eigenen Ausgaben."),
+        (ExpenseManageLists, false, "Unter „Verwalten“ die Auswahllisten der Spesenabrechnung pflegen: die Arten der Ausgabe und die Währungen anlegen, umbenennen, aktivieren und deaktivieren."),
+        (ExpenseReadStatistics, false, "Die Statistik der Spesenabrechnungen im Bereich „Statistik“ ansehen (Finanz- und Lohnbuchhaltung): je Monat alle Personen mit ihren Summen je Währung, und die Monatsabrechnung jeder Person als PDF und als Excel-Datei laden. Man sieht damit auch die Beschreibungen der Ausgaben aller Personen."),
         (NavigationManage, false, "Einstellen, welche Bereiche des Portals für alle ausgeblendet sind (zum Beispiel weil der Inhalt noch nicht fertig ist). Das blendet nur aus, die Rechte der Dienste bleiben unverändert."),
         (AuditRead, false, "Das Änderungsprotokoll des Portals ansehen: wann wer (Name, Personalnummer) was angelegt, geändert oder gelöscht hat."),
         (AuditReadValues, false, "Im Änderungsprotokoll des Portals zusätzlich die geänderten Werte ansehen (nur zusammen mit dem Recht, das Protokoll zu lesen)."),

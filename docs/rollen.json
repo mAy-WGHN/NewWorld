@@ -1,0 +1,231 @@
+{
+  "version": 1,
+  "customPrivileges": [],
+  "roles": [
+    {
+      "name": "Berichtsheft-Verwaltung",
+      "privileges": [
+        "access:person:read",
+        "logbook:manage-reminders",
+        "logbook:manage-structure",
+        "logbook:manage-template"
+      ]
+    },
+    {
+      "name": "Bezirksleitung",
+      "privileges": [
+        "absence:create-own",
+        "absence:read-own",
+        "absence:update-own",
+        "cashregister:manage-reminders",
+        "cashregister:read",
+        "cashregister:read-statistics",
+        "certificate:upload-own",
+        "changecount:read",
+        "checklist:manage-templates",
+        "checklist:read-all",
+        "closing:read-statistics",
+        "employee:read-own",
+        "employee:request-change-own",
+        "expense:submit",
+        "itcheck:submit",
+        "logbook:manage-template",
+        "logbook:read-evaluation",
+        "logbook:review",
+        "lotterystock:read",
+        "moneycount:read",
+        "news:read-statistics",
+        "news:write",
+        "notification:read-own",
+        "notification:update-own",
+        "preference:read-own",
+        "preference:update-own",
+        "quiz:read-status",
+        "storefolder:manage",
+        "storefolder:read",
+        "storekey:read",
+        "storeregister:manage",
+        "training:create",
+        "training:read-results",
+        "workingtime:read-own"
+      ]
+    },
+    {
+      "name": "Filialleitung",
+      "privileges": [
+        "absence:create-own",
+        "absence:read-own",
+        "absence:update-own",
+        "cashregister:read",
+        "cashregister:record",
+        "certificate:upload-own",
+        "employee:read-own",
+        "employee:request-change-own",
+        "logbook:read-evaluation",
+        "logbook:write",
+        "notification:read-own",
+        "notification:update-own",
+        "preference:read-own",
+        "preference:update-own",
+        "quiz:read-status",
+        "storekey:read",
+        "workingtime:read-own"
+      ]
+    },
+    {
+      "name": "Filialmitarbeitende",
+      "privileges": [
+        "changecount:submit"
+      ]
+    },
+    {
+      "name": "Finanzbuchhaltung",
+      "privileges": [
+        "changecount:read",
+        "changecount:receive-alerts",
+        "closing:manage-modules",
+        "closing:read-statistics",
+        "expense:read-statistics",
+        "lotterystock:read",
+        "moneycount:read"
+      ]
+    },
+    {
+      "name": "IT",
+      "privileges": [
+        "closing:manage-modules",
+        "itcheck:manage",
+        "itcheck:read-report",
+        "itcheck:submit",
+        "news:read-statistics",
+        "news:write",
+        "training:create",
+        "training:read-results"
+      ]
+    },
+    {
+      "name": "Personalabteilung",
+      "privileges": [
+        "absence:approve",
+        "absence:create",
+        "absence:manage-entitlement",
+        "absence:manage-holiday-opening",
+        "absence:manage-vacation-rules",
+        "absence:read-availability",
+        "absence:read-reason",
+        "absence:read-sync",
+        "access:assignment:read",
+        "access:entra-link:manage",
+        "access:main-store:update",
+        "access:person:read",
+        "access:responsibility:read",
+        "certificate:delete",
+        "certificate:manage-retention",
+        "certificate:read-access-log",
+        "certificate:read-status",
+        "certificate:review",
+        "certificate:upload-for",
+        "checklist:manage-templates",
+        "checklist:read-all",
+        "closing:manage-modules",
+        "employee:create",
+        "employee:decide-change",
+        "employee:manage-lists",
+        "employee:manage-number-series",
+        "employee:read",
+        "employee:read-private",
+        "employee:read-wage-type",
+        "employee:update",
+        "expense:manage-lists",
+        "expense:read-statistics",
+        "itcheck:submit",
+        "news:manage",
+        "news:read-statistics",
+        "news:write",
+        "quiz:assign",
+        "quiz:read-scores",
+        "quiz:read-status",
+        "quiz:share-failures",
+        "storefolder:manage",
+        "storefolder:read",
+        "storekey:read",
+        "storeregister:manage",
+        "template:manage",
+        "training:create",
+        "training:read-results",
+        "unavailability:create",
+        "unavailability:delete",
+        "unavailability:manage-kinds",
+        "workingtime:book",
+        "workingtime:manage-rules",
+        "workingtime:read"
+      ]
+    },
+    {
+      "name": "Public User",
+      "privileges": [
+        "absence:create-own",
+        "absence:read-own",
+        "absence:read-team-own",
+        "absence:update-own",
+        "certificate:upload-own",
+        "changecount:submit-own",
+        "closing:run-own",
+        "employee:read-own",
+        "employee:request-change-own",
+        "lotterystock:submit-own",
+        "moneycount:submit-own",
+        "news:read-own",
+        "notification:read-own",
+        "notification:update-own",
+        "officehours:request-own",
+        "preference:read-own",
+        "preference:update-own",
+        "quiz:take-own",
+        "storekey:handover-own",
+        "training:take-own",
+        "workingtime:read-own"
+      ]
+    },
+    {
+      "name": "Regionalleitung",
+      "privileges": [
+        "absence:create-own",
+        "absence:read-own",
+        "absence:update-own",
+        "cashregister:read",
+        "cashregister:read-statistics",
+        "certificate:upload-own",
+        "employee:read-own",
+        "employee:request-change-own",
+        "logbook:read-evaluation",
+        "logbook:review",
+        "notification:read-own",
+        "notification:update-own",
+        "preference:read-own",
+        "preference:update-own",
+        "quiz:read-status",
+        "storefolder:read",
+        "storekey:read",
+        "workingtime:read-own"
+      ]
+    },
+    {
+      "name": "Revision",
+      "privileges": [
+        "changecount:read",
+        "changecount:receive-alerts",
+        "closing:manage-modules",
+        "closing:read-statistics",
+        "lotterystock:read",
+        "moneycount:read"
+      ]
+    },
+    {
+      "name": "Springer",
+      "privileges": [
+        "expense:submit"
+      ]
+    }
+  ]
+}

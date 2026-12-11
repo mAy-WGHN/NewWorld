@@ -8,6 +8,7 @@ import { LotteryStockHistoryPage } from '../lottery-stocks/lottery-stock-history
 import { MoneyCountHistoryPage } from '../money-counts/money-count-history.page';
 import { LogbookEvaluationView } from '../logbook/logbook-evaluation';
 import { CashRegisterStatisticView } from '../cash-registers/cash-register-statistic.view';
+import { ExpenseStatisticView } from '../expenses/expense-statistic.view';
 import { ItCheckStatisticView } from '../it-check/it-check-statistic.view';
 import { NewsStatisticView } from '../news/news-statistic.view';
 import { QuizStatisticView } from '../quiz/quiz-statistic.view';
@@ -35,6 +36,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
   { id: 'trainings', label: 'Schulungen', requires: ['training:read-results'] },
   { id: 'it-check', label: 'Sicherheitscheck', requires: ['itcheck:read-report'] },
   { id: 'news', label: 'Kurier', requires: ['news:read-statistics'] },
+  { id: 'expenses', label: 'Spesen', requires: ['expense:read-statistics'] },
 ];
 
 /**
@@ -43,7 +45,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView, ClosingStatisticView],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView, ClosingStatisticView, ExpenseStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -85,6 +87,9 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   }
                   @case ('news') {
                     <app-news-statistic />
+                  }
+                  @case ('expenses') {
+                    <app-expense-statistic />
                   }
                   @case ('it-check') {
                     <app-it-check-statistic />

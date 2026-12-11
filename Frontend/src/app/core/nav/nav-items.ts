@@ -37,6 +37,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
       { label: 'Sicherheitscheck verwalten', path: 'manage/it-check', legacy: 'it-check/manage', requires: ['itcheck:manage'], about: 'Wer hat den monatlichen Sicherheitscheck bestätigt, was braucht Aufmerksamkeit, Erinnerungen und der Monatsbericht als PDF.', keywords: ['virenscan', 'sicherheit', 'it', 'bericht', 'pdf', 'monatsbericht', 'updates'] },
       { label: 'Berichtsheft-Verwaltung', path: 'manage/logbook', legacy: 'admin/logbook', requires: ['logbook:manage-structure', 'logbook:manage-template', 'logbook:manage-reminders'], about: 'Bezirke, Regionen und Leitungen, die Vorlage des Wochenberichts und die automatische Erinnerung pflegen.', keywords: ['berichtsheft', 'hierarchie', 'bezirk', 'region', 'vorlage', 'erinnerung'] },
       { label: 'Sprechstunden-Abteilungen', path: 'manage/office-hours', legacy: 'admin/office-hours', requires: ['officehours:manage'], about: 'Abteilungen der Sprechstunden anlegen, mit einer Rolle verknüpfen und Themenbereiche mit Zuständigen pflegen.', keywords: ['sprechstunde', 'abteilung', 'rolle', 'themen'] },
+      { label: 'Spesen-Listen', path: 'manage/expenses', legacy: 'expense-lists', requires: ['expense:manage-lists'], about: 'Die Arten der Ausgabe und die Währungen der Spesenabrechnung pflegen.', keywords: ['spesen', 'ausgaben', 'art der ausgabe', 'währung', 'währungen', 'liste', 'auswahl', 'reisekosten'] },
       { label: 'Benachrichtigungstexte', path: 'manage/templates', legacy: 'admin/templates', requires: ['template:manage'], about: 'Texte der Benachrichtigungen pflegen.', keywords: ['texte', 'vorlagen', 'mitteilungstexte'] },
 ];
 
@@ -55,6 +56,7 @@ export const NAV: NavGroup[] = [
       { label: 'Arbeitszeitkonto', path: 'working-time', requires: ['workingtime:read-own'], about: 'Saldo und Buchungen des eigenen Arbeitszeitkontos.', keywords: ['stunden', 'überstunden', 'arbeitszeit', 'saldo'] },
       { label: 'Meine Karte', path: 'employee-card', requires: ['employee:read-own'], about: 'Eigene Stammdaten und Änderungsanträge.', keywords: ['daten', 'adresse', 'stammdaten', 'profil'] },
       { label: 'Schlüssel', path: 'store-keys', requires: ['storekey:handover-own', 'storekey:read'], about: 'Der digitale Schlüssel zeigt, wer den echten Schlüssel zur Filiale hat: Schlüssel übergeben, den Erhalt bestätigen und sehen, wer welchen Schlüssel hat.', keywords: ['schlüssel', 'filialschlüssel', 'übergabe', 'übergeben', 'ladenschlüssel', 'aufsperren', 'absperren', 'schließen', 'erhalt', 'bestätigen'] },
+      { label: 'Spesenabrechnung', path: 'expenses', requires: ['expense:submit'], about: 'Ausgaben für die Firma eintragen (Datum, Beschreibung, Art, Betrag, Währung), den Monat nach Währung zusammengezählt ansehen und als PDF exportieren.', keywords: ['spesen', 'spesenabrechnung', 'auslagen', 'reisekosten', 'reisekostenbericht', 'ausgaben', 'belege', 'quittung', 'taxi', 'fahrtkosten', 'pdf', 'abrechnung', 'springer'] },
     ],
   },
   {
@@ -96,13 +98,13 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Siegel der Kassen und Schlüsselbehälter im Überblick: Siegel anbringen oder erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'schlüsselbehälter', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
-      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Ladenschluss, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'ladenschluss', 'unterschrift', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis'] },
+      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics', 'expense:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Ladenschluss, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier, Spesen); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'ladenschluss', 'unterschrift', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis', 'spesen', 'spesenabrechnung', 'excel', 'buchhaltung', 'lohnbuchhaltung'] },
     ],
   },
   {
     title: 'Verwaltung',
     items: [
-      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden, Filialen (Kassen) und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
+      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden, Filialen (Kassen), Spesen-Listen und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
       { label: 'Bereiche ein- und ausblenden', path: 'admin/navigation', requires: ['navigation:manage'], about: 'Festlegen, welche Bereiche des Portals für alle sichtbar sind.', keywords: ['ausblenden', 'einblenden', 'sichtbar', 'bereiche', 'reiter', 'navigation'] },
       { label: 'Änderungsprotokoll', path: 'admin/audit', requires: ['access-audit:read', 'workforce-audit:read', 'portal-audit:read', 'notification-audit:read'], about: 'Wer wann was angelegt, geändert oder gelöscht hat.', keywords: ['protokoll', 'audit', 'änderungen', 'log'] },
     ],
@@ -170,6 +172,8 @@ export const AREA_ICONS: Record<string, string> = {
   'closing-manage': 'checklist',
   'store-registers': 'store',
   'store-keys': 'vpn_key',
+  expenses: 'receipt_long',
+  'expense-lists': 'receipt_long',
   appointments: 'event',
   reports: 'inbox',
   statistics: 'bar_chart',

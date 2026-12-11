@@ -5,6 +5,7 @@ using Portal.Infrastructure.CashRegisters;
 using Portal.Infrastructure.ChangeCounts;
 using Portal.Infrastructure.LotteryStocks;
 using Portal.Infrastructure.MoneyCounts;
+using Portal.Infrastructure.Expenses;
 using Portal.Infrastructure.StoreKeys;
 using Portal.Infrastructure.Closing;
 using Portal.Infrastructure.Faqs;
@@ -51,6 +52,8 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<LogbookReminderSettingsRecord> LogbookReminderSettings => Set<LogbookReminderSettingsRecord>();
     public DbSet<CashRegisterRecord> CashRegisters => Set<CashRegisterRecord>();
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
+    public DbSet<ExpenseOptionRecord> ExpenseOptions => Set<ExpenseOptionRecord>();
+    public DbSet<ExpenseEntryRecord> ExpenseEntries => Set<ExpenseEntryRecord>();
     public DbSet<StoreKeyRecord> StoreKeys => Set<StoreKeyRecord>();
     public DbSet<StoreKeyTransferRecord> StoreKeyTransfers => Set<StoreKeyTransferRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
@@ -716,6 +719,25 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(e => e.RegisterName).HasMaxLength(100);
             b.Property(e => e.Kind).HasConversion<string>().HasMaxLength(20);
             b.HasIndex(e => new { e.StoreId, e.At });
+        });
+        modelBuilder.Entity<ExpenseOptionRecord>(b =>
+        {
+            b.ToTable("expense_options");
+            b.HasKey(o => o.Id);
+            b.Property(o => o.Id).ValueGeneratedNever();
+            b.Property(o => o.Kind).HasConversion<string>().HasMaxLength(20);
+            b.Property(o => o.Name).HasMaxLength(100);
+            b.Property(o => o.IsActive).HasDefaultValue(true);
+            b.HasIndex(o => new { o.Kind, o.SortOrder });
+        });
+        modelBuilder.Entity<ExpenseEntryRecord>(b =>
+        {
+            b.ToTable("expense_entries");
+            b.HasKey(e => e.Id);
+            b.Property(e => e.Id).ValueGeneratedNever();
+            b.Property(e => e.Description).HasMaxLength(500);
+            b.Property(e => e.Amount).HasPrecision(12, 2);
+            b.HasIndex(e => new { e.EmployeeId, e.Date });
         });
         modelBuilder.Entity<StoreKeyRecord>(b =>
         {
