@@ -112,6 +112,46 @@ public sealed class ExpenseRulesTests
         ExpenseRules.PerPerson([], ["EUR"]).ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData("4711", "4711")]
+    [InlineData("  KST-4711  ", "KST-4711")]
+    [InlineData("1234567890", "1234567890")]
+    public void A_cost_center_is_free_text_of_up_to_ten_characters_and_is_trimmed(string input, string expected)
+    {
+        ExpenseRules.CleanCostCenter(input, out var clean).ShouldBeNull();
+        clean.ShouldBe(expected);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void An_empty_cost_center_clears_the_entry(string? input)
+    {
+        ExpenseRules.CleanCostCenter(input, out var clean).ShouldBeNull();
+        clean.ShouldBeNull();
+    }
+
+    [Fact]
+    public void A_cost_center_longer_than_ten_characters_is_refused()
+    {
+        var problem = ExpenseRules.CleanCostCenter("12345678901", out _);
+
+        problem.ShouldNotBeNull();
+        problem.Field.ShouldBe("costCenter");
+        problem.Message.ShouldContain("10");
+    }
+
+    [Fact]
+    public void The_report_names_the_cost_center_when_there_is_one()
+    {
+        var with = Text(ExpenseReport.Build(new DateOnly(2026, 10, 1), "Anna", "100", new DateTimeOffset(2026, 10, 31, 9, 0, 0, TimeSpan.Zero), [], ["EUR"], "KST-4711"));
+        var without = Text(ExpenseReport.Build(new DateOnly(2026, 10, 1), "Anna", "100", new DateTimeOffset(2026, 10, 31, 9, 0, 0, TimeSpan.Zero), [], ["EUR"]));
+
+        with.ShouldContain("Kostenstelle: KST-4711");
+        without.ShouldNotContain("Kostenstelle");
+    }
+
     private static string Text(byte[] pdf) => Encoding.ASCII.GetString(pdf);
 
     [Fact]

@@ -189,3 +189,15 @@ body {
   min-height: 10rem;
   outline: none;
 }
+
+// The list of a native select (matNativeControl) is drawn by the browser; without a colour of its own the entries kept the dark text of the field on a dark
+// list in the dark scheme. Both colours come from the theme, so the list reads in light and dark.
+select option,
+select optgroup {
+  background-color: var(--mat-sys-surface-container);
+  color: var(--mat-sys-on-surface);
+}
+
+select option:disabled {
+  color: var(--mat-sys-on-surface-variant);
+}

@@ -231,7 +231,7 @@ describe('ExpensesPage', () => {
 });
 
 describe('ExpenseListsPage', () => {
-  let api: Record<'lists' | 'createOption' | 'updateOption', ReturnType<typeof vi.fn>>;
+  let api: Record<'lists' | 'createOption' | 'updateOption' | 'costCenters' | 'setCostCenter', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<ExpenseListsPage>;
   let root: HTMLElement;
 
@@ -245,6 +245,11 @@ describe('ExpenseListsPage', () => {
       lists: vi.fn().mockResolvedValue(lists),
       createOption: vi.fn().mockResolvedValue(option('n', 'Neu')),
       updateOption: vi.fn().mockResolvedValue(option('c1', 'Taxi')),
+      costCenters: vi.fn().mockResolvedValue([
+        { employeeId: 'p1', name: 'Anna Springer', personnelNumber: '10044', costCenter: 'KST-4711' },
+        { employeeId: 'p2', name: 'Ben Bezirk', personnelNumber: '10052', costCenter: null },
+      ]),
+      setCostCenter: vi.fn().mockImplementation((id: string, costCenter: string) => Promise.resolve({ employeeId: id, name: 'Ben Bezirk', personnelNumber: '10052', costCenter: costCenter || null })),
     };
     TestBed.configureTestingModule({ providers: [{ provide: ExpenseApi, useValue: api }] });
     fixture = TestBed.createComponent(ExpenseListsPage);
@@ -301,6 +306,35 @@ describe('ExpenseListsPage', () => {
 
     expect(api.updateOption).toHaveBeenCalledWith('categories', 'c1', { name: 'Taxi / Uber' });
   });
+
+  it('lists the people who may enter expenses with their cost center', () => {
+    const rows = [...root.querySelectorAll('[data-testid="cost-center-row"]')];
+    expect(rows.map((r) => r.querySelector('[data-testid="cost-center-name"]')!.textContent)).toEqual(['Anna Springer', 'Ben Bezirk']);
+    expect(rows.map((r) => r.querySelector<HTMLInputElement>('[data-testid="cost-center-input"]')!.value)).toEqual(['KST-4711', '']);
+  });
+
+  it('saves the cost center of one person', async () => {
+    const row = q('[data-employee="p2"]')!;
+    const input = row.querySelector<HTMLInputElement>('[data-testid="cost-center-input"]')!;
+    input.value = '4711';
+    input.dispatchEvent(new Event('input'));
+    row.querySelector<HTMLButtonElement>('[data-testid="cost-center-save"]')!.click();
+    await settle();
+
+    expect(api.setCostCenter).toHaveBeenCalledWith('p2', '4711');
+  });
+
+  it('does not send a cost center that is too long', async () => {
+    const row = q('[data-employee="p1"]')!;
+    const input = row.querySelector<HTMLInputElement>('[data-testid="cost-center-input"]')!;
+    input.value = '12345678901';
+    input.dispatchEvent(new Event('input'));
+    row.querySelector<HTMLButtonElement>('[data-testid="cost-center-save"]')!.click();
+    await settle();
+
+    expect(api.setCostCenter).not.toHaveBeenCalled();
+    expect(root.textContent).toContain('höchstens 10 Zeichen');
+  });
 });
 
 describe('ExpenseStatisticView', () => {
@@ -314,8 +348,8 @@ describe('ExpenseStatisticView', () => {
     month: currentMonth(),
     monthName: 'Dezember 2026',
     people: [
-      { employeeId: 'p1', name: 'Anna Springer', personnelNumber: '10044', count: 3, totals: [{ currency: 'EUR', total: 20, count: 2 }, { currency: 'USD', total: 80, count: 1 }] },
-      { employeeId: 'p2', name: 'Ben Bezirk', personnelNumber: '10052', count: 1, totals: [{ currency: 'EUR', total: 5.5, count: 1 }] },
+      { employeeId: 'p1', name: 'Anna Springer', personnelNumber: '10044', costCenter: 'KST-4711', count: 3, totals: [{ currency: 'EUR', total: 20, count: 2 }, { currency: 'USD', total: 80, count: 1 }] },
+      { employeeId: 'p2', name: 'Ben Bezirk', personnelNumber: '10052', costCenter: null, count: 1, totals: [{ currency: 'EUR', total: 5.5, count: 1 }] },
     ],
     totals: [{ currency: 'EUR', total: 25.5, count: 3 }, { currency: 'USD', total: 80, count: 1 }],
   };
@@ -344,6 +378,7 @@ describe('ExpenseStatisticView', () => {
     expect([...root.querySelectorAll('[data-testid="person-totals"]')].map((x) => x.textContent!.trim())).toEqual(['20,00 EUR, 80,00 USD', '5,50 EUR']);
     expect([...root.querySelectorAll('[data-testid="total"]')].map((x) => x.textContent!.trim())).toEqual(['25,50 EUR', '80,00 USD']);
     expect(q('[data-testid="people"]')!.textContent!.trim()).toBe('2');
+    expect([...root.querySelectorAll('[data-testid="person-cost-center"]')].map((x) => x.textContent!.trim())).toEqual(['KST-4711', '–']);
   });
 
   it('says so when nobody has expenses in the month', async () => {
@@ -383,5 +418,15 @@ describe('ExpenseStatisticView', () => {
     await create();
 
     expect(q('[data-testid="error"]')).not.toBeNull();
+  });
+});
+
+describe('Spesenabrechnung on the start page', () => {
+  it('has a chip for those who may enter expenses', async () => {
+    const { HOME_CARDS } = await import('../home/home-cards');
+    const chip = HOME_CARDS.flatMap((c) => c.chips).find((c) => c.path === '/expenses');
+
+    expect(chip?.label).toBe('Spesenabrechnung');
+    expect(chip?.requires).toEqual(['expense:submit']);
   });
 });

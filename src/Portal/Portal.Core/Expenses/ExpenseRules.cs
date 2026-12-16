@@ -24,6 +24,9 @@ public static class ExpenseRules
     public const int MaxNameLength = 100;
     public const decimal MaxAmount = 1_000_000m;
 
+    /// <summary>The cost center of a person is free text of up to this many characters.</summary>
+    public const int MaxCostCenterLength = 10;
+
     /// <summary>The kinds of lists the Head Office maintains.</summary>
     public const string CategoryKind = "categories";
 
@@ -108,6 +111,22 @@ public static class ExpenseRules
             .Select(g => new CurrencyTotal(g.First().Currency, g.Sum(l => l.Amount), g.Count()))
             .OrderBy(t => rank.GetValueOrDefault(t.Currency, int.MaxValue))
             .ThenBy(t => t.Currency, StringComparer.OrdinalIgnoreCase)];
+    }
+
+    /// <summary>
+    /// The cost center the Head Office keeps for a person (free text, at most ten characters): trimmed; empty means "none" (<paramref name="clean"/> is then null).
+    /// Returns the problem when it is too long.
+    /// </summary>
+    public static ExpenseProblem? CleanCostCenter(string? raw, out string? clean)
+    {
+        clean = string.IsNullOrWhiteSpace(raw) ? null : raw.Trim();
+        if (clean is { Length: > MaxCostCenterLength })
+        {
+            clean = null;
+            return new("costCenter", $"Die Kostenstelle darf höchstens {MaxCostCenterLength} Zeichen lang sein.");
+        }
+
+        return null;
     }
 
     /// <summary>One row per person (by name) with the number of expenses and the sums per currency.</summary>

@@ -59,4 +59,10 @@ Statistik > Reiter „Spesen“ (Recht `expense:read-statistics`, nicht scopable
 - `GET /api/expenses/statistics/{employeeId}/export?month=`: dieselbe als Excel-Datei: Kopf (Name, Personalnummer, Zeitraum, Erstellt am), Tabelle mit Datum, Beschreibung, **einer Spalte je verwendeter Art der Ausgabe** (Betrag in der Spalte seiner Art), Währung, Gesamt (Formel je Zeile), darunter je Währung eine Summenzeile mit `SUMIFS`-Formeln (mit zwischengespeichertem Wert, damit auch Vorschauen die Summen zeigen).
 - Ohne das Recht `403` (anonym `401`); unbekannte Person ohne Ausgaben `404`; ungültiger oder künftiger Monat `422`.
 - Der Excel-Schreiber ist `Portal.Core/Xlsx/SimpleXlsx` (xlsx = Zip aus XML, kein neues Paket).
-- Nicht übernommen aus der Vorlage: Abteilung, Kostenstelle, Autorisiert durch, Kilometer/Kilometersatz, Wechselkurs.
+- Nicht übernommen aus der Vorlage: Abteilung, Autorisiert durch, Kilometer/Kilometersatz, Wechselkurs.
+
+## Kostenstelle
+
+- Je Person, die Spesen erfassen darf (Inhaber von `expense:submit`), pflegt das Head Office eine **Kostenstelle** als Freitext mit höchstens 10 Zeichen: Verwalten > Spesen-Listen > „Kostenstellen“ (`GET /api/expense-cost-centers`, `PUT /api/expense-cost-centers/{employeeId}` mit `{"costCenter":"…"}`, Recht `expense:manage-lists`). Leer entfernt sie. Wer das Recht zum Erfassen nicht hat, hat keine (`404`); zu lang `422`.
+- **Nur die Finanzbuchhaltung sieht sie:** Spalte in der Statistik, Zeile „Kostenstelle“ im Kopf des PDF und des Excel einer Person (`…/statistics/{employeeId}/report|export`). Die erfassende Person sieht sie nirgends (Formular, eigene Übersicht und eigenes PDF enthalten sie nicht; ein Test sichert das ab).
+- Tabelle `expense_cost_centers` (Migration `ExpenseCostCenters`), bei `EmployeeDataErasureRequested` gelöscht.

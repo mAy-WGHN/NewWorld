@@ -54,6 +54,7 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Arbeitszeitkonto', path: '/working-time', requires: ['workingtime:read-own'] },
       { label: 'Meine Karte', path: '/employee-card', requires: ['employee:read-own'] },
       { label: 'Schlüssel', path: '/store-keys', requires: ['storekey:handover-own', 'storekey:read'] },
+      { label: 'Spesenabrechnung', path: '/expenses', requires: ['expense:submit'] },
     ],
   },
   {

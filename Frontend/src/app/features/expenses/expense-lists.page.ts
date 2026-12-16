@@ -1,10 +1,10 @@
 import { Component, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { ExpenseApi, ExpenseListKind, ExpenseLists, ExpenseOption, MAX_NAME_LENGTH, optionNameProblem } from './expense.api';
+import { ExpenseApi, ExpenseCostCenter, ExpenseListKind, ExpenseLists, ExpenseOption, MAX_COST_CENTER_LENGTH, MAX_NAME_LENGTH, costCenterProblem, optionNameProblem } from './expense.api';
 
 /**
- * "Spesen-Listen" (Verwalten, privilege `expense:manage-lists`): the kinds of expense and the currencies offered in the Spesenabrechnung. Entries are only deactivated,
+ * "Spesen-Listen" (Verwalten, privilege `expense:manage-lists`): the kinds of expense and the currencies offered in the Spesenabrechnung, and the cost center kept for each person who may enter expenses (seen only by the accounting in the statistic, never by the person). Entries are only deactivated,
  * never deleted, because earlier expenses refer to them. The screen only guides, the service checks every request.
  */
 @Component({
@@ -71,6 +71,34 @@ import { ExpenseApi, ExpenseListKind, ExpenseLists, ExpenseOption, MAX_NAME_LENG
           </section>
         }
       </div>
+
+      <section class="mt-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-5" aria-labelledby="cost-centers-title" data-testid="cost-centers">
+        <h2 id="cost-centers-title" class="m-0 mb-1 text-xl font-semibold">Kostenstellen</h2>
+        <p class="m-0 mb-3 text-on-surface-variant">
+          Die Kostenstelle je Person, die Spesen erfassen darf (freier Text, höchstens {{ costCenterLength }} Zeichen). Sie steht nur in der Statistik, im PDF und im Excel der Finanzbuchhaltung, die Person selbst sieht sie nicht.
+        </p>
+        @if (costCenters().length === 0) {
+          <p class="m-0 text-on-surface-variant" data-testid="cost-centers-empty">Noch niemand darf Spesen erfassen. Das Recht dazu vergibst du in „Rollen und Rechte“.</p>
+        } @else {
+          <ul class="m-0 flex list-none flex-col gap-2 p-0">
+            @for (p of costCenters(); track p.employeeId) {
+              <li class="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-outline-variant px-4 py-2" data-testid="cost-center-row" [attr.data-employee]="p.employeeId">
+                <span>
+                  <strong data-testid="cost-center-name">{{ p.name }}</strong>
+                  <span class="ml-2 text-on-surface-variant">{{ p.personnelNumber }}</span>
+                </span>
+                <form class="flex flex-wrap items-center gap-2" (submit)="$event.preventDefault(); saveCostCenter(p)">
+                  <mat-form-field class="w-40">
+                    <mat-label>Kostenstelle</mat-label>
+                    <input matInput [attr.maxlength]="costCenterLength" data-testid="cost-center-input" [value]="costCenterValue(p)" (input)="setCostCenter(p, $any($event.target).value)" />
+                  </mat-form-field>
+                  <button mat-flat-button type="submit" data-testid="cost-center-save" [disabled]="busy()">Speichern</button>
+                </form>
+              </li>
+            }
+          </ul>
+        }
+      </section>
     }
   `,
 })
@@ -80,6 +108,9 @@ export class ExpenseListsPage {
   protected readonly action = new ActionState();
   protected readonly busy = this.action.busy;
   protected readonly maxLength = MAX_NAME_LENGTH;
+  protected readonly costCenterLength = MAX_COST_CENTER_LENGTH;
+  protected readonly costCenters = signal<ExpenseCostCenter[]>([]);
+  private readonly costCenterEdits = signal<Record<string, string>>({});
   protected readonly lists = signal<ExpenseLists | null>(null);
   protected readonly editing = signal<string | null>(null);
   protected readonly editName = signal('');
@@ -95,7 +126,39 @@ export class ExpenseListsPage {
   }
 
   private async load(): Promise<void> {
-    await this.action.run(async () => this.lists.set(await this.api.lists()));
+    await this.action.run(async () => {
+      this.lists.set(await this.api.lists());
+      this.costCenters.set(await this.api.costCenters());
+    });
+  }
+
+  protected costCenterValue(person: ExpenseCostCenter): string {
+    return this.costCenterEdits()[person.employeeId] ?? person.costCenter ?? '';
+  }
+
+  protected setCostCenter(person: ExpenseCostCenter, value: string): void {
+    this.costCenterEdits.update((e) => ({ ...e, [person.employeeId]: value }));
+  }
+
+  protected async saveCostCenter(person: ExpenseCostCenter): Promise<void> {
+    const value = this.costCenterValue(person);
+    const problem = costCenterProblem(value);
+    if (problem) {
+      this.action.clear();
+      this.action.error.set(problem);
+      return;
+    }
+    const done = await this.action.run(async () => {
+      const saved = await this.api.setCostCenter(person.employeeId, value);
+      this.costCenters.update((all) => all.map((p) => (p.employeeId === saved.employeeId ? saved : p)));
+    });
+    if (done) {
+      this.costCenterEdits.update((e) => {
+        const { [person.employeeId]: _removed, ...rest } = e;
+        return rest;
+      });
+      this.action.status.set(value.trim() ? `Kostenstelle für ${person.name} gespeichert.` : `Kostenstelle von ${person.name} entfernt.`);
+    }
   }
 
   protected entries(lists: ExpenseLists, kind: ExpenseListKind): ExpenseOption[] {

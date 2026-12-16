@@ -37,3 +37,13 @@ public sealed class ExpenseEntryRecord
     public Guid CurrencyId { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
+
+/// <summary>
+/// The cost center the Head Office keeps for a person who enters expenses (free text, at most ten characters). Only the accounting sees it (statistic, PDF, Excel),
+/// never the person who enters the expenses.
+/// </summary>
+public sealed class ExpenseCostCenterRecord
+{
+    public Guid EmployeeId { get; set; }
+    public required string CostCenter { get; set; }
+}

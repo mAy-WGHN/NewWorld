@@ -28,7 +28,13 @@ public sealed record ExpenseTotalDto(string Currency, decimal Total, int Count);
 /// <summary>The statement of one month: the entries (newest day last) and the sums per currency.</summary>
 public sealed record ExpenseMonthDto(string Month, string MonthName, IReadOnlyList<ExpenseEntryDto> Items, IReadOnlyList<ExpenseTotalDto> Totals);
 
-public sealed record ExpensePersonDto(Guid EmployeeId, string Name, string PersonnelNumber, int Count, IReadOnlyList<ExpenseTotalDto> Totals);
+/// <summary>One person in the statistic; the cost center is kept by the Head Office and seen only here (the accounting), never by the person.</summary>
+public sealed record ExpensePersonDto(Guid EmployeeId, string Name, string PersonnelNumber, string? CostCenter, int Count, IReadOnlyList<ExpenseTotalDto> Totals);
+
+/// <summary>A person who may enter expenses with the cost center the Head Office keeps for them (maintenance under Verwalten).</summary>
+public sealed record ExpenseCostCenterDto(Guid EmployeeId, string Name, string PersonnelNumber, string? CostCenter);
+
+public sealed record UpdateCostCenterRequest(string? CostCenter);
 
 /// <summary>The statistic of a month: every person with expenses and the sums per currency, and the sums of all.</summary>
 public sealed record ExpenseStatisticsDto(string Month, string MonthName, IReadOnlyList<ExpensePersonDto> People, IReadOnlyList<ExpenseTotalDto> Totals);
@@ -134,6 +140,7 @@ public static class ExpenseEndpoints
                 var ids = rows.Select(e => e.EmployeeId).Distinct().ToList();
                 var people = await db.People.AsNoTracking().Where(p => ids.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, ct);
                 var lists = await db.ExpenseOptions.AsNoTracking().ToDictionaryAsync(o => o.Id, ct);
+                var costCenters = await db.ExpenseCostCenters.AsNoTracking().Where(c => ids.Contains(c.EmployeeId)).ToDictionaryAsync(c => c.EmployeeId, c => c.CostCenter, ct);
                 var order = CurrencyOrder(lists.Values);
                 var entries = rows.Select(e => (
                     e.EmployeeId,
@@ -143,7 +150,7 @@ public static class ExpenseEndpoints
                 var perPerson = ExpenseRules.PerPerson(entries, order);
                 return Answer.Ok(new ExpenseStatisticsDto(
                     ExpenseRules.FormatMonth(first), ExpenseReport.MonthName(first),
-                    [.. perPerson.Select(r => new ExpensePersonDto(r.EmployeeId, r.Name, r.PersonnelNumber, r.Count, [.. r.Totals.Select(t => new ExpenseTotalDto(t.Currency, t.Total, t.Count))]))],
+                    [.. perPerson.Select(r => new ExpensePersonDto(r.EmployeeId, r.Name, r.PersonnelNumber, costCenters.GetValueOrDefault(r.EmployeeId), r.Count, [.. r.Totals.Select(t => new ExpenseTotalDto(t.Currency, t.Total, t.Count))]))],
                     [.. ExpenseRules.Totals(entries.Select(x => x.Item4), order).Select(t => new ExpenseTotalDto(t.Currency, t.Total, t.Count))]));
             })
             .RequireAuthorization(read);
@@ -152,7 +159,7 @@ public static class ExpenseEndpoints
             {
                 var first = ParseMonth(month, options, clock);
                 var s = await StatementAsync(employeeId, first, db, ct);
-                var bytes = ExpenseReport.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CurrencyOrder);
+                var bytes = ExpenseReport.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CurrencyOrder, s.CostCenter);
                 return File(http, bytes, "application/pdf", $"spesenabrechnung-{FileKey(s.PersonnelNumber)}-{ExpenseRules.FormatMonth(first)}.pdf");
             })
             .RequireAuthorization(read);
@@ -161,7 +168,7 @@ public static class ExpenseEndpoints
             {
                 var first = ParseMonth(month, options, clock);
                 var s = await StatementAsync(employeeId, first, db, ct);
-                var bytes = ExpenseWorkbook.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CategoryOrder, s.CurrencyOrder);
+                var bytes = ExpenseWorkbook.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CategoryOrder, s.CurrencyOrder, s.CostCenter);
                 return File(http, bytes, SimpleXlsx.ContentType, $"spesenabrechnung-{FileKey(s.PersonnelNumber)}-{ExpenseRules.FormatMonth(first)}.xlsx");
             })
             .RequireAuthorization(read);
@@ -208,8 +215,59 @@ public static class ExpenseEndpoints
             })
             .RequireAuthorization(manage);
 
+        // ------------------------------------------------------------------ the cost centers (Verwalten): only for the accounting's statistic, never shown to the person
+        app.MapGet("/api/expense-cost-centers", async (IPermissionCache permissions, PortalDbContext db, CancellationToken ct) =>
+            {
+                var holders = HoldersOfSubmit(permissions);
+                var people = await db.People.AsNoTracking().Where(p => holders.Contains(p.EmployeeId)).Select(p => new { p.EmployeeId, p.Name, p.PersonnelNumber }).ToListAsync(ct);
+                var costCenters = await db.ExpenseCostCenters.AsNoTracking().Where(c => holders.Contains(c.EmployeeId)).ToDictionaryAsync(c => c.EmployeeId, c => c.CostCenter, ct);
+                return Answer.Ok(people.OrderBy(p => p.Name, StringComparer.CurrentCultureIgnoreCase).ThenBy(p => p.PersonnelNumber, StringComparer.Ordinal)
+                    .Select(p => new ExpenseCostCenterDto(p.EmployeeId, p.Name, p.PersonnelNumber, costCenters.GetValueOrDefault(p.EmployeeId))).ToList());
+            })
+            .RequireAuthorization(manage);
+
+        app.MapPut("/api/expense-cost-centers/{employeeId:guid}", async (Guid employeeId, UpdateCostCenterRequest request, IPermissionCache permissions, PortalDbContext db, CancellationToken ct) =>
+            {
+                var person = await db.People.AsNoTracking().Where(p => p.EmployeeId == employeeId).Select(p => new { p.Name, p.PersonnelNumber }).FirstOrDefaultAsync(ct);
+                if (person is null || !HoldersOfSubmit(permissions).Contains(employeeId))
+                {
+                    throw ApiException.NotFound(); // only people who may enter expenses have a cost center
+                }
+
+                if (ExpenseRules.CleanCostCenter(request.CostCenter, out var clean) is { } problem)
+                {
+                    var validator = new Validator();
+                    validator.Add(problem.Field, problem.Message);
+                    validator.ThrowIfInvalid();
+                }
+
+                var record = await db.ExpenseCostCenters.FirstOrDefaultAsync(c => c.EmployeeId == employeeId, ct);
+                if (clean is null)
+                {
+                    if (record is not null)
+                    {
+                        db.ExpenseCostCenters.Remove(record);
+                    }
+                }
+                else if (record is null)
+                {
+                    db.ExpenseCostCenters.Add(new ExpenseCostCenterRecord { EmployeeId = employeeId, CostCenter = clean });
+                }
+                else
+                {
+                    record.CostCenter = clean;
+                }
+
+                await db.SaveChangesAsync(ct);
+                return Answer.Ok(new ExpenseCostCenterDto(employeeId, person.Name, person.PersonnelNumber, clean));
+            })
+            .RequireAuthorization(manage);
+
         return app;
     }
+
+    private static HashSet<Guid> HoldersOfSubmit(IPermissionCache permissions) =>
+        [.. permissions.All().Where(s => s.Privileges.ContainsKey(PortalPrivileges.ExpenseSubmit)).Select(s => s.EmployeeId)];
 
     private static IResult File(HttpContext http, byte[] bytes, string contentType, string fileName)
     {
@@ -231,7 +289,7 @@ public static class ExpenseEndpoints
     private static ExpenseLine Line(ExpenseEntryRecord e, Dictionary<Guid, ExpenseOptionRecord> options) =>
         new(e.Id, e.Date, e.Description, options.TryGetValue(e.CategoryId, out var c) ? c.Name : string.Empty, e.Amount, options.TryGetValue(e.CurrencyId, out var u) ? u.Name : string.Empty);
 
-    private sealed record Statement(string Name, string PersonnelNumber, IReadOnlyList<ExpenseLine> Lines, IReadOnlyList<string> CategoryOrder, IReadOnlyList<string> CurrencyOrder);
+    private sealed record Statement(string Name, string PersonnelNumber, IReadOnlyList<ExpenseLine> Lines, IReadOnlyList<string> CategoryOrder, IReadOnlyList<string> CurrencyOrder, string? CostCenter);
 
     /// <summary>The month of any person for the accounting; a person who is unknown and has no expenses is "not found".</summary>
     private static async Task<Statement> StatementAsync(Guid employeeId, DateOnly first, PortalDbContext db, CancellationToken ct)
@@ -246,7 +304,7 @@ public static class ExpenseEndpoints
 
         var options = await db.ExpenseOptions.AsNoTracking().ToDictionaryAsync(o => o.Id, ct);
         var categories = options.Values.Where(o => o.Kind == ExpenseOptionKind.Category).OrderBy(o => o.SortOrder).ThenBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).Select(o => o.Name).ToList();
-        return new Statement(person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, [.. rows.Select(e => Line(e, options))], categories, CurrencyOrder(options.Values));
+        return new Statement(person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, [.. rows.Select(e => Line(e, options))], categories, CurrencyOrder(options.Values), await db.ExpenseCostCenters.AsNoTracking().Where(c => c.EmployeeId == employeeId).Select(c => c.CostCenter).FirstOrDefaultAsync(ct));
     }
 
     private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;

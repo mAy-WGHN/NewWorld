@@ -40,6 +40,7 @@ import { ExpenseApi, ExpensePerson, ExpenseStatistics, formatAmount, totalsText 
               <tr class="border-b border-outline-variant text-sm text-on-surface-variant">
                 <th class="py-2 pr-3 font-medium">Name</th>
                 <th class="py-2 pr-3 font-medium">Pers.-Nr.</th>
+                <th class="py-2 pr-3 font-medium">Kostenstelle</th>
                 <th class="py-2 pr-3 text-right font-medium">Ausgaben</th>
                 <th class="py-2 pr-3 text-right font-medium">Summe je Währung</th>
                 <th class="py-2 text-right font-medium">Abrechnung</th>
@@ -50,6 +51,7 @@ import { ExpenseApi, ExpensePerson, ExpenseStatistics, formatAmount, totalsText 
                 <tr class="border-b border-outline-variant align-top" data-testid="person" [attr.data-employee]="p.employeeId">
                   <td class="py-2 pr-3" data-testid="person-name">{{ p.name || 'Unbekannte Person' }}</td>
                   <td class="py-2 pr-3 whitespace-nowrap">{{ p.personnelNumber }}</td>
+                  <td class="py-2 pr-3 whitespace-nowrap" data-testid="person-cost-center">{{ p.costCenter || '–' }}</td>
                   <td class="py-2 pr-3 text-right">{{ p.count }}</td>
                   <td class="py-2 pr-3 text-right" data-testid="person-totals">{{ totals(p) }}</td>
                   <td class="py-2 text-right whitespace-nowrap">

@@ -172,4 +172,16 @@ public sealed class SimpleXlsxTests
 
         XDocument.Parse(xml).Descendants(Main + "t").Select(t => t.Value).ShouldContain("In diesem Monat wurden keine Ausgaben erfasst.");
     }
+
+    [Fact]
+    public void The_head_block_names_the_cost_center_only_when_there_is_one()
+    {
+        var with = ExpenseWorkbook.Build(new DateOnly(2026, 12, 1), "Anna Springer", "12345", DateTimeOffset.UnixEpoch, [], [], ["EUR"], "KST-4711");
+        var without = Workbook();
+
+        var texts = XDocument.Parse(Sheet(with)).Descendants(Main + "t").Select(t => t.Value).ToList();
+        texts.ShouldContain("Kostenstelle");
+        texts.ShouldContain("KST-4711");
+        XDocument.Parse(Sheet(without)).Descendants(Main + "t").Select(t => t.Value).ShouldNotContain("Kostenstelle");
+    }
 }

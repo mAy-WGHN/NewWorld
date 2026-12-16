@@ -11,6 +11,7 @@ interface Envelope<T> {
 export const MAX_DESCRIPTION_LENGTH = 500;
 export const MAX_NAME_LENGTH = 100;
 export const MAX_AMOUNT = 1_000_000;
+export const MAX_COST_CENTER_LENGTH = 10;
 
 /** The two lists the Head Office maintains (path part of the service). */
 export type ExpenseListKind = 'categories' | 'currencies';
@@ -61,10 +62,19 @@ export interface ExpenseMonth {
 }
 
 /** One person in the statistic of a month. */
+/** A person who may enter expenses with the cost center the Head Office keeps for them (only the accounting sees it). */
+export interface ExpenseCostCenter {
+  employeeId: string;
+  name: string;
+  personnelNumber: string;
+  costCenter: string | null;
+}
+
 export interface ExpensePerson {
   employeeId: string;
   name: string;
   personnelNumber: string;
+  costCenter: string | null;
   count: number;
   totals: ExpenseTotal[];
 }
@@ -146,6 +156,11 @@ export function optionNameProblem(name: string): string | null {
   return trimmed.length > MAX_NAME_LENGTH ? `Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein.` : null;
 }
 
+/** What is wrong with a cost center (free text, at most ten characters; empty clears it), or null. */
+export function costCenterProblem(value: string): string | null {
+  return value.trim().length > MAX_COST_CENTER_LENGTH ? `Die Kostenstelle darf höchstens ${MAX_COST_CENTER_LENGTH} Zeichen lang sein.` : null;
+}
+
 /** An amount as shown: German format with two decimals and the currency behind it (`1.234,50 EUR`). */
 export function formatAmount(amount: number, currency: string): string {
   return `${amount.toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ${currency}`;
@@ -203,6 +218,14 @@ export class ExpenseApi {
 
   lists(): Promise<ExpenseLists> {
     return firstValueFrom(this.http.get<Envelope<ExpenseLists>>(this.url('/api/expense-lists')).pipe(map((a) => a.data)));
+  }
+
+  costCenters(): Promise<ExpenseCostCenter[]> {
+    return firstValueFrom(this.http.get<Envelope<ExpenseCostCenter[]>>(this.url('/api/expense-cost-centers')).pipe(map((a) => a.data)));
+  }
+
+  setCostCenter(employeeId: string, costCenter: string): Promise<ExpenseCostCenter> {
+    return firstValueFrom(this.http.put<Envelope<ExpenseCostCenter>>(this.url(`/api/expense-cost-centers/${employeeId}`), { costCenter }).pipe(map((a) => a.data)));
   }
 
   createOption(kind: ExpenseListKind, name: string): Promise<ExpenseOption> {

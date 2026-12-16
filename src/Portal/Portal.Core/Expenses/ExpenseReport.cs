@@ -10,7 +10,7 @@ public static class ExpenseReport
 
     public static string MonthName(DateOnly month) => $"{Months[month.Month - 1]} {month.Year}";
 
-    public static byte[] Build(DateOnly month, string name, string personnelNumber, DateTimeOffset generatedAt, IReadOnlyList<ExpenseLine> lines, IReadOnlyList<string> currencyOrder)
+    public static byte[] Build(DateOnly month, string name, string personnelNumber, DateTimeOffset generatedAt, IReadOnlyList<ExpenseLine> lines, IReadOnlyList<string> currencyOrder, string? costCenter = null)
     {
         var monthName = MonthName(month);
         var pdf = new SimplePdf($"Spesenabrechnung {monthName}");
@@ -19,6 +19,11 @@ public static class ExpenseReport
         if (!string.IsNullOrWhiteSpace(personnelNumber))
         {
             pdf.Text($"Personalnummer: {personnelNumber}", 10, gapAfter: 1);
+        }
+
+        if (!string.IsNullOrWhiteSpace(costCenter))
+        {
+            pdf.Text($"Kostenstelle: {costCenter}", 10, gapAfter: 1);
         }
 
         pdf.Text($"Erstellt am {generatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)} Uhr.", 9, gapAfter: 10);

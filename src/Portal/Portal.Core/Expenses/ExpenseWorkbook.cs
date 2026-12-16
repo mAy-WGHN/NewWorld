@@ -14,7 +14,7 @@ public static class ExpenseWorkbook
     private const int DescriptionColumn = 2;
     private const int FirstCategoryColumn = 3;
 
-    public static byte[] Build(DateOnly month, string name, string personnelNumber, DateTimeOffset generatedAt, IReadOnlyList<ExpenseLine> lines, IReadOnlyList<string> categoryOrder, IReadOnlyList<string> currencyOrder)
+    public static byte[] Build(DateOnly month, string name, string personnelNumber, DateTimeOffset generatedAt, IReadOnlyList<ExpenseLine> lines, IReadOnlyList<string> categoryOrder, IReadOnlyList<string> currencyOrder, string? costCenter = null)
     {
         var rank = categoryOrder.Select((n, i) => (n, i)).ToDictionary(x => x.n, x => x.i, StringComparer.OrdinalIgnoreCase);
         var categories = lines.Select(l => l.Category).Distinct(StringComparer.OrdinalIgnoreCase)
@@ -48,6 +48,7 @@ public static class ExpenseWorkbook
             ("Name", name),
             ("Personalnummer", personnelNumber),
             ("Zeitraum", $"{Day(month)} – {Day(last)}"),
+            .. (string.IsNullOrWhiteSpace(costCenter) ? Array.Empty<(string, string)>() : [("Kostenstelle", costCenter)]),
             ("Erstellt am", generatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + " Uhr"),
         ];
         for (var i = 0; i < head.Length; i++)
@@ -56,7 +57,7 @@ public static class ExpenseWorkbook
             sheet.SetText(3 + i, 2, head[i].Value, XlsxStyle.Value);
         }
 
-        var headerRow = 8;
+        var headerRow = 4 + head.Length;
         if (lines.Count == 0)
         {
             sheet.SetText(headerRow, 1, "In diesem Monat wurden keine Ausgaben erfasst.", XlsxStyle.Default);

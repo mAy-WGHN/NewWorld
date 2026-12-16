@@ -54,6 +54,7 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<CashRegisterEventRecord> CashRegisterEvents => Set<CashRegisterEventRecord>();
     public DbSet<ExpenseOptionRecord> ExpenseOptions => Set<ExpenseOptionRecord>();
     public DbSet<ExpenseEntryRecord> ExpenseEntries => Set<ExpenseEntryRecord>();
+    public DbSet<ExpenseCostCenterRecord> ExpenseCostCenters => Set<ExpenseCostCenterRecord>();
     public DbSet<StoreKeyRecord> StoreKeys => Set<StoreKeyRecord>();
     public DbSet<StoreKeyTransferRecord> StoreKeyTransfers => Set<StoreKeyTransferRecord>();
     public DbSet<CashRegisterPhotoRecord> CashRegisterPhotos => Set<CashRegisterPhotoRecord>();
@@ -738,6 +739,13 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.Property(e => e.Description).HasMaxLength(500);
             b.Property(e => e.Amount).HasPrecision(12, 2);
             b.HasIndex(e => new { e.EmployeeId, e.Date });
+        });
+        modelBuilder.Entity<ExpenseCostCenterRecord>(b =>
+        {
+            b.ToTable("expense_cost_centers");
+            b.HasKey(c => c.EmployeeId);
+            b.Property(c => c.EmployeeId).ValueGeneratedNever();
+            b.Property(c => c.CostCenter).HasMaxLength(10);
         });
         modelBuilder.Entity<StoreKeyRecord>(b =>
         {

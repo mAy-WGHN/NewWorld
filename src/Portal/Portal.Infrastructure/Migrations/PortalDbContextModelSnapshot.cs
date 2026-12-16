@@ -721,6 +721,24 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("closing_store_modules", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.Expenses.ExpenseCostCenterRecord", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<string>("CostCenter")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("cost_center");
+
+                    b.HasKey("EmployeeId")
+                        .HasName("pk_expense_cost_centers");
+
+                    b.ToTable("expense_cost_centers", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Expenses.ExpenseEntryRecord", b =>
                 {
                     b.Property<Guid>("Id")

@@ -278,4 +278,97 @@ public sealed class ExpenseEndpointTests(PostgresFixture postgres) : IClassFixtu
         await SendAsync(s.Api, HttpMethod.Get, "/api/expenses/statistics?month=2026-11", It, null, HttpStatusCode.UnprocessableEntity);
         await SendAsync(s.Api, HttpMethod.Get, $"/api/expenses/statistics/{Erika}/export?month=abc", It, null, HttpStatusCode.UnprocessableEntity);
     }
+
+    // ------------------------------------------------------------------ cost centers (Verwalten)
+
+    [Fact]
+    public async Task The_cost_center_list_shows_the_people_who_may_enter_expenses()
+    {
+        var s = await StartedAsync();
+
+        var list = await SendAsync(s.Api, HttpMethod.Get, "/api/expense-cost-centers", Revisor, null, HttpStatusCode.OK);
+
+        var ids = list.EnumerateArray().Select(p => p.GetProperty("employeeId").GetGuid()).ToList();
+        ids.ShouldContain(Erika);
+        ids.ShouldContain(Hanna);
+        ids.ShouldNotContain(Ben); // no expense:submit
+        list.EnumerateArray().ShouldAllBe(p => p.GetProperty("costCenter").ValueKind == JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_cost_center_is_set_changed_and_cleared_and_shows_in_the_list()
+    {
+        var s = await StartedAsync();
+
+        var set = await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "  KST-4711 " }, HttpStatusCode.OK);
+        set.GetProperty("costCenter").GetString().ShouldBe("KST-4711");
+        await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "KST-4712" }, HttpStatusCode.OK);
+
+        var list = await SendAsync(s.Api, HttpMethod.Get, "/api/expense-cost-centers", Revisor, null, HttpStatusCode.OK);
+        list.EnumerateArray().Single(p => p.GetProperty("employeeId").GetGuid() == Erika).GetProperty("costCenter").GetString().ShouldBe("KST-4712");
+
+        var cleared = await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "" }, HttpStatusCode.OK);
+        cleared.GetProperty("costCenter").ValueKind.ShouldBe(JsonValueKind.Null);
+    }
+
+    [Fact]
+    public async Task A_cost_center_that_is_too_long_or_for_somebody_without_the_right_is_refused()
+    {
+        var s = await StartedAsync();
+
+        await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "12345678901" }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Ben}", Revisor, new { costCenter = "4711" }, HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_person_entering_expenses_never_sees_the_cost_center()
+    {
+        var s = await StartedAsync();
+        await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "KST-4711" }, HttpStatusCode.OK);
+        await SendAsync(s.Api, HttpMethod.Post, "/api/expenses", Erika, Body(s, Day, 5m), HttpStatusCode.Created);
+
+        foreach (var url in new[] { "/api/expenses/form", "/api/expenses?month=2026-10" })
+        {
+            using var response = await s.Api.SendAsync(HttpMethod.Get, url, Erika, null);
+            (await response.Content.ReadAsStringAsync()).ShouldNotContain("KST-4711");
+            (await response.Content.ReadAsStringAsync()).ShouldNotContain("ostCenter");
+        }
+    }
+
+    [Fact]
+    public async Task Only_who_maintains_the_lists_maintains_the_cost_centers()
+    {
+        var s = await StartedAsync();
+
+        foreach (var who in new Guid?[] { Erika, Ben, null })
+        {
+            var expected = who is null ? HttpStatusCode.Unauthorized : HttpStatusCode.Forbidden;
+            await SendAsync(s.Api, HttpMethod.Get, "/api/expense-cost-centers", who, null, expected);
+            await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", who, new { costCenter = "4711" }, expected);
+        }
+    }
+
+    [Fact]
+    public async Task The_cost_center_stands_in_the_statistic_pdf_and_excel_for_the_accounting_but_not_in_the_own_statement()
+    {
+        var s = await WithAccountingAsync(this);
+        s.Api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.ExpenseManageLists));
+        await SendAsync(s.Api, HttpMethod.Put, $"/api/expense-cost-centers/{Erika}", Revisor, new { costCenter = "KST-4711" }, HttpStatusCode.OK);
+
+        var stat = await SendAsync(s.Api, HttpMethod.Get, "/api/expenses/statistics?month=2026-10", It, null, HttpStatusCode.OK);
+        var people = stat.GetProperty("people").EnumerateArray().ToList();
+        people.Single(p => p.GetProperty("employeeId").GetGuid() == Erika).GetProperty("costCenter").GetString().ShouldBe("KST-4711");
+        people.Single(p => p.GetProperty("employeeId").GetGuid() == Hanna).GetProperty("costCenter").ValueKind.ShouldBe(JsonValueKind.Null);
+
+        using var pdf = await s.Api.SendAsync(HttpMethod.Get, $"/api/expenses/statistics/{Erika}/report?month=2026-10", It, null);
+        Encoding.ASCII.GetString(await pdf.Content.ReadAsByteArrayAsync()).ShouldContain("Kostenstelle: KST-4711");
+
+        using var own = await s.Api.SendAsync(HttpMethod.Get, "/api/expenses/report?month=2026-10", Erika, null);
+        Encoding.ASCII.GetString(await own.Content.ReadAsByteArrayAsync()).ShouldNotContain("Kostenstelle"); // only the accounting sees it, never the person who enters the expenses
+
+        using var xlsx = await s.Api.SendAsync(HttpMethod.Get, $"/api/expenses/statistics/{Erika}/export?month=2026-10", It, null);
+        using var zip = new System.IO.Compression.ZipArchive(new MemoryStream(await xlsx.Content.ReadAsByteArrayAsync()), System.IO.Compression.ZipArchiveMode.Read);
+        using var reader = new StreamReader(zip.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        (await reader.ReadToEndAsync()).ShouldContain("KST-4711");
+    }
 }
