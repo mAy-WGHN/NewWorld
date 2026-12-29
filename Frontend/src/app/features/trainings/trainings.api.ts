@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 import { ConfigService } from '../../core/config';
+import type { AssignableStore } from '../../shared/wghn/wghn-store-assign';
 
 interface Envelope<T> {
   success: boolean;
@@ -257,6 +258,16 @@ export class TrainingsApi {
 
   assign(id: string, employeeIds: string[]): Promise<{ created: number; skipped: number }> {
     return this.post<{ created: number; skipped: number }>(`/${id}/assign`, { employeeIds });
+  }
+
+  /** The stores that can be assigned as a whole. */
+  stores(): Promise<AssignableStore[]> {
+    return this.get<AssignableStore[]>('/stores');
+  }
+
+  /** Assigns the training to everybody whose main store this is. */
+  assignStore(id: string, storeId: string): Promise<{ created: number; skipped: number }> {
+    return this.post<{ created: number; skipped: number }>(`/${id}/assign`, { storeIds: [storeId] });
   }
 
   /** The statistic: the trainings of the own roles (all for the administration) with the counts of the participants. */

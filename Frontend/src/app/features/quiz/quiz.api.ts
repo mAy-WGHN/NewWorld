@@ -2,6 +2,7 @@ import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom, map } from 'rxjs';
 import { ConfigService } from '../../core/config';
+import type { AssignableStore } from '../../shared/wghn/wghn-store-assign';
 import {
   QuizAppeal,
   QuizMyAssignment,
@@ -131,6 +132,16 @@ export class QuizApi {
   /** The whole quiz for the people (the manual trigger): the ones with an open obligation are skipped. */
   assign(employeeIds: string[]): Promise<{ created: { id: string; employeeId: string; dueOn: string }[]; skipped: string[] }> {
     return this.post('/assignments', { employeeIds });
+  }
+
+  /** The stores in reach that can be assigned as a whole. */
+  stores(): Promise<AssignableStore[]> {
+    return this.get<AssignableStore[]>('/stores');
+  }
+
+  /** The whole quiz for everybody whose main store this is; the ones with an open obligation are skipped. */
+  assignStore(storeId: string): Promise<{ created: { id: string; employeeId: string; dueOn: string }[]; skipped: string[] }> {
+    return this.post('/assignments', { storeIds: [storeId] });
   }
 
   /** Shows the store managers the failed segments of one's own (only the segments, no details). */

@@ -51,3 +51,5 @@ Eine Schulung kann **„Unterschrift erforderlich“** verlangen (`requiresSigna
 Gebaut: siehe Entscheidung 56 in `CLAUDE.md`.
 
 Nicht gebaut / offen (`TODO(Entscheidung)`): Hinweise an Vorgesetzte bei Überfälligkeit, Einspruch, Zeitlimit, Zuweisung nach Funktion oder Filiale, mehrere PDF je Schulung, Bescheinigung als Druckansicht, Aufbewahrungsfrist der Ergebnisse, Virenprüfung des PDF.
+
+**Ganze Filiale zuweisen (2026-12-29):** `POST {id}/assign` nimmt zusätzlich `storeIds` (Auswahlliste `GET /api/trainings/stores`, Recht `training:create`, Zuweisen nur für das pflegende Team). Zugewiesen werden alle mit dieser Hauptfiliale (Access, sonst BC), ohne Ausgeschiedene und ohne Personen, die die Schulung schon offen haben; unbekannte, geschlossene oder leere Filiale: `422`. Einmalige Zuweisung, keine Regel für spätere Zugänge.

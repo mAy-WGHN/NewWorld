@@ -393,7 +393,7 @@ describe('QuizPage', () => {
 });
 
 describe('QuizManagePage', () => {
-  let api: Record<'segments' | 'questions' | 'appeals' | 'saveSegmentSettings' | 'saveQuestion' | 'takeOutQuestion' | 'decide' | 'statistics' | 'people' | 'assign' | 'shareFailures' | 'settings' | 'saveSettings' | 'createSegment' | 'updateSegment', ReturnType<typeof vi.fn>>;
+  let api: Record<'segments' | 'questions' | 'appeals' | 'saveSegmentSettings' | 'saveQuestion' | 'takeOutQuestion' | 'decide' | 'statistics' | 'people' | 'assign' | 'stores' | 'assignStore' |'shareFailures' | 'settings' | 'saveSettings' | 'createSegment' | 'updateSegment', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<QuizManagePage>;
   let root: HTMLElement;
 
@@ -443,6 +443,8 @@ describe('QuizManagePage', () => {
       statistics: vi.fn().mockResolvedValue({ runs: 7, questions: [{ questionId: 'q1', text: 'Wie hoch ist der Rabatt?', isActive: true, asked: 5, correct: 1, wrong: 4, underReview: 0, wrongRate: 0.8, openAppeals: 1, acceptedAppeals: 0, rejectedAppeals: 0 }] }),
       people: vi.fn().mockResolvedValue([person(), person({ employeeId: 'e2', name: 'Ben Beispiel', status: 'done', dueOn: null, score: { submittedAt: '2026-11-20T10:00:00Z', correct: 3, asked: 4, segments: [{ name: 'Sales', asked: 4, correct: 3, wrong: 1, underReview: 0, outcome: 'passed' }] } })]),
       assign: vi.fn().mockResolvedValue({ created: [{ id: 'a9', employeeId: 'e2', dueOn: '2026-12-11' }], skipped: [] }),
+      stores: vi.fn().mockResolvedValue([{ storeId: 'st1', storeNumber: '017', name: 'Store A', people: 2 }]),
+      assignStore: vi.fn().mockResolvedValue({ created: [{ id: 'a8', employeeId: 'e1', dueOn: '2026-12-11' }], skipped: ['e2'] }),
       shareFailures: vi.fn().mockResolvedValue({ shared: ['Sales'] }),
       settings: vi.fn().mockResolvedValue({ assignFrom: null, refreshMonths: 0, newHireDays: 14, retryDays: 14, appealDays: 14, overdueDays: 14 }),
       saveSettings: vi.fn().mockImplementation((s) => Promise.resolve(s)),
@@ -571,6 +573,19 @@ describe('QuizManagePage', () => {
     await click(rows[0].querySelector<HTMLElement>('[data-action="assign"]'));
     expect(api.assign).toHaveBeenCalledWith(['e2']);
     expect(q('[data-testid="status"]')!.textContent).toContain('bekommt das ganze Quiz');
+  });
+
+  it('assigns a whole store and says how many were skipped', async () => {
+    await create('quiz:read-status', 'quiz:assign');
+    await click(q('[data-tab="people"]'));
+    expect(q<HTMLButtonElement>('[data-action="assign-store"]')!.disabled).toBe(true); // no store chosen
+
+    await type('[data-testid="store-select"]', 'st1', 'change');
+    expect(q('[data-action="assign-store"]')!.textContent).toContain('An 2 Personen zuweisen');
+    await click(q('[data-action="assign-store"]'));
+
+    expect(api.assignStore).toHaveBeenCalledWith('st1');
+    expect(q('[data-testid="status"]')!.textContent).toContain('1 Person bekommt das ganze Quiz, 1 übersprungen');
   });
 
   it('shows the points to the special role and offers to show failed segments only to a team with the right', async () => {

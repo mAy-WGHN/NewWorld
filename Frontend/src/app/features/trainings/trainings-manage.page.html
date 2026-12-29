@@ -238,6 +238,12 @@
           }
         </div>
         <button mat-flat-button type="button" data-action="assign" [disabled]="busy() || toAssign().length === 0 || !c.hasContent" (click)="assign()">Zuweisen</button>
+        @if (stores().length > 0) {
+          <div class="mt-4 border-t border-outline-variant pt-3" data-testid="assign-store-box">
+            <wghn-store-assign [stores]="stores()" [disabled]="busy() || !c.hasContent" (assign)="assignStore($event)" />
+            <p class="m-0 mt-2 text-sm text-on-surface-variant">Alle mit dieser Hauptfiliale bekommen die Schulung.</p>
+          </div>
+        }
       </div>
 
       <div class="mb-3 flex flex-wrap items-center justify-between gap-3">

@@ -34,7 +34,7 @@ public sealed record TrainingOptionRequest(string? Text, bool Correct);
 
 public sealed record SaveTrainingQuestionRequest(string? Text, string? Kind, bool? IsActive, List<TrainingOptionRequest>? Options);
 
-public sealed record AssignTrainingRequest(List<Guid>? EmployeeIds);
+public sealed record AssignTrainingRequest(List<Guid>? EmployeeIds, List<Guid>? StoreIds = null);
 
 public sealed record TrainingAssignResultDto(int Created, int Skipped);
 
@@ -114,6 +114,11 @@ public static class TrainingEndpoints
                 var found = await db.People.AsNoTracking().Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || EF.Functions.ILike(p.PersonnelNumber, pattern, "\\")).OrderBy(p => p.Name).Take(20).ToListAsync(ct);
                 return Answer.Ok(found.Select(p => new TrainingPersonDto(p.EmployeeId, p.Name, p.PersonnelNumber)));
             })
+            .RequireAuthorization(create);
+
+        // The stores that can be assigned as a whole.
+        app.MapGet("/api/trainings/stores", async (PortalDbContext db, TrainingService service, CancellationToken ct) =>
+                Answer.Ok(await StoreAssignment.ListAsync(db, service.Today, _ => true, ct)))
             .RequireAuthorization(create);
 
         // The statistic (Statistik > Schulungen): the trainings of the own roles (all with the administration) with how many were assigned, are done, open and overdue.
@@ -375,8 +380,9 @@ public static class TrainingEndpoints
         app.MapPost("/api/trainings/{id:guid}/assign", async (Guid id, AssignTrainingRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
                 var course = await MaintainedAsync(id, user, access, db, ct);
-                var ids = (request.EmployeeIds ?? []).Distinct().ToList();
-                if (ids.Count == 0 || ids.Count > 500)
+                var chosen = (request.EmployeeIds ?? []).Distinct().ToList();
+                var storeIds = (request.StoreIds ?? []).Distinct().ToList();
+                if ((chosen.Count == 0 && storeIds.Count == 0) || chosen.Count > 500)
                 {
                     throw ApiException.Validation("employeeIds", "Bitte 1 bis 500 Personen wählen.");
                 }
@@ -389,6 +395,12 @@ public static class TrainingEndpoints
                 if (!TrainingRules.HasContent(course.HasDocument, course.QuestionsPerRun))
                 {
                     throw ApiException.Conflict("Die Schulung hat weder eine Unterlage noch Fragen. Bitte zuerst eine PDF-Datei hochladen oder Fragen einstellen.");
+                }
+
+                var ids = chosen.Concat(await StoreAssignment.MembersAsync(db, storeIds, service.Today, ct)).Distinct().ToList();
+                if (ids.Count == 0)
+                {
+                    throw ApiException.Validation("storeIds", "Dieser Filiale ist keine Person als Hauptfiliale zugeordnet.");
                 }
 
                 var created = await service.AssignAsync(course, ids, QuizAssignmentReason.Manual, Me(user), ct);

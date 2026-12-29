@@ -195,6 +195,12 @@
       <p class="m-0 mb-4 text-sm text-on-surface-variant">
         {{ canScores() ? 'Stand und Punkte der Personen in deiner Reichweite.' : 'Nur der Stand (offen, überfällig, erledigt), keine Punkte.' }}
       </p>
+      @if (canAssign() && stores().length > 0) {
+        <div class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-4 py-3" data-testid="assign-store-box">
+          <wghn-store-assign [stores]="stores()" [disabled]="busy()" (assign)="assignStore($event)" />
+          <p class="m-0 mt-2 text-sm text-on-surface-variant">Alle mit dieser Hauptfiliale bekommen das ganze Quiz. Wer schon ein offenes Quiz hat, wird übersprungen.</p>
+        </div>
+      }
       <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <wghn-quick-filter [table]="table" name="status" label="Stand" [options]="statusOptions" />
         <wghn-table-search [table]="table" label="Person suchen" />

@@ -15,7 +15,8 @@ public sealed record QuizSettingsDto(string? AssignFrom, int RefreshMonths, int 
 
 public sealed record SaveQuizSettingsRequest(string? AssignFrom, int? RefreshMonths, int? NewHireDays, int? RetryDays, int? AppealDays, int? OverdueDays);
 
-public sealed record AssignQuizRequest(List<Guid>? EmployeeIds);
+/// <summary>Single people and/or whole stores (everybody whose main store it is).</summary>
+public sealed record AssignQuizRequest(List<Guid>? EmployeeIds, List<Guid>? StoreIds = null);
 
 public sealed record QuizAssignedDto(Guid Id, Guid EmployeeId, DateOnly DueOn);
 
@@ -34,7 +35,7 @@ public sealed record QuizMineDto(IReadOnlyList<QuizMyAssignmentDto> Items);
 
 /// <summary>
 /// Settings, manual assignment and "my quiz" (decision 51, step 3). The administration (<c>quiz:manage-settings</c>) sets the intervals and the deadlines;
-/// <c>quiz:assign</c> (scopable) assigns the <b>whole</b> quiz to people in reach; everybody with <c>quiz:take-own</c> sees their own obligations.
+/// <c>quiz:assign</c> (scopable) assigns the <b>whole</b> quiz to people or whole stores in reach; everybody with <c>quiz:take-own</c> sees their own obligations.
 /// </summary>
 public static class QuizAssignmentEndpoints
 {
@@ -92,13 +93,32 @@ public static class QuizAssignmentEndpoints
             })
             .RequireAuthorization(manage);
 
+        // The stores that can be assigned as a whole: those in the reach of the right.
+        app.MapGet("/api/quiz/stores", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+            {
+                var reach = access.ReachOf(user, PortalPrivileges.QuizAssign);
+                return Answer.Ok(await StoreAssignment.ListAsync(db, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), s => reach is not null && (reach.Unrestricted || reach.StoreIds.Contains(s)), ct));
+            })
+            .RequireAuthorization(assign);
+
         // Manual: always the whole quiz, for people in the reach of the right. A person with an open obligation is skipped.
         app.MapPost("/api/quiz/assignments", async (AssignQuizRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
-                var ids = (request.EmployeeIds ?? []).Distinct().ToList();
+                var reach = access.ReachOf(user, PortalPrivileges.QuizAssign);
+                var storeIds = (request.StoreIds ?? []).Distinct().ToList();
+                // A store outside the reach is refused as a whole, even if nobody works there.
+                if (reach is null || (!reach.Unrestricted && storeIds.Any(s => !reach.StoreIds.Contains(s))))
+                {
+                    throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("assign"));
+                }
+
+                var members = await StoreAssignment.MembersAsync(db, storeIds, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct);
+                var ids = (request.EmployeeIds ?? []).Concat(members).Distinct().ToList();
                 if (ids.Count == 0)
                 {
-                    throw ApiException.Validation("employeeIds", "Bitte mindestens eine Person auswählen.");
+                    throw storeIds.Count > 0
+                        ? ApiException.Validation("storeIds", "Dieser Filiale ist keine Person als Hauptfiliale zugeordnet.")
+                        : ApiException.Validation("employeeIds", "Bitte mindestens eine Person auswählen.");
                 }
 
                 var people = await db.People.AsNoTracking().Where(p => ids.Contains(p.EmployeeId)).Select(p => new { p.EmployeeId, p.HomeStoreId }).ToListAsync(ct);
@@ -107,8 +127,7 @@ public static class QuizAssignmentEndpoints
                     throw ApiException.Validation("employeeIds", "Mindestens eine Person ist unbekannt.");
                 }
 
-                var reach = access.ReachOf(user, PortalPrivileges.QuizAssign);
-                if (reach is null || (!reach.Unrestricted && people.Any(p => !reach.EmployeeIds.Contains(p.EmployeeId) && (p.HomeStoreId is not { } store || !reach.StoreIds.Contains(store)))))
+                if (!reach.Unrestricted && people.Any(p => !reach.EmployeeIds.Contains(p.EmployeeId) && (p.HomeStoreId is not { } store || !reach.StoreIds.Contains(store))))
                 {
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("assign"));
                 }

@@ -478,6 +478,39 @@ public sealed class TrainingEndpointTests(PostgresFixture postgres) : IClassFixt
     }
 
     [Fact]
+    public async Task A_whole_store_can_be_assigned_to_a_training()
+    {
+        var api = await StartedAsync();
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+            foreach (var person in await db.People.Where(p => p.EmployeeId == It || p.EmployeeId == Revisor).ToListAsync())
+            {
+                person.HomeStoreId = StoreA; // the role events of the set-up carry no main store
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        var course = await CreateCourseAsync(api, Ben);
+        await UploadPdfAsync(api, course, Ben);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { employeeIds = new[] { Erika } }, HttpStatusCode.OK);
+
+        var stores = await SendAsync(api, HttpMethod.Get, "/api/trainings/stores", Ben, expected: HttpStatusCode.OK);
+        stores.EnumerateArray().Single(s => s.GetProperty("storeId").GetGuid() == StoreA).GetProperty("people").GetInt32().ShouldBe(4);
+        stores.EnumerateArray().Select(s => s.GetProperty("storeId").GetGuid()).ShouldNotContain(StoreD); // closed
+
+        var result = await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { storeIds = new[] { StoreA } }, HttpStatusCode.OK);
+        result.GetProperty("created").GetInt32().ShouldBe(3);
+        result.GetProperty("skipped").GetInt32().ShouldBe(1);
+
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { storeIds = new[] { Guid.NewGuid() } }, HttpStatusCode.UnprocessableEntity);
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Ben, new { storeIds = new[] { StoreC } }, HttpStatusCode.UnprocessableEntity); // nobody there
+        await SendAsync(api, HttpMethod.Post, $"/api/trainings/{course}/assign", Revisor, new { storeIds = new[] { StoreA } }, HttpStatusCode.Forbidden);
+        await SendAsync(api, HttpMethod.Get, "/api/trainings/stores", Erika, expected: HttpStatusCode.Forbidden);
+    }
+
+    [Fact]
     public async Task The_team_sees_who_did_the_training_and_gets_the_proof_as_a_file()
     {
         var api = await StartedAsync();

@@ -121,6 +121,53 @@ public sealed class QuizAssignmentEndpointTests(PostgresFixture postgres) : ICla
     }
 
     [Fact]
+    public async Task A_whole_store_is_assigned_by_the_main_store_without_people_who_have_left_or_have_it_open()
+    {
+        await using var api = await StartUpAsync(postgres);
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+            (await db.People.SingleAsync(p => p.EmployeeId == It)).ExitDate = new DateOnly(2026, 10, 1); // has left
+            await db.SaveChangesAsync();
+        }
+
+        (await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Hanna, new { employeeIds = new[] { Erika } })).Dispose();
+        using var response = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Hanna, new { storeIds = new[] { StoreA } });
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        var data = await DataAsync(response);
+        data.GetProperty("created").EnumerateArray().Select(e => e.GetProperty("employeeId").GetGuid()).ShouldBe([Hanna, Revisor], ignoreOrder: true);
+        data.GetProperty("skipped").EnumerateArray().Select(e => e.GetGuid()).ShouldBe([Erika]);
+    }
+
+    [Fact]
+    public async Task A_store_assignment_follows_the_reach_of_the_right_and_needs_a_known_store()
+    {
+        await using var api = await StartUpAsync(postgres);
+        api.Grant(Revisor, TestGrant.Everywhere(PortalPrivileges.QuizTake), new TestGrant(PortalPrivileges.QuizAssign, StoreIds: [StoreA]));
+
+        using var stores = await api.SendAsync(HttpMethod.Get, "/api/quiz/stores", Revisor);
+        using var inReach = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Revisor, new { storeIds = new[] { StoreA } });
+        using var outOfReach = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Revisor, new { storeIds = new[] { StoreB } });
+        using var emptyForeign = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Revisor, new { storeIds = new[] { StoreC } });
+        using var unknown = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Hanna, new { storeIds = new[] { Guid.NewGuid() } });
+        using var nobody = await api.SendAsync(HttpMethod.Post, "/api/quiz/assignments", Hanna, new { storeIds = new[] { StoreC } });
+        using var noRight = await api.SendAsync(HttpMethod.Get, "/api/quiz/stores", Erika);
+        using var anonymous = await api.SendAsync(HttpMethod.Get, "/api/quiz/stores", null);
+
+        var listed = (await DataAsync(stores)).EnumerateArray().Single();
+        listed.GetProperty("storeId").GetGuid().ShouldBe(StoreA);
+        listed.GetProperty("people").GetInt32().ShouldBe(4);
+        inReach.StatusCode.ShouldBe(HttpStatusCode.Created);
+        outOfReach.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        emptyForeign.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        unknown.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        nobody.StatusCode.ShouldBe(HttpStatusCode.UnprocessableEntity);
+        noRight.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Fact]
     public async Task An_assignment_is_overdue_after_its_due_date_and_my_quiz_is_only_mine()
     {
         await using var api = await StartUpAsync(postgres);

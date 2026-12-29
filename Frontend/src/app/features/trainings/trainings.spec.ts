@@ -361,7 +361,7 @@ const participant = (patch: Partial<Participant> = {}): Participant => ({
 
 describe('TrainingsManagePage', () => {
   type Api = Record<
-    'roles' | 'courses' | 'create' | 'update' | 'uploadDocument' | 'deleteDocument' | 'document' | 'questions' | 'saveQuestion' | 'setQuestionActive' | 'assign' | 'participants' | 'participantsCsv' | 'participantSignature' | 'people',
+    'roles' | 'courses' | 'create' | 'update' | 'uploadDocument' | 'deleteDocument' | 'document' | 'questions' | 'saveQuestion' | 'setQuestionActive' | 'assign' | 'participants' | 'participantsCsv' | 'participantSignature' | 'people' | 'stores' | 'assignStore',
     ReturnType<typeof vi.fn>
   >;
   let api: Api;
@@ -405,6 +405,8 @@ describe('TrainingsManagePage', () => {
       participantsCsv: vi.fn().mockResolvedValue(new Blob(['x'])),
       participantSignature: vi.fn().mockResolvedValue(new Blob(['png'], { type: 'image/png' })),
       people: vi.fn().mockResolvedValue([]),
+      stores: vi.fn().mockResolvedValue([{ storeId: 'st1', storeNumber: '017', name: 'Store A', people: 4 }]),
+      assignStore: vi.fn().mockResolvedValue({ created: 3, skipped: 1 }),
     };
   });
 
@@ -581,6 +583,21 @@ describe('TrainingsManagePage', () => {
     expect(q('[data-testid="status"]')!.textContent).toContain('Zugewiesen an 2 Personen');
     expect(q('[data-testid="status"]')!.textContent).toContain('1 übersprungen');
     expect(all('[data-testid="to-assign-person"]')).toHaveLength(0);
+  });
+
+  it('assigns a whole store', async () => {
+    await create();
+    await click(q('[data-action="manage"]'));
+    await click(q('[data-tab="participants"]'));
+
+    const select = q<HTMLSelectElement>('[data-testid="store-select"]')!;
+    select.value = 'st1';
+    select.dispatchEvent(new Event('change'));
+    await settle(fixture);
+    await click(q('[data-action="assign-store"]'));
+
+    expect(api.assignStore).toHaveBeenCalledWith('c1', 'st1');
+    expect(q('[data-testid="status"]')!.textContent).toContain('Zugewiesen an 3 Personen, 1 übersprungen');
   });
 
   it('does not offer to assign a training without content', async () => {

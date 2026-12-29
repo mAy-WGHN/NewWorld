@@ -3,6 +3,7 @@ import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { PersonSource, WghnPerson, WghnPersonPicker } from '../../shared/wghn/wghn-person-picker';
 import { WghnFileDrop } from '../../shared/wghn/wghn-file-drop';
+import { AssignableStore, WghnStoreAssign } from '../../shared/wghn/wghn-store-assign';
 import {
   Course,
   CourseDraft,
@@ -44,7 +45,7 @@ const draftOf = (c: Course): CourseDraft => ({
  */
 @Component({
   selector: 'app-trainings-manage',
-  imports: [...PAGE_UI, WghnPersonPicker, WghnFileDrop],
+  imports: [...PAGE_UI, WghnPersonPicker, WghnFileDrop, WghnStoreAssign],
   templateUrl: './trainings-manage.page.html',
 })
 export class TrainingsManagePage {
@@ -72,6 +73,7 @@ export class TrainingsManagePage {
   // the people
   protected readonly participants = signal<Participant[]>([]);
   protected readonly toAssign = signal<WghnPerson[]>([]);
+  protected readonly stores = signal<AssignableStore[]>([]);
 
   protected readonly stateLabels = STATE_LABELS;
   protected readonly reasonLabels = REASON_LABELS;
@@ -193,7 +195,10 @@ export class TrainingsManagePage {
     if (tab === 'questions') {
       await this.action.run(async () => this.questions.set(await this.api.questions(id)));
     } else if (tab === 'participants') {
-      await this.action.run(async () => this.participants.set(await this.api.participants(id)));
+      await this.action.run(async () => {
+        this.participants.set(await this.api.participants(id));
+        this.stores.set(await this.api.stores());
+      });
     }
   }
 
@@ -346,12 +351,32 @@ export class TrainingsManagePage {
     });
     if (done) {
       this.toAssign.set([]);
-      this.action.status.set(
-        result.created > 0
-          ? `Zugewiesen an ${result.created} ${result.created === 1 ? 'Person' : 'Personen'}${result.skipped > 0 ? `, ${result.skipped} übersprungen (hat die Schulung schon offen oder ist nicht mehr dabei)` : ''}. Sie werden benachrichtigt.`
-          : 'Niemand neu zugewiesen: Die Personen haben die Schulung schon offen oder sind nicht mehr dabei.',
-      );
+      this.report(result);
     }
+  }
+
+  protected async assignStore(store: AssignableStore): Promise<void> {
+    const id = this.selectedId();
+    if (!id) {
+      return;
+    }
+    let result = { created: 0, skipped: 0 };
+    const done = await this.action.run(async () => {
+      result = await this.api.assignStore(id, store.storeId);
+      this.participants.set(await this.api.participants(id));
+      await this.reloadCourses();
+    });
+    if (done) {
+      this.report(result);
+    }
+  }
+
+  private report(result: { created: number; skipped: number }): void {
+    this.action.status.set(
+      result.created > 0
+        ? `Zugewiesen an ${result.created} ${result.created === 1 ? 'Person' : 'Personen'}${result.skipped > 0 ? `, ${result.skipped} übersprungen (hat die Schulung schon offen oder ist nicht mehr dabei)` : ''}. Sie werden benachrichtigt.`
+        : 'Niemand neu zugewiesen: Die Personen haben die Schulung schon offen oder sind nicht mehr dabei.',
+    );
   }
 
   protected async downloadCsv(): Promise<void> {

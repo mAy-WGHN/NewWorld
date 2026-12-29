@@ -3,6 +3,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { FilterOption, TABLE_UI, TableState } from '../../shared/wghn/table-state';
+import { AssignableStore, WghnStoreAssign } from '../../shared/wghn/wghn-store-assign';
 import type { WghnColumn } from '../../shared/wghn/wghn-table';
 import { QuizApi } from './quiz.api';
 import {
@@ -42,7 +43,7 @@ const emptyDraft = (): QuizQuestionDraft => ({
  */
 @Component({
   selector: 'app-quiz-manage',
-  imports: [...PAGE_UI, ...TABLE_UI],
+  imports: [...PAGE_UI, ...TABLE_UI, WghnStoreAssign],
   templateUrl: './quiz-manage.page.html',
 })
 export class QuizManagePage {
@@ -82,6 +83,7 @@ export class QuizManagePage {
 
   // ---------------------------------------------------------------- people
   protected readonly people = signal<QuizPerson[] | null>(null);
+  protected readonly stores = signal<AssignableStore[]>([]);
   protected readonly table = new TableState<QuizPerson>(() => this.people() ?? [], {
     columns: {
       name: (p) => p.name,
@@ -135,7 +137,10 @@ export class QuizManagePage {
     if (tab === 'questions') {
       await this.loadSegments();
     } else if (tab === 'people') {
-      await this.action.run(async () => this.people.set(await this.api.people()));
+      await this.action.run(async () => {
+        this.people.set(await this.api.people());
+        this.stores.set(this.canAssign() ? await this.api.stores() : []);
+      });
     } else {
       await this.action.run(async () => {
         this.settings.set(await this.api.settings());
@@ -350,6 +355,24 @@ export class QuizManagePage {
     });
     if (done) {
       this.action.status.set(created ? `${p.name} bekommt das ganze Quiz.` : `${p.name} hat schon ein offenes Quiz.`);
+    }
+  }
+
+  protected async assignStore(store: AssignableStore): Promise<void> {
+    let created = 0;
+    let skipped = 0;
+    const done = await this.action.run(async () => {
+      const result = await this.api.assignStore(store.storeId);
+      created = result.created.length;
+      skipped = result.skipped.length;
+      this.people.set(await this.api.people());
+    });
+    if (done) {
+      this.action.status.set(
+        created > 0
+          ? `${store.name}: ${created} ${created === 1 ? 'Person bekommt' : 'Personen bekommen'} das ganze Quiz${skipped > 0 ? `, ${skipped} übersprungen (hat schon ein offenes Quiz)` : ''}.`
+          : `${store.name}: Alle haben schon ein offenes Quiz.`,
+      );
     }
   }
 
