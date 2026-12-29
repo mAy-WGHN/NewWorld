@@ -102,7 +102,7 @@ describe('SickNotesPage', () => {
     const text = q('[data-id="verified"]')!.textContent!;
     expect(text).toContain('20.11.2026 – 22.11.2026');
     expect(text).toContain('Gemeldet');
-    expect(text).toContain('AU geprüft');
+    expect(text).toContain('Arbeitsunfähigkeitsbescheinigung geprüft');
   });
 
   it('puts a sick note whose AU is still needed at the very top, highlighted yellow', async () => {
@@ -113,7 +113,7 @@ describe('SickNotesPage', () => {
     const attention = q('[data-testid="attention"]')!;
     expect(attention.contains(q('[data-id="missing"]'))).toBe(true);
     expect(q('[data-id="missing"]')!.classList.contains('attention')).toBe(true);
-    expect(attention.textContent).toContain('AU');
+    expect(attention.textContent).toContain('Arbeitsunfähigkeitsbescheinigung');
     // it appears once only, not again in the list below
     expect(root.querySelectorAll('[data-id="missing"]').length).toBe(1);
     expect(q('[data-id="verified"]')!.classList.contains('attention')).toBe(false);
@@ -209,6 +209,7 @@ describe('SickNotesPage', () => {
     await click('[data-testid="report-button"]');
     await chooseKind('first');
     await type('#sick-from', '2026-11-04');
+    await type('#sick-to', '');
     await submitForm();
 
     expect(api['reportSickNote']).not.toHaveBeenCalled();
@@ -244,12 +245,30 @@ describe('SickNotesPage', () => {
     expect(q('[data-testid="sick-form"]')).toBeNull();
   });
 
+  it('takes the first day as the last day until a later one is picked', async () => {
+    await create();
+    await click('[data-testid="report-button"]');
+    const from = () => q<HTMLInputElement>('#sick-from')!.value;
+    const to = () => q<HTMLInputElement>('#sick-to')!.value;
+    expect(to()).toBe(from());
+
+    await type('#sick-from', '2028-02-29');
+    expect(to()).toBe('2028-02-29');
+
+    await type('#sick-to', '2028-03-02');
+    await type('#sick-from', '2028-03-01');
+    expect(to()).toBe('2028-03-02'); // the picked end stays
+
+    await type('#sick-from', '2028-03-05');
+    expect(to()).toBe('2028-03-05'); // an end before the start follows the start
+  });
+
   it('reports a follow-up and says that it needs its own AU', async () => {
     await create();
 
     await click('[data-testid="report-button"]');
     await chooseKind('follow-up');
-    expect(q('[data-testid="follow-up-hint"]')!.textContent).toContain('eigene AU');
+    expect(q('[data-testid="follow-up-hint"]')!.textContent).toContain('eigene Arbeitsunfähigkeitsbescheinigung');
     await type('#sick-from', '2026-11-05');
     await type('#sick-to', '2026-11-08');
     await submitForm();
@@ -269,7 +288,7 @@ describe('SickNotesPage', () => {
     await submitForm();
 
     expect(api['reportSickNote']).toHaveBeenCalledWith({ kind: 'First', from: '2026-11-04', to: '2026-11-06', electronic: false, file });
-    expect(q('[data-testid="status"]')!.textContent).toContain('AU ist hochgeladen');
+    expect(q('[data-testid="status"]')!.textContent).toContain('Arbeitsunfähigkeitsbescheinigung ist hochgeladen');
   });
 
   it('marks the AU as an eAU instead of a file; the later choice wins', async () => {
@@ -309,7 +328,7 @@ describe('SickNotesPage', () => {
     await submitForm();
 
     expect(q('[role="alert"]')!.textContent).toContain('Die Datei ist zu groß oder leer.');
-    expect(q('[role="alert"]')!.textContent).toContain('AU bearbeiten');
+    expect(q('[role="alert"]')!.textContent).toContain('Arbeitsunfähigkeitsbescheinigung bearbeiten');
     expect(q('[data-testid="status"]')!.textContent).not.toContain('hochgeladen');
   });
 
@@ -438,7 +457,7 @@ describe('SickNotesPage', () => {
     await settle();
 
     expect(api['setElectronic']).toHaveBeenCalledWith('missing', true);
-    expect(q('[data-testid="status"]')!.textContent).toContain('eAU');
+    expect(q('[data-testid="status"]')!.textContent).toContain('elektronische Arbeitsunfähigkeitsbescheinigung');
   });
 
   it('takes the eAU mark back', async () => {
@@ -458,8 +477,8 @@ describe('SickNotesPage', () => {
     api['list'].mockResolvedValue([sick({ id: 'e', certificateStatus: 'Missing', electronicCertificate: true, certifiedThrough: null })]);
     await create();
 
-    expect(q('[data-id="e"] [data-testid="electronic-chip"]')!.textContent).toContain('eAU');
-    expect(q('[data-id="e"]')!.textContent).not.toContain('AU fehlt');
+    expect(q('[data-id="e"] [data-testid="electronic-chip"]')!.textContent).toContain('Elektronische Arbeitsunfähigkeitsbescheinigung');
+    expect(q('[data-id="e"]')!.textContent).not.toContain('Arbeitsunfähigkeitsbescheinigung fehlt');
     expect(q('[data-testid="attention"]')).toBeNull();
   });
 

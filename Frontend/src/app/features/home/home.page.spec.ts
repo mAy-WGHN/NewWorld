@@ -102,6 +102,18 @@ describe('HomePage', () => {
     expect(links()).toContain('Kassenregister');
   });
 
+  it('offers the sickness overview of the team only with its own privilege', async () => {
+    privileges.set(grant('absence:read-reason'));
+    await create();
+    expect(links()).not.toContain('Krankmeldungen im Team');
+    TestBed.resetTestingModule();
+
+    privileges.set(grant('absence:read-sick-overview'));
+    await create();
+    expect(text()).toContain('Team und Personal');
+    expect(root.querySelector('a[href="/team-sickness"]')!.textContent).toContain('Krankmeldungen im Team');
+  });
+
   it('offers quick links only for what the person may open', async () => {
     await create();
 
@@ -156,7 +168,7 @@ describe('HomePage', () => {
     unread.set(3);
     await create();
 
-    expect(text()).toContain('Für 1 Krankmeldung fehlt die AU');
+    expect(text()).toContain('Für 1 Krankmeldung fehlt die Arbeitsunfähigkeitsbescheinigung');
     expect(text()).toContain('2 Urlaubsanträge warten auf deine Entscheidung');
     expect(text()).toContain('3 ungelesene Mitteilungen');
     expect(text()).not.toContain('Alles erledigt');
@@ -259,7 +271,7 @@ describe('HomePage', () => {
     const firstTile = q('mat-card[appearance="raised"]')!;
     expect(top.compareDocumentPosition(firstTile) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy(); // the top comes before the tiles
     expect(top.querySelector('[data-testid="news-important"]')!.textContent).toContain('Outlook gestört');
-    expect(top.querySelector('[data-testid="reminder"]')!.textContent).toContain('AU'); // the missing certificate is a reminder
+    expect(top.querySelector('[data-testid="reminder"]')!.textContent).toContain('Arbeitsunfähigkeitsbescheinigung'); // the missing certificate is a reminder
     expect(top.querySelector('[data-testid="news-item"]')).toBeNull(); // ordinary posts are not up here
 
     const aside = q('aside')!;
@@ -271,7 +283,7 @@ describe('HomePage', () => {
     expect(segments[1].textContent).toContain('Wochenkurier');
     expect(segments[2].textContent).toContain('Monatskurier');
     expect(segments[2].querySelector('[data-testid="news-new"]')).toBeNull(); // read
-    expect(aside.textContent).not.toContain('AU'); // the reminder is not repeated in the task list
+    expect(aside.textContent).not.toContain('Arbeitsunfähigkeitsbescheinigung'); // the reminder is not repeated in the task list
   });
 
   it('leaves out the top when there is nothing important and no segment without posts', async () => {

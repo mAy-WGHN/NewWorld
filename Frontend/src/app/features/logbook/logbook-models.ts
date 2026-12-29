@@ -12,7 +12,7 @@ export type SectionKind = 'singleChoice' | 'multiChoice' | 'freeText' | 'rating'
 export const RATING_SECTION_ID = '98d00f7f-28bc-a7c4-27d6-05c7283fc341';
 
 export const RATING_TITLE = 'Wie ist die Gesamtsituation in der Filiale?';
-export const RATING_HINT = '1 = sehr schlecht, 5 = sehr gut';
+export const RATING_HINT = '1 = sehr gut, 5 = sehr schlecht';
 
 export interface LogbookOption {
   id: string;

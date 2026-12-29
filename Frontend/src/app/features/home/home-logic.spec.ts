@@ -25,7 +25,7 @@ describe('buildTasks', () => {
     const tasks = buildTasks({ pendingApprovals: 2, missingCertificates: 1, unread: 4 });
 
     expect(tasks.map((t) => t.id)).toEqual(['certificates', 'approvals', 'unread']);
-    expect(tasks[0]).toMatchObject({ tone: 'danger', title: 'Für 1 Krankmeldung fehlt die AU', link: '/my-sick-notes' });
+    expect(tasks[0]).toMatchObject({ tone: 'danger', title: 'Für 1 Krankmeldung fehlt die Arbeitsunfähigkeitsbescheinigung', link: '/my-sick-notes' });
   });
 
   it('tells about a waiting quiz and warns when it is overdue', () => {
@@ -38,7 +38,7 @@ describe('buildTasks', () => {
   it('names several missing certificates and unread messages', () => {
     const tasks = buildTasks({ pendingApprovals: 0, missingCertificates: 2, unread: 5 });
 
-    expect(tasks[0].title).toBe('Für 2 Krankmeldungen fehlt die AU');
+    expect(tasks[0].title).toBe('Für 2 Krankmeldungen fehlt die Arbeitsunfähigkeitsbescheinigung');
     expect(tasks[1].title).toBe('5 ungelesene Mitteilungen');
     expect(buildTasks({ pendingApprovals: 0, missingCertificates: 0, unread: 1 })[0].title).toBe('1 ungelesene Mitteilung');
   });

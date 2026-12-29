@@ -79,8 +79,8 @@ describe('SickNoteReviewPage', () => {
 
     const r = q('[data-testid="sick-row"]')!;
     expect(r.querySelector('[data-testid="kind"]')!.textContent).toContain('Folgekrankmeldung');
-    expect(r.querySelector('[data-testid="electronic-chip"]')!.textContent).toContain('eAU');
-    expect(r.textContent).not.toContain('AU fehlt');
+    expect(r.querySelector('[data-testid="electronic-chip"]')!.textContent).toContain('Elektronische Arbeitsunfähigkeitsbescheinigung');
+    expect(r.textContent).not.toContain('Arbeitsunfähigkeitsbescheinigung fehlt');
   });
 
   const electronicRow = (over: Record<string, unknown> = {}) =>
@@ -92,7 +92,7 @@ describe('SickNoteReviewPage', () => {
 
     const r = q('[data-testid="sick-row"]')!;
     expect(r.classList.contains('attention')).toBe(true);
-    expect(r.querySelector('[data-testid="electronic-status"]')!.textContent).toContain('eAU wartet auf Prüfung');
+    expect(r.querySelector('[data-testid="electronic-status"]')!.textContent).toContain('Elektronische Arbeitsunfähigkeitsbescheinigung wartet auf Prüfung');
     expect(r.querySelector('[data-action="verify-electronic"]')).not.toBeNull();
     expect(r.querySelector('[data-action="reject-electronic"]')).not.toBeNull();
   });
@@ -104,7 +104,7 @@ describe('SickNoteReviewPage', () => {
     await click('[data-action="verify-electronic"]');
 
     expect(api['verifyElectronic']).toHaveBeenCalledWith('a1');
-    expect(q('[data-testid="status"]')!.textContent).toContain('eAU bestätigt');
+    expect(q('[data-testid="status"]')!.textContent).toContain('Elektronische Arbeitsunfähigkeitsbescheinigung bestätigt');
     expect(api['list']).toHaveBeenCalledTimes(2);
   });
 
@@ -134,7 +134,7 @@ describe('SickNoteReviewPage', () => {
   it('asks for the sick notes marked as eAU with the filter "eAU"', async () => {
     await create();
 
-    [...root.querySelectorAll<HTMLButtonElement>('[data-testid="filter"]')].find((b) => b.textContent!.trim() === 'eAU')!.click();
+    [...root.querySelectorAll<HTMLButtonElement>('[data-testid="filter"]')].find((b) => b.textContent!.trim() === 'Elektronische Arbeitsunfähigkeitsbescheinigung')!.click();
     await settle();
 
     expect(api['list']).toHaveBeenLastCalledWith('electronic', 1, 25);
@@ -152,7 +152,7 @@ describe('SickNoteReviewPage', () => {
     await create();
 
     const buttons = [...root.querySelectorAll<HTMLButtonElement>('[data-testid="filter"]')];
-    buttons.find((b) => b.textContent!.includes('AU fehlt'))!.click();
+    buttons.find((b) => b.textContent!.includes('Arbeitsunfähigkeitsbescheinigung fehlt'))!.click();
     await settle();
     expect(api['list']).toHaveBeenLastCalledWith('Missing', 1, 25);
 
@@ -195,7 +195,7 @@ describe('SickNoteReviewPage', () => {
 
     expect(api['documents']).toHaveBeenCalledWith('a1');
     const d = q('[data-testid="document"]')!;
-    expect(d.textContent).toContain('Laut AU 05.11.2026 bis 07.11.2026');
+    expect(d.textContent).toContain('Laut Arbeitsunfähigkeitsbescheinigung 05.11.2026 bis 07.11.2026');
     expect(d.textContent).toContain('2,0 KB');
     expect(q('[data-action="open-file"]')).not.toBeNull();
   });
@@ -216,7 +216,7 @@ describe('SickNoteReviewPage', () => {
     await click('[data-action="verify"]');
 
     expect(api['verify']).toHaveBeenCalledWith('a1', 'd1');
-    expect(q('[data-testid="status"]')!.textContent).toContain('AU bestätigt');
+    expect(q('[data-testid="status"]')!.textContent).toContain('Arbeitsunfähigkeitsbescheinigung bestätigt');
     expect(api['list']).toHaveBeenCalledTimes(2);
   });
 

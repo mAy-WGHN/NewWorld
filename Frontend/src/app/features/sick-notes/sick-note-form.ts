@@ -1,4 +1,4 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, input, linkedSignal, output, signal } from '@angular/core';
 import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatRadioModule } from '@angular/material/radio';
 import { todayIso } from '../../core/dates';
@@ -23,7 +23,11 @@ export class SickNoteForm {
 
   protected readonly kind = signal<SickNoteKind | null>(null);
   protected readonly from = signal(todayIso());
-  protected readonly to = signal('');
+  /** The last day is the first day until the person picks a later one; a later one stays as long as it is not before the first day. */
+  protected readonly to = linkedSignal<string, string>({
+    source: this.from,
+    computation: (from, previous) => (previous && previous.value !== previous.source && previous.value >= from ? previous.value : from),
+  });
   protected readonly electronic = signal(false);
   protected readonly file = signal<File | null>(null);
   protected readonly error = signal<string | null>(null);
@@ -77,7 +81,7 @@ export class SickNoteForm {
   reset(): void {
     this.kind.set(null);
     this.from.set(todayIso());
-    this.to.set('');
+    this.to.set(todayIso());
     this.electronic.set(false);
     this.clearFile();
     this.error.set(null);

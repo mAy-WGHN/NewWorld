@@ -1,0 +1,42 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/Zeiterfassung"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung:GetMyVacationRequests\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Patterns": [
+          "*<employeeNo>10042</employeeNo>*"
+        ]
+      }
+    }
+  },
+  "Priority": 1,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><GetMyVacationRequests_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung\"><return_value>[{&quot;dateFrom&quot;:&quot;2026-12-07&quot;,&quot;dateTo&quot;:&quot;2026-12-11&quot;,&quot;days&quot;:5,&quot;status&quot;:&quot;approved&quot;,&quot;requestedDate&quot;:&quot;&quot;,&quot;supervisorApprovedDate&quot;:&quot;&quot;,&quot;finalApprovedDate&quot;:&quot;&quot;,&quot;rejectedDate&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;&quot;,&quot;flexible&quot;:false},{&quot;dateFrom&quot;:&quot;2026-12-21&quot;,&quot;dateTo&quot;:&quot;2026-12-23&quot;,&quot;days&quot;:3,&quot;status&quot;:&quot;requested&quot;,&quot;requestedDate&quot;:&quot;&quot;,&quot;supervisorApprovedDate&quot;:&quot;&quot;,&quot;finalApprovedDate&quot;:&quot;&quot;,&quot;rejectedDate&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;&quot;,&quot;flexible&quot;:false},{&quot;dateFrom&quot;:&quot;2027-01-04&quot;,&quot;dateTo&quot;:&quot;2027-01-05&quot;,&quot;days&quot;:2,&quot;status&quot;:&quot;supervisorApproved&quot;,&quot;requestedDate&quot;:&quot;&quot;,&quot;supervisorApprovedDate&quot;:&quot;&quot;,&quot;finalApprovedDate&quot;:&quot;&quot;,&quot;rejectedDate&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;&quot;,&quot;flexible&quot;:false}]</return_value></GetMyVacationRequests_Result></Soap:Body></Soap:Envelope>"
+  }
+}

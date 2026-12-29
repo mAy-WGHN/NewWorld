@@ -92,6 +92,9 @@ public static class InfrastructureServiceCollectionExtensions
         // Screenshots of the IT check: files outside the application folder, only reachable through the API.
         var itCheckPath = configuration["Portal:ItChecks:ImagePath"] is { Length: > 0 } itChecks ? itChecks : Path.Combine("var", "uploads", "it-checks");
         services.AddSingleton<ItChecks.IItCheckImageStorage>(_ => new ItChecks.FileSystemItCheckImageStorage(Path.GetFullPath(itCheckPath, environment.ContentRootPath)));
+        // Photos of the Filialcheck: files outside the application folder, only reachable through the API.
+        var storeCheckPath = configuration["Portal:StoreChecks:PhotoPath"] is { Length: > 0 } storeChecks ? storeChecks : Path.Combine("var", "uploads", "store-checks");
+        services.AddSingleton<StoreChecks.IStoreCheckPhotoStorage>(_ => new StoreChecks.FileSystemStoreCheckPhotoStorage(Path.GetFullPath(storeCheckPath, environment.ContentRootPath)));
         // PDF files of the trainings: outside the application folder, only reachable through the API.
         var trainingPath = configuration["Portal:Trainings:DocumentPath"] is { Length: > 0 } trainings ? trainings : Path.Combine("var", "uploads", "trainings");
         services.AddSingleton<Portal.Core.Trainings.ITrainingDocumentStorage>(_ => new Trainings.FileSystemTrainingDocumentStorage(Path.GetFullPath(trainingPath, environment.ContentRootPath)));

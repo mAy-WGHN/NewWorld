@@ -25,6 +25,27 @@ cd Frontend && npm start         # Frontend (beim ersten Mal vorher: npm install
 - **Von vorn anfangen:** AppHost stoppen, dann `docker volume rm newworld-postgres-data-local` (vorher die gestoppten Postgres-Container entfernen, falls das Volume „in use“ meldet).
 - Der Urlaubsanspruch fehlt nach einem frischen Start. Er lässt sich nur per API setzen: `PUT /api/employees/{id}/vacation-entitlements/{year}` mit `{"days":30}` (Recht `absence:manage-entitlement`, z. B. als 10044).
 
+## PIN und Stempeluhr gegen das echte BC
+
+Standard ist die BC-Attrappe (Demo-Nummern, PIN 4711). Im Live-Modus ist deine Person lokal Administrator (die Demo-Personen können sich dann nicht anmelden); die Zuweisung bleibt in der lokalen Datenbank. Mit `BcLive:Enabled` gehen **nur PIN-Prüfung und Stempeluhr** ans echte BC; Stammdaten und alles Übrige bleiben Attrappe, deine Person kommt zusätzlich zu den Demo-Personen dazu. **Stempelungen sind dann echt.**
+
+```powershell
+dotnet user-secrets set "BcLive:TenantId" "<Tenant-ID>" --id newworld-apphost
+dotnet user-secrets set "BcLive:Environment" "<Umgebung, z. B. Sandbox oder Production>" --id newworld-apphost
+dotnet user-secrets set "BcLive:CompanyName" "<Firmenname in BC>" --id newworld-apphost
+dotnet user-secrets set "BcLive:ClientId" "<Client-ID der App-Registrierung>" --id newworld-apphost
+dotnet user-secrets set "Parameters:bc-live-client-secret" "<Client-Secret>" --id newworld-apphost
+dotnet user-secrets set "BcLive:PersonnelNumber" "<deine Personalnummer>" --id newworld-apphost
+dotnet user-secrets set "BcLive:Name" "<dein Name>" --id newworld-apphost
+dotnet user-secrets set "BcLive:Enabled" "true" --id newworld-apphost
+```
+
+Einfacher: `.\src\AppHost\Enable-BcLive.ps1` übernimmt die Werte aus dem HR-Tool und fragt nur Personalnummer und Name (`-Disable` schaltet zurück).
+
+Die Werte für Tenant, Umgebung, Firma, Client-ID und Secret sind dieselben wie im HR-Tool (`BC_TENANT_ID`, `BC_ENVIRONMENT`, `BC_COMPANY`, `BC_CLIENT_ID`, `BC_CLIENT_SECRET`). Zurück zur Attrappe: `BcLive:Enabled` auf `false`, AppHost neu starten.
+
+Die AppHost-Tests (`dotnet test`) sprechen nie das echte BC an, auch wenn der Schalter an ist: sie starten den AppHost mit `BcLive:Blocked=true` und brechen vor dem Start ab, falls doch eine Live-Verbindung eingerichtet wäre.
+
 ## Login hängt / Backend läuft nicht: Fehlersuche
 
 1. **Läuft das Backend?** Das klärt fast alles:

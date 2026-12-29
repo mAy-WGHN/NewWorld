@@ -1,0 +1,111 @@
+<button
+  type="button"
+  cdkOverlayOrigin
+  #origin="cdkOverlayOrigin"
+  class="flex items-center gap-1.5 rounded-full border border-outline-variant bg-surface px-2.5 py-1.5 text-sm font-semibold tabular-nums"
+  [style.color]="chipState() === 'unknown' ? null : 'var(--app-clock-' + chipState() + ')'"
+  [attr.aria-expanded]="open()"
+  [attr.aria-label]="'Stempeluhr: ' + chipLabel()"
+  data-testid="time-clock-chip"
+  (click)="toggle()"
+>
+  <mat-icon aria-hidden="true">{{ chipState() === 'travelling' ? 'directions_car' : chipState() === 'paused' ? 'pause_circle' : 'schedule' }}</mat-icon>
+  <span class="max-[600px]:hidden">{{ chip() }}</span>
+</button>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="origin"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPush]="true"
+  (overlayOutsideClick)="$event.target && !origin.elementRef.nativeElement.contains($event.target) && close()"
+  (overlayKeydown)="$event.key === 'Escape' && close()"
+  (detach)="close()"
+>
+  <div class="mt-2 w-[min(22rem,calc(100vw-1rem))] rounded-xl border border-outline-variant bg-surface p-4 text-on-surface shadow-lg" role="dialog" aria-label="Stempeluhr" data-testid="time-clock-panel">
+    @if (person(); as other) {
+      <div class="mb-3 flex items-center justify-between gap-2 rounded-lg bg-tertiary-container px-3 py-2 text-sm text-on-tertiary-container" data-testid="time-clock-person">
+        <span class="min-w-0 truncate">Du stempelst für <strong>{{ other.name }}</strong></span>
+        <button mat-button type="button" data-testid="time-clock-sign-out" (click)="signOut()">Abmelden</button>
+      </div>
+    }
+
+    <div class="flex items-start justify-between gap-2">
+      <div>
+        <strong data-testid="time-clock-state" [style.color]="state() === 'unknown' ? null : 'var(--app-clock-' + state() + ')'">{{ label() }}</strong>
+        @if (since(); as start) {
+          <p class="m-0 text-sm text-on-surface-variant">seit {{ start }}@if (place(); as where) { , {{ where }} }</p>
+        }
+      </div>
+      <button mat-icon-button type="button" aria-label="Status abfragen" [disabled]="busy()" (click)="refresh()"><mat-icon>refresh</mat-icon></button>
+    </div>
+
+    <div class="mt-3 flex flex-col gap-2">
+      @for (row of rows; track $index) {
+        @if ($index === 2) {
+          <p class="m-0 text-xs text-on-surface-variant">Nur für genehmigte Fahrten</p>
+        }
+        <div class="grid grid-cols-2 gap-2">
+          @for (action of row; track action[0]) {
+            @if (enabled().has(action[0])) {
+              <button mat-flat-button type="button" [disabled]="busy()" [attr.data-direction]="action[0]" (click)="stamp(action[0])">
+                <mat-icon>{{ action[1] }}</mat-icon>{{ actionLabel(action[0]) }}
+              </button>
+            } @else {
+              <button mat-stroked-button type="button" disabled [attr.data-direction]="action[0]">
+                <mat-icon>{{ action[1] }}</mat-icon>{{ actionLabel(action[0]) }}
+              </button>
+            }
+          }
+        </div>
+      }
+    </div>
+
+    <form class="mt-3 flex items-center gap-1" (submit)="$event.preventDefault(); sendComment()">
+      <input
+        class="min-w-0 flex-1 rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm"
+        type="text"
+        maxlength="250"
+        placeholder="Kommentar zum heutigen Tag"
+        aria-label="Kommentar zum heutigen Tag"
+        [value]="comment()"
+        (input)="comment.set($any($event.target).value)"
+      />
+      <button mat-icon-button type="submit" aria-label="Kommentar senden" [disabled]="busy() || !comment().trim()"><mat-icon>send</mat-icon></button>
+    </form>
+
+    @if (message(); as info) {
+      <p class="mb-0 mt-2 text-sm" [class.text-error]="info.error" [class.text-ok]="!info.error" role="status" data-testid="time-clock-message">{{ info.text }}</p>
+    }
+
+    @if (day()?.entries?.length) {
+      <ul class="m-0 mt-3 list-none border-t border-outline-variant p-0 pt-2 text-sm text-on-surface-variant" data-testid="time-clock-entries">
+        @for (entry of day()!.entries; track $index) {
+          <li class="flex justify-between gap-2 tabular-nums">
+            <span>{{ entry.entryTime }} bis {{ entry.exitTime ?? 'offen' }}@if (entry.isTravel) { (Fahrt) }</span>
+            <span class="truncate">{{ entry.workLocation }}</span>
+          </li>
+        }
+      </ul>
+    }
+
+    @if (!person()) {
+      <div class="mt-3 border-t border-outline-variant pt-2">
+        @if (signingIn()) {
+          <form class="flex flex-col gap-2" autocomplete="off" data-testid="time-clock-sign-in" (submit)="signIn($event)">
+            <input class="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm" name="personnelNumber" type="text" inputmode="numeric" autocomplete="off" placeholder="Personalnummer" aria-label="Personalnummer" />
+            <input class="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-sm" name="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="64" placeholder="PIN" aria-label="PIN" />
+            <div class="flex justify-end gap-2">
+              <button mat-button type="button" (click)="signingIn.set(false)">Abbrechen</button>
+              <button mat-flat-button type="submit" [disabled]="busy()">Anmelden</button>
+            </div>
+          </form>
+        } @else {
+          <button mat-button type="button" data-testid="time-clock-other" (click)="signingIn.set(true); message.set(null)">
+            <mat-icon>person_add</mat-icon>Mit Personalnummer und PIN anmelden
+          </button>
+        }
+      </div>
+    }
+  </div>
+</ng-template>

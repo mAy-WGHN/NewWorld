@@ -10,7 +10,7 @@
       </mat-radio-group>
       @if (kind() === 'FollowUp') {
         <p class="m-0 mt-1 text-sm text-on-surface-variant" data-testid="follow-up-hint">
-          Eine Folgekrankmeldung schließt direkt an deine vorherige Krankmeldung an (der erste Tag ist der Tag danach) und braucht eine eigene AU.
+          Eine Folgekrankmeldung schließt direkt an deine vorherige Krankmeldung an (der erste Tag ist der Tag danach) und braucht eine eigene Arbeitsunfähigkeitsbescheinigung.
         </p>
       }
     </fieldset>
@@ -27,13 +27,13 @@
     </div>
 
     <div class="mb-3 flex flex-col gap-1 rounded-xl bg-surface-container px-3 py-2.5" data-testid="certificate-section">
-      <strong class="text-sm">AU einreichen</strong>
-      <span class="text-sm">AU (nur PDF, JPEG oder PNG)</span>
+      <strong class="text-sm">Arbeitsunfähigkeitsbescheinigung einreichen</strong>
+      <span class="text-sm">Arbeitsunfähigkeitsbescheinigung (nur PDF, JPEG oder PNG)</span>
       <wghn-file-drop inputId="sick-file" [accept]="accept" [file]="file()" [disabled]="busy()" (chosen)="chooseFile($event)" (cleared)="clearFile()" />
       <mat-checkbox [checked]="electronic()" [disabled]="busy()" data-testid="electronic" (change)="toggleElectronic($event.checked)">
-        Das ist eine eAU
+        Das ist eine elektronische Arbeitsunfähigkeitsbescheinigung
       </mat-checkbox>
-      <p class="m-0 text-sm text-on-surface-variant">Die AU kannst du auch später hochladen oder eine eAU nachträglich angeben.</p>
+      <p class="m-0 text-sm text-on-surface-variant">Die Arbeitsunfähigkeitsbescheinigung kannst du auch später hochladen oder eine elektronische Arbeitsunfähigkeitsbescheinigung nachträglich angeben.</p>
     </div>
 
     @if (error(); as message) {

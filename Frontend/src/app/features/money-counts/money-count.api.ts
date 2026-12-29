@@ -31,6 +31,17 @@ export interface MoneyRegister {
   lastDay: string | null;
 }
 
+/** What the person is told when a store has no registers: the money count runs per register, the Head Office maintains them. */
+export const NO_REGISTERS_HINT = 'Für diese Filiale sind noch keine Kassen gepflegt. Bitte das Head Office unter Verwalten > Filialen bitten, sie einzutragen.';
+
+/** The name shown for a count from before the counts ran per register. */
+export const LEGACY_REGISTER = 'ohne Kasse (Altbestand)';
+
+/** The names of the registers of a store that are not counted today, e.g. "Kasse 2, Kasse 3" (empty if all are in). */
+export function openRegisterNames(registers: readonly { name: string; countedToday: boolean }[]): string {
+  return registers.filter((r) => !r.countedToday).map((r) => r.name).join(', ');
+}
+
 export interface MoneyStore {
   id: string;
   number: string;

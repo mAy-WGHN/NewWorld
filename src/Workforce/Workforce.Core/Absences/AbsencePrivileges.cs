@@ -26,6 +26,12 @@ public static class AbsencePrivileges
     /// </summary>
     public const string ReadReason = "absence:read-reason";
 
+    /// <summary>
+    /// Sees who in reach is reported sick: name and period only, never the certificate (district managers). An exception from the
+    /// "absent only" rule of the team views, therefore its own privilege.
+    /// </summary>
+    public const string ReadSickOverview = "absence:read-sick-overview";
+
     /// <summary>Sees the BC transfer status.</summary>
     public const string ReadSync = "absence:read-sync";
 
@@ -54,7 +60,8 @@ public static class AbsencePrivileges
         (ReadAvailability, true, "Sehen, dass Kolleginnen und Kollegen der Filialen in der Reichweite abwesend sind – nur als „Abwesend“, ohne Grund und ohne Art."),
         (ReadTeamOwn, false, "Sehen, wer in der eigenen Hauptfiliale abwesend ist – nur als „Abwesend“, ohne Grund und ohne Art (Rolle „Public User“: jede Person einer Filiale)."),
         (ReadReason, true, "Zeitraum, Status und Art (Krank oder Urlaub) der Abwesenheiten von Personen in der Reichweite sehen (Vorgesetzte, HR)."),
-        (ReadSync, true, "Den Übertragungsstatus der Abwesenheiten nach Business Central sehen."),
+        (ReadSickOverview, true, "Sehen, wer in der Reichweite von wann bis wann krank gemeldet ist: nur Name und Zeitraum, ohne Arbeitsunfähigkeitsbescheinigung (Bezirksleitung)."),
+        (ReadSync, true,"Den Übertragungsstatus der Abwesenheiten nach Business Central sehen."),
         (Create, true, "Krankmeldungen für Mitarbeitende in der Reichweite erfassen."),
         (Approve, true, "Urlaubsanträge von Personen in der Reichweite genehmigen oder ablehnen (nur, wer für das Thema zuständig ist)."),
         (ManageEntitlement, true, "Den Urlaubsanspruch pflegen: vertraglicher Jahresanspruch, Änderungen des Anspruchs im Jahr (z. B. andere Wochentage) und Zusatztage (Resturlaub, Sonderurlaub) von Personen in der Reichweite (HR)."),

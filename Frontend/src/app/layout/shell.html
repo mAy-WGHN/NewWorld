@@ -25,6 +25,10 @@
 
     <span class="flex-1 lg:hidden"></span>
 
+    @if (canStamp()) {
+      <app-time-clock />
+    }
+
     @if (canSeeNotifications()) {
       <a mat-icon-button class="bell" routerLink="/notifications" aria-label="Mitteilungen" (click)="closeMenu()">
         <mat-icon [matBadge]="badge()" [matBadgeHidden]="!unread()" matBadgeColor="warn" matBadgeSize="large">notifications</mat-icon>

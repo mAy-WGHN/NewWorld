@@ -27,6 +27,9 @@ public sealed record AbsenceDto(
 /// <summary>What colleagues in a store see: that somebody is absent. Name and period; type and status only with the reason privilege.</summary>
 public sealed record StoreAbsenceDto(Guid EmployeeId, string EmployeeName, DateOnly From, DateOnly? To, string Status, string? Type);
 
+/// <summary>An entry of the sick overview: deliberately only name and period (no ids, no kind of note, no certificate).</summary>
+public sealed record SickPeriodDto(string EmployeeName, DateOnly From, DateOnly? To);
+
 public sealed record PendingApprovalDto(Guid AbsenceId, Guid EmployeeId, string EmployeeName, DateOnly From, DateOnly To, Guid? StoreId);
 
 /// <summary>

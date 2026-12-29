@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/Zeiterfassung"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung:GetVacationBalance\""
+          }
+        ]
+      }
+    ]
+  },
+  "Priority": 2,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><GetVacationBalance_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung\"><return_value>{&quot;success&quot;:true,&quot;employeeName&quot;:&quot;Erika Muster&quot;,&quot;vacationDays&quot;:30,&quot;vacationCarried&quot;:2.5,&quot;vacationCorrection&quot;:0,&quot;vacationTaken&quot;:12,&quot;vacationPending&quot;:5,&quot;vacationRemaining&quot;:15.5,&quot;flexible&quot;:false}</return_value></GetVacationBalance_Result></Soap:Body></Soap:Envelope>"
+  }
+}

@@ -22,8 +22,15 @@ public sealed class AppHostFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         using var cts = new CancellationTokenSource(StartupTimeout);
-        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(["--ClamAv:Enabled=false", "--Ports:Fixed=false", "--Seed:Development=false", "--Volumes:Persistent=false"], cts.Token);
+        var builder = await DistributedApplicationTestingBuilder.CreateAsync<Projects.AppHost>(["--ClamAv:Enabled=false", "--Ports:Fixed=false", "--Seed:Development=false", "--Volumes:Persistent=false", "--BcLive:Blocked=true"], cts.Token);
         _app = await builder.BuildAsync(cts.Token);
+
+        // The tests must never reach the real Business Central (test PINs would be checked there). Checked before anything starts.
+        if (_app.Services.GetRequiredService<DistributedApplicationModel>().Resources.Any(r => r.Name == "bc-live-client-secret"))
+        {
+            throw new InvalidOperationException("The AppHost is set up against the real Business Central (BcLive). The end-to-end tests do not start like this.");
+        }
+
         await _app.StartAsync(cts.Token);
     }
 

@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/timeEntries"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ],
+    "Params": [
+      {
+        "Name": "$filter",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "employeeNo eq 'T10042' and entryDate ge 2026-12-01 and entryDate le 2026-12-31"
+          }
+        ]
+      }
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"id\":\"dddddddd-0000-0000-0000-465762334294\",\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-12-02\",\"entryTime\":\"07:55:00.000\",\"exitDate\":\"0001-01-01\",\"exitTime\":\"00:00:00.000\",\"noOfHours\":0,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Original\",\"testEntry\":false},{\"id\":\"dddddddd-0000-0000-0000-464627612760\",\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-12-03\",\"entryTime\":\"09:00:00.000\",\"exitDate\":\"2026-12-03\",\"exitTime\":\"10:00:00.000\",\"noOfHours\":1,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Original\",\"testEntry\":true},{\"id\":\"dddddddd-0000-0000-0000-118572607328\",\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-12-01\",\"entryTime\":\"18:00:00.000\",\"exitDate\":\"2026-12-01\",\"exitTime\":\"19:15:00.000\",\"noOfHours\":1.25,\"travelTime\":true,\"autoClosed\":false,\"entryStatus\":\"New\",\"testEntry\":false},{\"id\":\"dddddddd-0000-0000-0000-515168113883\",\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-12-01\",\"entryTime\":\"08:00:00.000\",\"exitDate\":\"2026-12-01\",\"exitTime\":\"16:30:00.000\",\"noOfHours\":8.5,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Original\",\"testEntry\":false}]}"
+  },
+  "Priority": 1
+}

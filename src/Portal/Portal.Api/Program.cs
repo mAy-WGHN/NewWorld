@@ -16,6 +16,7 @@ using Portal.Api.Closing;
 using Portal.Api.Navigation;
 using Portal.Api.Checklists;
 using Portal.Api.ItChecks;
+using Portal.Api.StoreChecks;
 using Portal.Api.News;
 using Portal.Api.OfficeHours;
 using Portal.Api.Trainings;
@@ -122,6 +123,7 @@ app.MapOfficeHourEndpoints();
 app.MapNewsEndpoints();
 app.MapTrainingEndpoints();
 app.MapItCheckEndpoints();
+app.MapStoreCheckEndpoints();
 app.MapStatisticsEndpoints();
 app.MapAuditEndpoints<PortalDbContext>("portal", PortalPrivileges.AuditRead, PortalPrivileges.AuditReadValues);
 

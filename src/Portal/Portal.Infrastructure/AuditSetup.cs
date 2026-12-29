@@ -30,7 +30,10 @@ public static class AuditExclusions
         // the IT check (decision 57): confirmations and screenshots can point to devices and threats (class 2) and must not live on in the log
         .Exclude<ItChecks.ItCheckRecord>()
         .Exclude<ItChecks.ItCheckImageRecord>()
-        .Exclude<ItChecks.ItCheckReminderRecord>();
+        .Exclude<ItChecks.ItCheckReminderRecord>()
+        // the Filialcheck (decision 70): its free texts name people and shortcomings (class 2); who completed it stays on the check itself
+        .Exclude<StoreChecks.StoreCheckRecord>()
+        .Exclude<StoreChecks.StoreCheckPhotoRecord>();
 }
 
 public sealed class PortalAuditPersonLookup : IAuditPersonLookup

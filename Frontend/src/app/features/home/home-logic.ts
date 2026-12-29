@@ -33,7 +33,7 @@ export function buildTasks(input: TaskInput): Task[] {
     tasks.push({
       id: 'certificates',
       tone: 'danger',
-      title: `Für ${plural(input.missingCertificates, 'Krankmeldung', 'Krankmeldungen')} fehlt die AU`,
+      title: `Für ${plural(input.missingCertificates, 'Krankmeldung', 'Krankmeldungen')} fehlt die Arbeitsunfähigkeitsbescheinigung`,
       subtitle: 'Bitte nachreichen',
       link: '/my-sick-notes',
     });
@@ -53,7 +53,7 @@ export function buildTasks(input: TaskInput): Task[] {
       id: 'tasks',
       tone: 'info',
       title: plural(input.openTasks!, 'Aufgabe zu Eintritt oder Austritt wartet', 'Aufgaben zu Eintritt oder Austritt warten'),
-      subtitle: 'Aufgaben',
+      subtitle: 'On-/Offboarding-Aufgaben',
       link: '/tasks',
     });
   }

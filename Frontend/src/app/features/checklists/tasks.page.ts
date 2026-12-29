@@ -4,7 +4,7 @@ import { PAGE_UI } from '../../shared/wghn/material';
 import { ChecklistApi, MyTask, formatDate, kindLabel } from './checklist.api';
 
 /**
- * "Aufgaben": the points of the on- and offboarding lists that this person is responsible for (as a member of a group or as store manager of the store of the
+ * "On-/Offboarding-Aufgaben": the points of the on- and offboarding lists that this person is responsible for (as a member of a group or as store manager of the store of the
  * new colleague). A point is ticked off with an optional note. The service decides who may; the page only shows what the service sends.
  */
 @Component({
@@ -12,7 +12,7 @@ import { ChecklistApi, MyTask, formatDate, kindLabel } from './checklist.api';
   imports: [...PAGE_UI],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Erledigen</p>
-    <wghn-page-head title="Aufgaben" />
+    <wghn-page-head title="On-/Offboarding-Aufgaben" />
     <p class="m-0 mb-5 text-on-surface-variant">Aufgaben zu Eintritt und Austritt von Kolleginnen und Kollegen, für die du zuständig bist.</p>
     <wghn-action-messages [state]="action" />
 

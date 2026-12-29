@@ -1,0 +1,42 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/Zeiterfassung"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung:RequestVacation\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Patterns": [
+          "*<employeeNo>10043</employeeNo>*"
+        ]
+      }
+    }
+  },
+  "Priority": 1,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><RequestVacation_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung\"><return_value>{&quot;success&quot;:false,&quot;message&quot;:&quot;VALIDATION_ERROR: Keine Arbeitstage zum Beantragen gefunden&quot;}</return_value></RequestVacation_Result></Soap:Body></Soap:Envelope>"
+  }
+}

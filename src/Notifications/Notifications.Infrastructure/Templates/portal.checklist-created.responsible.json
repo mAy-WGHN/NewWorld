@@ -3,8 +3,8 @@
   "mandatory": true,
   "placeholders": {},
   "inApp": {
-    "title": "Neue Aufgaben",
-    "body": "Für eine neue Mitarbeiterin oder einen neuen Mitarbeiter (Eintritt oder Austritt) gibt es Aufgaben für Sie. Details unter Aufgaben im Portal."
+    "title": "Neue On-/Offboarding-Aufgaben",
+    "body": "Für eine neue Mitarbeiterin oder einen neuen Mitarbeiter (Eintritt oder Austritt) gibt es Aufgaben für Sie. Details unter On-/Offboarding-Aufgaben im Portal."
   },
   "push": {
     "title": "Neue Mitteilung im Portal",

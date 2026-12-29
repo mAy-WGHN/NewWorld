@@ -59,6 +59,9 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
     /// <summary>Where the screenshots of the IT check are stored.</summary>
     public string ItCheckFolder => ImageFolder + "-itchecks";
 
+    /// <summary>Where the photos of the Filialcheck are stored.</summary>
+    public string StoreCheckFolder => ImageFolder + "-storechecks";
+
     /// <summary>Where the PDF files of the trainings are stored.</summary>
     public string TrainingFolder => ImageFolder + "-trainings";
 
@@ -82,6 +85,7 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
         builder.UseSetting("Portal:CashRegisters:PhotoPath", PhotoFolder);
         builder.UseSetting("Portal:Trainings:DocumentPath", TrainingFolder);
         builder.UseSetting("Portal:ItChecks:ImagePath", ItCheckFolder);
+        builder.UseSetting("Portal:StoreChecks:PhotoPath", StoreCheckFolder);
         // The tests of one class share the client address; the limits have their own tests.
         builder.UseSetting("Portal:RateLimiting:RequestsPerMinute", "100000");
         foreach (var (key, value) in _settings)

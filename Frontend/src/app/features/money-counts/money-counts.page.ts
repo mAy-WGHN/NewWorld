@@ -1,8 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { NO_REGISTERS_HINT } from '../change-counts/change-count.api';
-import { MoneyCountApi, MoneyForm, MoneyRegister } from './money-count.api';
+import { MoneyCountApi, MoneyForm, MoneyRegister, NO_REGISTERS_HINT } from './money-count.api';
 import { MoneyCountForm } from './money-count.form';
 
 /**

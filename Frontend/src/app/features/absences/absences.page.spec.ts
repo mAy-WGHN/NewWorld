@@ -5,6 +5,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { PrivilegeSet } from '../../core/auth/privileges';
 import { Absence, VacationBalance } from './absence-models';
 import { AbsencesApi } from './absences.api';
+import { BcVacationApi } from '../vacation/bc-vacation.api';
 import { AbsencesPage } from './absences.page';
 
 const vacation: Absence = { id: 'v1', employeeId: 'e1', type: 'Vacation', status: 'Approved', from: '2026-12-21', to: '2026-12-31', certificateStatus: null, certifiedThrough: null };
@@ -15,6 +16,7 @@ const grant = (...keys: string[]) => new PrivilegeSet(keys.map((key) => ({ key, 
 const problem = (title: string, status = 422) => new HttpErrorResponse({ status, error: { title } });
 
 describe('AbsencesPage', () => {
+  let bcRequest: ReturnType<typeof vi.fn>;
   let api: Record<keyof AbsencesApi, ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<AbsencesPage>;
   let root: HTMLElement;
@@ -23,6 +25,7 @@ describe('AbsencesPage', () => {
     TestBed.configureTestingModule({
       providers: [
         { provide: AbsencesApi, useValue: api },
+        { provide: BcVacationApi, useValue: { request: bcRequest } },
         { provide: AuthService, useValue: { privileges: signal(privileges) } },
       ],
     });
@@ -59,6 +62,7 @@ describe('AbsencesPage', () => {
   }
 
   beforeEach(() => {
+    bcRequest = vi.fn().mockResolvedValue(undefined);
     api = {
       list: vi.fn().mockResolvedValue([vacation, sick]),
       balance: vi.fn().mockResolvedValue(balance),
@@ -82,7 +86,7 @@ describe('AbsencesPage', () => {
     expect(root.textContent).toContain('Genehmigt');
     expect(root.textContent).toContain('Krankmeldung');
     expect(root.textContent).toContain('ab 02.11.2026 (offen)');
-    expect(root.textContent).toContain('AU fehlt');
+    expect(root.textContent).toContain('Arbeitsunfähigkeitsbescheinigung fehlt');
     expect(q('[data-testid="balance"]')!.textContent).toContain('25');
   });
 
@@ -149,33 +153,30 @@ describe('AbsencesPage', () => {
     await type('#vac-to', '2026-12-30');
     await submit('[data-testid="vacation-form"]');
 
-    expect(api['requestVacation']).not.toHaveBeenCalled();
+    expect(bcRequest).not.toHaveBeenCalled();
     expect(q('[role="alert"]')!.textContent).toContain('Ende liegt vor dem Beginn');
   });
 
-  it('requests vacation and reloads list and account', async () => {
+  it('files the vacation request in BC', async () => {
     await create();
-    api['list'].mockClear();
-    api['balance'].mockClear();
 
     await type('#vac-from', '2026-12-21');
     await type('#vac-to', '2026-12-31');
     await submit('[data-testid="vacation-form"]');
 
-    expect(api['requestVacation']).toHaveBeenCalledWith('2026-12-21', '2026-12-31');
-    expect(api['list']).toHaveBeenCalledTimes(1);
-    expect(api['balance']).toHaveBeenCalledTimes(1);
+    expect(bcRequest).toHaveBeenCalledWith('2026-12-21', '2026-12-31');
+    expect(q('[data-testid="status"]')!.textContent).toContain('Mein Urlaub');
   });
 
   it('shows the answer of the service in plain words when a request is refused', async () => {
-    api['requestVacation'].mockRejectedValue(problem('InsufficientBalance'));
+    bcRequest.mockRejectedValue(problem('NoWorkdays'));
     await create();
 
     await type('#vac-from', '2026-12-21');
     await type('#vac-to', '2026-12-31');
     await submit('[data-testid="vacation-form"]');
 
-    expect(q('[role="alert"]')!.textContent).toContain('Urlaubstage');
+    expect(q('[role="alert"]')!.textContent).toContain('kein freier Arbeitstag');
   });
 
   it('withdraws vacation from the row', async () => {

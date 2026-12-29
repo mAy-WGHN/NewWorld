@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/staffEmployees"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ],
+    "Params": [
+      {
+        "Name": "$filter",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "no eq '10042'"
+          }
+        ]
+      }
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"id\":\"cccccccc-0000-0000-0000-000000000001\",\"no\":\"10042\",\"firstName\":\"Erika\",\"lastName\":\"Mustermann\",\"status\":\"Active\",\"workLocation\":\"F017\"}]}"
+  },
+  "Priority": 1
+}

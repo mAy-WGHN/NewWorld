@@ -2750,6 +2750,128 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("reports", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.StoreChecks.StoreCheckPhotoRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("CheckId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("check_id");
+
+                    b.Property<string>("Extension")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .HasColumnType("character varying(10)")
+                        .HasColumnName("extension");
+
+                    b.Property<string>("ItemKey")
+                        .IsRequired()
+                        .HasMaxLength(40)
+                        .HasColumnType("character varying(40)")
+                        .HasColumnName("item_key");
+
+                    b.Property<DateTimeOffset>("UploadedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("uploaded_at");
+
+                    b.Property<Guid>("UploadedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("uploaded_by");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_check_photos");
+
+                    b.HasIndex("CheckId")
+                        .HasDatabaseName("ix_store_check_photos_check_id");
+
+                    b.ToTable("store_check_photos", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.StoreChecks.StoreCheckRecord", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<Guid>("AuditorId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("auditor_id");
+
+                    b.Property<DateTimeOffset?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("completed_at");
+
+                    b.Property<string>("ContentJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("content_json");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<int>("TemplateVersion")
+                        .HasColumnType("integer")
+                        .HasColumnName("template_version");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("type");
+
+                    b.Property<int>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<DateOnly>("VisitDate")
+                        .HasColumnType("date")
+                        .HasColumnName("visit_date");
+
+                    b.HasKey("Id")
+                        .HasName("pk_store_checks");
+
+                    b.HasIndex("AuditorId")
+                        .HasDatabaseName("ix_store_checks_auditor_id");
+
+                    b.HasIndex("StoreId", "VisitDate")
+                        .HasDatabaseName("ix_store_checks_store_id_visit_date");
+
+                    b.ToTable("store_checks", "portal");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.StoreChecks.StoreCheckTemplateRecord", b =>
+                {
+                    b.Property<int>("Version")
+                        .HasColumnType("integer")
+                        .HasColumnName("version");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<Guid>("CreatedBy")
+                        .HasColumnType("uuid")
+                        .HasColumnName("created_by");
+
+                    b.Property<string>("SectionsJson")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("sections_json");
+
+                    b.HasKey("Version")
+                        .HasName("pk_store_check_templates");
+
+                    b.ToTable("store_check_templates", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.StoreFolders.StoreFolderRecord", b =>
                 {
                     b.Property<Guid>("StoreId")
@@ -3613,6 +3735,16 @@ namespace Portal.Infrastructure.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_report_locations_reports_report_id");
+                });
+
+            modelBuilder.Entity("Portal.Infrastructure.StoreChecks.StoreCheckPhotoRecord", b =>
+                {
+                    b.HasOne("Portal.Infrastructure.StoreChecks.StoreCheckRecord", null)
+                        .WithMany()
+                        .HasForeignKey("CheckId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_store_check_photos_store_checks_check_id");
                 });
 
             modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingOptionRecord", b =>

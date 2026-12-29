@@ -8,7 +8,7 @@ export interface Figures {
   expected: number;
   /** 0 to 1; null if nothing was expected. */
   onTimeRate: number | null;
-  /** 1 to 5; null if no report has a rating. */
+  /** 1 (very good) to 5 (very bad), so lower is better; null if no report has a rating. */
   ratingAverage: number | null;
   ratedCount: number;
   /** How many reports have the rating 1, 2, 3, 4 and 5, in this order. */

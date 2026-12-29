@@ -32,6 +32,7 @@ public sealed class WorkforceDbContext(DbContextOptions<WorkforceDbContext> opti
     public DbSet<VacationRulesRecord> VacationRules => Set<VacationRulesRecord>();
     public DbSet<EntitlementChangeRecord> EntitlementChanges => Set<EntitlementChangeRecord>();
     public DbSet<PersonRecord> People => Set<PersonRecord>();
+    public DbSet<TimeEntries.TimeClockPauseRecord> TimeClockPauses => Set<TimeEntries.TimeClockPauseRecord>();
     public DbSet<StoreRecord> Stores => Set<StoreRecord>();
     public DbSet<ApproverCopyRecord> ApproverCopies => Set<ApproverCopyRecord>();
     public DbSet<StoreSettingsRecord> StoreSettings => Set<StoreSettingsRecord>();
@@ -266,6 +267,12 @@ public sealed class WorkforceDbContext(DbContextOptions<WorkforceDbContext> opti
             b.Property(s => s.Id).ValueGeneratedNever();
             b.Property(s => s.StartNumber).HasDefaultValue(1001L);
             b.Property(s => s.EndNumber).HasDefaultValue(99999L);
+        });
+        modelBuilder.Entity<TimeEntries.TimeClockPauseRecord>(b =>
+        {
+            b.ToTable("time_clock_pauses");
+            b.HasKey(p => p.EmployeeId);
+            b.Property(p => p.EmployeeId).ValueGeneratedNever();
         });
         modelBuilder.Entity<StoreSettingsRecord>(b =>
         {

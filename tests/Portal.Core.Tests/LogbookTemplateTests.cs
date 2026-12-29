@@ -183,6 +183,29 @@ public sealed class LogbookTemplateTests
     }
 
     [Fact]
+    public void The_rating_counts_like_a_school_grade_and_an_answer_given_before_the_scale_was_turned_keeps_its_meaning()
+    {
+        LogbookRating.Labels.ShouldBe(["1 – sehr gut", "2 – gut", "3 – mittel", "4 – schlecht", "5 – sehr schlecht"]);
+        LogbookRating.DefaultHint.ShouldBe("1 = sehr gut, 5 = sehr schlecht");
+
+        // The ids were made from the old scale (option:5 was "sehr gut"); stored answers hold only these ids.
+        LogbookRating.ValueOf(OldId(5)).ShouldBe(1);
+        LogbookRating.ValueOf(OldId(4)).ShouldBe(2);
+        LogbookRating.ValueOf(OldId(3)).ShouldBe(3);
+        LogbookRating.ValueOf(OldId(2)).ShouldBe(4);
+        LogbookRating.ValueOf(OldId(1)).ShouldBe(5);
+
+        static Guid OldId(int old) => new(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"logbook-rating:option:{old}"))[..16]);
+    }
+
+    [Fact]
+    public void The_suggested_hint_of_the_old_scale_is_replaced_and_an_own_wording_stays()
+    {
+        LogbookRating.Section(null, "1 = sehr schlecht, 5 = sehr gut").Hint.ShouldBe(LogbookRating.DefaultHint);
+        LogbookRating.Section(null, "Bitte ehrlich").Hint.ShouldBe("Bitte ehrlich");
+    }
+
+    [Fact]
     public void The_id_of_the_rating_is_fixed_because_the_frontend_and_old_reports_rely_on_it()
     {
         // The same value is RATING_SECTION_ID in the frontend (logbook-models.ts); change both together or never.

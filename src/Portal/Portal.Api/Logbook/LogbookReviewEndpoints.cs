@@ -65,6 +65,37 @@ public static class LogbookReviewEndpoints
             })
             .RequireAuthorization(review);
 
+        // the escalated reports of a year with their content, for the dialog of the evaluation: the same reports a leader may open one by one
+        app.MapGet("/api/logbook/evaluation/escalations", async (
+                int year, ClaimsPrincipal user, IPermissionCache cache, LogbookReviewService service, PortalDbContext db, CancellationToken ct) =>
+            {
+                var me = Me(user);
+                var structure = await service.StructureAsync(ct);
+                var stores = LogbookReach.Of(structure, me).StoreIds.ToArray();
+                if (stores.Length == 0)
+                {
+                    throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
+                }
+
+                var from = new DateOnly(Math.Clamp(year, 2000, 9999), 1, 1);
+                var to = new DateOnly(from.Year, 12, 31);
+                var ids = await db.LogbookReports.AsNoTracking()
+                    .Where(r => stores.Contains(r.StoreId) && r.Phase == LogbookReportPhase.Submitted && r.EscalatedAt != null && r.Week >= from && r.Week <= to)
+                    .OrderByDescending(r => r.Week).Select(r => r.Id).Take(200).ToListAsync(ct);
+
+                var reports = new List<LogbookReportDetailDto>();
+                foreach (var id in ids)
+                {
+                    if (await ViewerAsync(id, user, cache, service, ct) is { } viewer && viewer.Level != LogbookLevel.None && await service.GetAsync(id, viewer, ct) is { } view)
+                    {
+                        reports.Add(await ToDetailAsync(view, viewer, db, ct));
+                    }
+                }
+
+                return Answer.Ok(reports);
+            })
+            .RequireAuthorization(review);
+
         app.MapGet("/api/logbook/reports/{id:guid}", async (Guid id, ClaimsPrincipal user, IPermissionCache cache, LogbookReviewService service, PortalDbContext db, CancellationToken ct) =>
             {
                 var viewer = await ViewerAsync(id, user, cache, service, ct) ?? throw ApiException.NotFound();

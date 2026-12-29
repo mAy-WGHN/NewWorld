@@ -26,6 +26,7 @@ const MOVED: Record<string, string> = {
   'admin/office-hours': 'manage/office-hours',
   'admin/templates': 'manage/templates',
   'expense-lists': 'manage/expenses',
+  'store-check-manage': 'manage/store-check',
 };
 
 describe('the areas inside "Verwalten"', () => {

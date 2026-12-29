@@ -15,7 +15,7 @@
   <mat-card appearance="outlined" class="mb-4">
     <form class="flex flex-col gap-1 p-4" data-testid="request-form" (submit)="request($event)" novalidate>
       <h2 class="m-0 text-lg font-medium">Urlaub beantragen</h2>
-      <p class="m-0 mb-2 text-sm text-on-surface-variant">Der Antrag geht an deine Vorgesetzten zur Genehmigung.</p>
+      <p class="m-0 mb-2 text-sm text-on-surface-variant">Der Antrag wird in BC angelegt und geht per E-Mail an deine Vorgesetzten. Genehmigt wird im HR-Tool.</p>
       <div class="grid gap-x-3 sm:grid-cols-2">
         <mat-form-field appearance="outline">
           <mat-label>Von</mat-label>
@@ -34,31 +34,26 @@
   </mat-card>
 }
 
-<mat-card appearance="outlined" class="mb-6" data-testid="balance">
-  <mat-card-content class="!p-4">
-    <div class="flex items-center justify-between gap-3">
-      <h2 class="m-0 text-lg font-medium">Urlaubskonto</h2>
-      <div class="flex items-center gap-1">
-        <button mat-icon-button type="button" data-action="prev-year" aria-label="Vorheriges Jahr" (click)="changeYear(-1)"><mat-icon>chevron_left</mat-icon></button>
-        <strong class="min-w-12 text-center">{{ year() }}</strong>
-        <button mat-icon-button type="button" data-action="next-year" aria-label="Nächstes Jahr" (click)="changeYear(1)"><mat-icon>chevron_right</mat-icon></button>
-      </div>
-    </div>
-    @if (balance(); as b) {
-      <dl class="m-0 mt-3 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3">
-        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Urlaub pro Jahr gesamt</dt><dd class="m-0 text-2xl font-semibold">{{ b.entitlement }}</dd></div>
-        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Genommen</dt><dd class="m-0 text-2xl font-semibold">{{ b.taken }}</dd></div>
-        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Geplant</dt><dd class="m-0 text-2xl font-semibold">{{ b.planned }}</dd></div>
-        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Verfügbare Urlaubstage</dt><dd class="m-0 text-2xl font-semibold text-primary">{{ b.remaining }}</dd></div>
-      </dl>
-    } @else if (balanceError(); as message) {
-      <p class="m-0 mt-2 text-sm text-on-surface-variant">{{ message }}</p>
-    }
-  </mat-card-content>
-</mat-card>
-
-@if (listError(); as message) {
+@if (loadError(); as message) {
   <wghn-alert class="mb-3">{{ message }}</wghn-alert>
+}
+
+@if (vacation(); as v) {
+  <mat-card appearance="outlined" class="mb-6" data-testid="balance">
+    <mat-card-content class="!p-4">
+      <h2 class="m-0 text-lg font-medium">Urlaubskonto {{ year }}</h2>
+      <dl class="m-0 mt-3 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-3">
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Jahresurlaub</dt><dd class="m-0 text-2xl font-semibold">{{ v.balance.days }}</dd></div>
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Übertrag</dt><dd class="m-0 text-2xl font-semibold">{{ v.balance.carriedForward }}</dd></div>
+        @if (v.balance.correction) {
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Korrektur</dt><dd class="m-0 text-2xl font-semibold">{{ v.balance.correction }}</dd></div>
+        }
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Genommen</dt><dd class="m-0 text-2xl font-semibold">{{ v.balance.taken }}</dd></div>
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Beantragt</dt><dd class="m-0 text-2xl font-semibold">{{ v.balance.pending }}</dd></div>
+        <div class="flex flex-col"><dt class="text-[13px] text-on-surface-variant">Offene Urlaubstage</dt><dd class="m-0 text-2xl font-semibold text-primary">{{ v.balance.remaining }}</dd></div>
+      </dl>
+    </mat-card-content>
+  </mat-card>
 }
 
 <app-vacation-calendar
@@ -74,23 +69,24 @@
 
 <section class="mt-6" aria-labelledby="list-title" data-testid="month-requests">
   <h2 id="list-title" class="m-0 mb-2 text-lg font-medium">Urlaub in diesem Monat</h2>
-  @if (monthRequests().length === 0 && loaded() && !listError()) {
+  @if (monthRequests().length === 0 && loaded() && !loadError()) {
     <p class="m-0 text-sm text-on-surface-variant" data-testid="no-requests">In diesem Monat hast du keinen Urlaub beantragt.</p>
   }
   <div class="flex flex-col gap-2.5" role="list">
-    @for (a of monthRequests(); track a.id) {
-      <wghn-row-card [attention]="a.status === 'Requested'" data-testid="vacation-row" [attr.data-id]="a.id">
+    @for (r of monthRequests(); track $index) {
+      <wghn-row-card [attention]="r.status === 'requested'" data-testid="vacation-row">
         <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <strong>{{ formatPeriod(a.from, a.to) }}</strong>
-          <mat-chip-set aria-label="Stand">
-            <mat-chip [class.text-error!]="a.status === 'Rejected'">{{ a.status === 'Requested' ? 'Wartet auf Genehmigung' : statusLabel(a.status) }}</mat-chip>
-          </mat-chip-set>
-          <div class="flex flex-wrap items-center gap-2">
-            @if (canUpdate() && canWithdraw(a)) {
-              <button mat-stroked-button type="button" data-action="withdraw" [disabled]="busy()" (click)="withdraw(a)">Zurückziehen</button>
-            }
+          <div>
+            <strong>{{ formatPeriod(r.from, r.to) }}</strong>
+            <span class="ml-2.5 text-sm text-on-surface-variant">{{ r.days }} {{ r.days === 1 ? 'Tag' : 'Tage' }}</span>
           </div>
+          <mat-chip-set aria-label="Stand">
+            <mat-chip [class.text-error!]="r.status === 'rejected'">{{ statusText(r.status) }}</mat-chip>
+          </mat-chip-set>
         </div>
+        @if (r.rejectionReason) {
+          <p class="m-0 mt-1 text-sm text-on-surface-variant">Grund: {{ r.rejectionReason }}</p>
+        }
       </wghn-row-card>
     }
   </div>

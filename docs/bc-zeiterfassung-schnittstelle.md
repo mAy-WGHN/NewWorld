@@ -36,6 +36,22 @@ Im HR-Tool gibt es **keine Krankmeldung**.
 | Krankmeldung nach BC (`KRANK`) | Kein Gegenstück im HR-Tool (F4). |
 | Stammdaten über REST-API-Seiten | Das HR-Tool nutzt dafür keine Funktion; Filialen kommen im Archiv über die Codeunit `GetStores` (F5 für Mitarbeitende). |
 
+## Stempelungen für die Monatsübersicht (seit 2026-12-18)
+
+Anders als die obigen SOAP-Funktionen liest BC Integration die Stempelungen über die **API-Seiten der Erweiterung „WGHN Inventur API“** (Repo `WGHN-Inventur-API`, Seiten 50402 `timeEntries` und 50403 `staffEmployees`, Entra-Konto statt PIN): `GET /internal/employees/{personnelNumber}/time-entries?month=yyyy-MM` (Service Role `BcIntegration.TimeEntries.Read`). Die Personalnummer wird über `staffEmployees` auf die Nummer abgebildet, unter der gestempelt wurde (`timeEntryId`, sonst die Personalnummer). Geliefert werden die **rohen** Stempelungen ohne Testbuchungen; die Pausen- und Korrekturregeln der HR-Monatsprüfung (WGHN Tabellen 50804/50805) sind darin nicht enthalten. Offen: der Aufrufer in Workforce mit Recht und Datenschutzstufe (Zeiten sind Klasse 2), und die Oberfläche.
+
+## Stempeluhr (seit 2026-12-28)
+
+Gebaut: `GetStatus`, `GetTimeEntries`, `RegisterTime`, `AddComment` über BC Integration (`GET /internal/employees/{Nr}/time-clock`, `POST …/stamps`, `POST …/time-comment`), für Personen über Workforce (`/api/me/time-clock`) und als Stempeluhr in der Kopfzeile. Gegen die AL-Quelle (`WGHN/src/HR/codeunit/Codeunit.50032`) geprüft, **noch nie gegen echtes BC gelaufen**.
+
+Damit beantwortet: **F1** – die PIN wird nur geprüft, wenn sie nicht leer ist; wir schicken `password` leer. **F2** – BC prüft keine Berechtigung; die Endpunkte lassen nur die eigene Personalnummer zu. Folge: Das BC-Konto von BC Integration darf für jede Person stempeln und gehört entsprechend geschützt.
+
+**Monatsübersicht (bezahlte Stunden):** neuer SOAP-Webdienst `WGHNPortalTime`, Funktion `GetMonthPay(employeeNo, monthDate)` (Codeunit 50405 im Repo `WGHN-Inventur-API`, ruft `CalcEmployeePeriod` der Monatsprüfung nur rechnend auf), über `GET /internal/employees/{Nr}/month-pay?month=` und `/api/me/time-month` (Recht `time:read-own`) zur Seite „Meine Zeiterfassung“. Das Portal rechnet nichts selbst. Die Erweiterung „WGHN Inventur API“ (Version 1.3.0.0) muss dafür veröffentlicht werden und die App-Registrierung des Portals braucht den Berechtigungssatz „WGHN INV API PORTAL“.
+
+**Mein Urlaub:** `GetVacationBalance`, `GetMyVacationRequests` und `RequestVacation` sind angebunden (`/internal/employees/{Nr}/vacation`, `/api/me/bc-vacation`, CLAUDE.md Entscheidung 72). Genehmigt wird im HR-Tool.
+
+Grenzen: BC hat keinen Pausenzustand (Pause Start schließt die Buchung; Workforce merkt sich den Pausenstart in `time_clock_pauses`, eine anderswo begonnene Pause erscheint als abgemeldet); `RegisterTime` verlangt „Allow Web Time Entry“ und einen für die Zeiterfassung aktiven Arbeitsplatz; ein Kommentar braucht eine Buchung des Tages.
+
 ## Fragen an die BC-Verantwortlichen
 
 - **F1 – PIN bei jedem Aufruf?** Falls ja, bräuchte BC Integration pro Person eine PIN-freie Funktion oder ein technisches Konto; wir speichern die PIN bewusst nicht im Klartext. Die wichtigste Frage für alles Weitere.

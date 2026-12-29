@@ -1,0 +1,39 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/Zeiterfassung"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/Zeiterfassung:RegisterTime\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Pattern": "*<employeeNo>10043</employeeNo>*"
+      }
+    }
+  },
+  "Response": {
+    "StatusCode": 500,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><Soap:Fault><faultcode>Soap:Server</faultcode><faultstring>DATABASE_ERROR: Kommen nicht möglich - bereits eine offene Zeitregistrierung für Mitarbeiter 10043 vorhanden</faultstring></Soap:Fault></Soap:Body></Soap:Envelope>"
+  }
+}

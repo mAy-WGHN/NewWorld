@@ -37,6 +37,7 @@ export const MANAGE_ITEMS: ManageItem[] = [
       { label: 'Sicherheitscheck verwalten', path: 'manage/it-check', legacy: 'it-check/manage', requires: ['itcheck:manage'], about: 'Wer hat den monatlichen Sicherheitscheck bestätigt, was braucht Aufmerksamkeit, Erinnerungen und der Monatsbericht als PDF.', keywords: ['virenscan', 'sicherheit', 'it', 'bericht', 'pdf', 'monatsbericht', 'updates'] },
       { label: 'Berichtsheft-Verwaltung', path: 'manage/logbook', legacy: 'admin/logbook', requires: ['logbook:manage-structure', 'logbook:manage-template', 'logbook:manage-reminders'], about: 'Bezirke, Regionen und Leitungen, die Vorlage des Wochenberichts und die automatische Erinnerung pflegen.', keywords: ['berichtsheft', 'hierarchie', 'bezirk', 'region', 'vorlage', 'erinnerung'] },
       { label: 'Sprechstunden-Abteilungen', path: 'manage/office-hours', legacy: 'admin/office-hours', requires: ['officehours:manage'], about: 'Abteilungen der Sprechstunden anlegen, mit einer Rolle verknüpfen und Themenbereiche mit Zuständigen pflegen.', keywords: ['sprechstunde', 'abteilung', 'rolle', 'themen'] },
+      { label: 'Filialcheck-Prüfpunkte', path: 'manage/store-check', legacy: 'store-check-manage', requires: ['storecheck:manage-template'], about: 'Die Abschnitte und Prüfpunkte des Filialchecks pflegen.', keywords: ['filialcheck', 'checkliste', 'prüfpunkte', 'filialbesuch', 'vorlage'] },
       { label: 'Spesen-Listen', path: 'manage/expenses', legacy: 'expense-lists', requires: ['expense:manage-lists'], about: 'Die Arten der Ausgabe und die Währungen der Spesenabrechnung pflegen.', keywords: ['spesen', 'ausgaben', 'art der ausgabe', 'währung', 'währungen', 'liste', 'auswahl', 'reisekosten'] },
       { label: 'Benachrichtigungstexte', path: 'manage/templates', legacy: 'admin/templates', requires: ['template:manage'], about: 'Texte der Benachrichtigungen pflegen.', keywords: ['texte', 'vorlagen', 'mitteilungstexte'] },
 ];
@@ -49,10 +50,11 @@ export const NAV: NavGroup[] = [
   {
     title: 'Mein Bereich',
     items: [
-      { label: 'Meine Krankmeldungen', path: 'my-sick-notes', requires: ['absence:read-own', 'absence:create-own'], about: 'Krank melden, eigene Krankmeldungen ansehen und die AU nachreichen.', keywords: ['krank', 'krankmelden', 'krankmeldung', 'au', 'bescheinigung', 'gelber schein'] },
+      { label: 'Meine Krankmeldungen', path: 'my-sick-notes', requires: ['absence:read-own', 'absence:create-own'], about: 'Krank melden, eigene Krankmeldungen ansehen und die Arbeitsunfähigkeitsbescheinigung nachreichen.', keywords: ['krank', 'krankmelden', 'krankmeldung', 'au', 'bescheinigung', 'gelber schein'] },
       { label: 'Mein Urlaub', path: 'my-vacation', requires: ['absence:read-own', 'absence:create-own'], about: 'Urlaub beantragen, Urlaubskonto und eigene Urlaubsanträge.', keywords: ['urlaub', 'urlaub beantragen', 'urlaubskonto', 'urlaubstage', 'ferien'] },
       { label: 'Meine Termine', path: 'appointments', about: 'Urlaub, Sprechstunden und Fristen an einem Ort, als Liste und im Monat, mit Kalenderdatei.', keywords: ['termine', 'fristen', 'kalender', 'urlaub', 'sprechstunde', 'ics', 'wann'] },
       { label: 'Meine Abwesenheiten', path: 'absences', requires: ['absence:read-own', 'absence:create-own'], about: 'Alle eigenen Abwesenheiten auf einen Blick: Urlaub und Krankmeldungen.', keywords: ['fehlen', 'abwesend'] },
+      { label: 'Meine Zeiterfassung', path: 'time-month', requires: ['time:read-own'], about: 'Bezahlte Arbeitszeit, Fahrzeit und Pause je Tag eines Monats, wie BC sie rechnet.', keywords: ['zeiterfassung', 'monatsübersicht', 'stempelzeiten', 'fahrzeit', 'pause', 'stunden'] },
       { label: 'Arbeitszeitkonto', path: 'working-time', requires: ['workingtime:read-own'], about: 'Saldo und Buchungen des eigenen Arbeitszeitkontos.', keywords: ['stunden', 'überstunden', 'arbeitszeit', 'saldo'] },
       { label: 'Meine Karte', path: 'employee-card', requires: ['employee:read-own'], about: 'Eigene Stammdaten und Änderungsanträge.', keywords: ['daten', 'adresse', 'stammdaten', 'profil'] },
       { label: 'Schlüssel', path: 'store-keys', requires: ['storekey:handover-own', 'storekey:read'], about: 'Der digitale Schlüssel zeigt, wer den echten Schlüssel zur Filiale hat: Schlüssel übergeben, den Erhalt bestätigen und sehen, wer welchen Schlüssel hat.', keywords: ['schlüssel', 'filialschlüssel', 'übergabe', 'übergeben', 'ladenschlüssel', 'aufsperren', 'absperren', 'schließen', 'erhalt', 'bestätigen'] },
@@ -64,8 +66,9 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Störung melden', path: 'report-issue', about: 'Fehler, Virus, Diebstahl, sonstige Verstöße oder einen Verbesserungsvorschlag melden.', keywords: ['störung', 'fehler', 'virus', 'diebstahl', 'verstoß', 'vorschlag', 'verbesserung', 'problem', 'melden', 'etwas ist vorgefallen'] },
       { label: 'Mitteilungen', path: 'notifications', requires: ['notification:read-own'], about: 'Deine Mitteilungen und was du erhalten möchtest.', keywords: ['benachrichtigungen', 'nachrichten', 'glocke'] },
-      { label: 'Aufgaben', path: 'tasks', about: 'Aufgaben zu Eintritt und Austritt von Kolleginnen und Kollegen, für die du zuständig bist.', keywords: ['aufgaben', 'onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'todo'] },
+      { label: 'On-/Offboarding-Aufgaben', path: 'tasks', about: 'Aufgaben zu Eintritt und Austritt von Kolleginnen und Kollegen, für die du zuständig bist.', keywords: ['aufgaben', 'onboarding', 'offboarding', 'eintritt', 'austritt', 'checkliste', 'todo'] },
       { label: 'Sicherheitscheck', path: 'it-check', requires: ['itcheck:submit'], about: 'Monatliche Bestätigung: Virenscan und Updates durchgeführt, mit zwei Screenshots (Head Office).', keywords: ['virenscan', 'virus', 'updates', 'sicherheit', 'it', 'screenshot', 'antivirus', 'treiber', 'aktualisierung'] },
+      { label: 'Filialcheck', path: 'store-check', requires: ['storecheck:submit', 'storecheck:read'], about: 'Filialbesuch mit Checkliste: beobachten, bewerten, Fotos und Maßnahmen festhalten und als Bericht drucken.', keywords: ['filialcheck', 'filialbesuch', 'checkliste', 'prüfung', 'revision', 'kontrolle', 'samurai', 'kiosk', 'begehung'] },
       { label: 'Ladenschluss', path: 'closing', requires: ['closing:run-own'], about: 'Schritt für Schritt durch den Ladenschluss deiner Filiale: Checklisten und Formulare, alle eingeblendeten Schritte sind Pflicht.', keywords: ['ladenschluss', 'feierabend', 'abschluss', 'schließen', 'checkliste', 'wizard', 'kaffeemaschine', 'kasse', 'filiale schließen'] },
       { label: 'Wechselgeld zählen', path: 'change-counts', requires: ['changecount:submit-own', 'changecount:submit'], about: 'Tägliche Bestandsabfrage des Wechselgelds deiner Filiale: Rollen je Münzwert und sonstiges Bargeld zählen und eintragen.', keywords: ['wechselgeld', 'bargeld', 'münzen', 'rollen', 'bestand', 'bestandsabfrage', 'zählung', 'zählen', 'kasse'] },
       { label: 'Losbestand erfassen', path: 'lottery-stocks', requires: ['lotterystock:submit-own', 'lotterystock:submit'], about: 'Täglicher Losbestand deiner Filiale: Lose je Spiel, Terminal-Verkäufe und Kassenbestand Lotto eintragen.', keywords: ['losbestand', 'lose', 'lotto', 'rubbellos', 'terminal', 'lottokasse', 'z-bericht', 'bayernlos', 'bestand', 'zählen'] },
@@ -88,8 +91,9 @@ export const NAV: NavGroup[] = [
     title: 'Team und Personal',
     items: [
       { label: 'Team-Abwesenheiten', path: 'team-absences', requires: ['absence:read-availability', 'absence:read-reason', 'absence:read-team-own'], about: 'Wer in deiner Filiale ist wann abwesend (nur „Abwesend“, ohne Grund).', keywords: ['team', 'kollegen', 'wer ist weg', 'dienstplan'] },
+      { label: 'Krankmeldungen im Team', path: 'team-sickness', requires: ['absence:read-sick-overview'], about: 'Wer ist von wann bis wann krank gemeldet (nur Name und Zeitraum).', keywords: ['krank', 'wer ist krank', 'krankmeldung', 'bezirk'] },
       { label: 'Genehmigungen', path: 'approvals', requires: ['absence:approve'], about: 'Offene Urlaubsanträge entscheiden.', keywords: ['genehmigen', 'antrag', 'urlaubsantrag', 'freigeben'] },
-      { label: 'Krankmeldungen und AU', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
+      { label: 'Krankmeldungen und Arbeitsunfähigkeitsbescheinigungen', path: 'sick-notes', requires: ['certificate:read-status', 'certificate:review'], about: 'Stand der Arbeitsunfähigkeitsbescheinigungen.', keywords: ['au', 'bescheinigung', 'krankschreibung'] },
       { label: 'Mitarbeitende', path: 'employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'], about: 'Mitarbeiterkarten ansehen und anlegen.', keywords: ['personal', 'mitarbeiter', 'anlegen', 'neue mitarbeiter'] },
     ],
   },
@@ -98,13 +102,13 @@ export const NAV: NavGroup[] = [
     items: [
       { label: 'Kassenregister', path: 'cash-registers', requires: ['cashregister:read'], about: 'Siegel der Kassen und Schlüsselbehälter im Überblick: Siegel anbringen oder erneuern und die Filialhistorie ansehen.', keywords: ['kasse', 'kassen', 'schlüsselbehälter', 'siegel', 'versiegelung', 'versiegeln', 'filialkasse', 'kassenregister', 'filialhistorie'] },
       { label: 'Meldungen', path: 'reports', requires: ['report:read'], about: 'Eingegangene Meldungen bearbeiten.', keywords: ['meldung', 'incident', 'diebstahl', 'störung'] },
-      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics', 'expense:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Ladenschluss, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier, Spesen); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'ladenschluss', 'unterschrift', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis', 'spesen', 'spesenabrechnung', 'excel', 'buchhaltung', 'lohnbuchhaltung'] },
+      { label: 'Statistik', path: 'statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'storecheck:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics', 'expense:read-statistics'], about: 'Alle Auswertungen an einem Ort, je Thema eine eigene Unterseite (Meldungen, Berichtsheft, Kassenregister, Ladenschluss, Filialcheck, Wechselgeld, Losbestand, Geldzählung, Quiz, Schulungen, Sicherheitscheck, Kurier, Spesen); welche du siehst, hängt an deinen Rechten.', keywords: ['auswertung', 'zahlen', 'kennzahlen', 'statistik', 'meldungen', 'berichtsheft', 'ladenschluss', 'filialcheck', 'unterschrift', 'wechselgeld', 'abweichung', 'verlauf', 'quiz', 'schulungen', 'sicherheitscheck', 'kurier', 'verstanden', 'bestätigt', 'nachweis', 'spesen', 'spesenabrechnung', 'excel', 'buchhaltung', 'lohnbuchhaltung'] },
     ],
   },
   {
     title: 'Verwaltung',
     items: [
-      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden, Filialen (Kassen), Spesen-Listen und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
+      { label: 'Verwalten', path: 'manage', requires: MANAGE_REQUIRES, about: 'Alles, was du für andere einstellst, an einem Ort: Rollen und Rechte, Personal-Einstellungen, On-/Offboarding, Kurier, Quiz, Schulungen, Sicherheitscheck, Berichtsheft, Sprechstunden, Filialen (Kassen), Filialcheck-Prüfpunkte, Spesen-Listen und Benachrichtigungstexte. Welche Bereiche du siehst, hängt an deinen Rechten.', keywords: ['verwalten', 'verwaltung', 'einstellen', 'einstellungen', 'pflegen', 'administration'] },
       { label: 'Bereiche ein- und ausblenden', path: 'admin/navigation', requires: ['navigation:manage'], about: 'Festlegen, welche Bereiche des Portals für alle sichtbar sind.', keywords: ['ausblenden', 'einblenden', 'sichtbar', 'bereiche', 'reiter', 'navigation'] },
       { label: 'Änderungsprotokoll', path: 'admin/audit', requires: ['access-audit:read', 'workforce-audit:read', 'portal-audit:read', 'notification-audit:read'], about: 'Wer wann was angelegt, geändert oder gelöscht hat.', keywords: ['protokoll', 'audit', 'änderungen', 'log'] },
     ],
@@ -141,6 +145,7 @@ export const AREA_ICONS: Record<string, string> = {
   'my-sick-notes': 'healing',
   'my-vacation': 'beach_access',
   absences: 'event_busy',
+  'time-month': 'timer',
   'working-time': 'schedule',
   'employee-card': 'badge',
   notifications: 'notifications',
@@ -159,6 +164,7 @@ export const AREA_ICONS: Record<string, string> = {
   faq: 'help_outline',
   'store-folders': 'folder_shared',
   'team-absences': 'calendar_month',
+  'team-sickness': 'sick',
   approvals: 'task_alt',
   'sick-notes': 'medical_services',
   employees: 'people',
@@ -169,6 +175,8 @@ export const AREA_ICONS: Record<string, string> = {
   'lottery-stocks': 'confirmation_number',
   'money-counts': 'payments',
   closing: 'nightlight',
+  'store-check': 'rule',
+  'store-check-manage': 'rule',
   'closing-manage': 'checklist',
   'store-registers': 'store',
   'store-keys': 'vpn_key',

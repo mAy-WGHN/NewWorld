@@ -37,7 +37,7 @@
     <mat-card appearance="outlined">
       <form class="flex flex-col gap-1 p-4" data-testid="vacation-form" (submit)="requestVacation($event)" novalidate>
         <h2 class="m-0 text-lg font-medium">Urlaub beantragen</h2>
-        <p class="m-0 mb-2 text-sm text-on-surface-variant">Der Antrag geht an deine Vorgesetzten zur Genehmigung.</p>
+        <p class="m-0 mb-2 text-sm text-on-surface-variant">Der Antrag wird in BC angelegt und geht per E-Mail an deine Vorgesetzten. Den Stand siehst du unter „Mein Urlaub“.</p>
         <mat-form-field appearance="outline">
           <mat-label>Von</mat-label>
           <input matInput id="vac-from" type="date" [value]="vacationFrom()" (input)="set(vacationFrom, $event)" [disabled]="busy()" />
@@ -73,7 +73,7 @@
             }
             <mat-chip>{{ statusLabel(a.status) }}</mat-chip>
             @if (a.electronicCertificate) {
-              <mat-chip data-testid="electronic-chip">{{ a.certificateStatus?.startsWith('Electronic') ? certificateLabel(a.certificateStatus) : 'eAU' }}</mat-chip>
+              <mat-chip data-testid="electronic-chip">{{ a.certificateStatus?.startsWith('Electronic') ? certificateLabel(a.certificateStatus) : 'Elektronische Arbeitsunfähigkeitsbescheinigung' }}</mat-chip>
             } @else if (certificateLabel(a.certificateStatus); as cert) {
               <mat-chip>{{ cert }}</mat-chip>
             }
@@ -86,7 +86,7 @@
               <button mat-stroked-button type="button" data-action="end" (click)="openPanel(a, 'end')">Beenden</button>
             }
             @if (canUploadCertificate() && canUpload(a)) {
-              <button mat-stroked-button type="button" data-action="certificate" (click)="openPanel(a, 'certificate')">AU bearbeiten</button>
+              <button mat-stroked-button type="button" data-action="certificate" (click)="openPanel(a, 'certificate')">Arbeitsunfähigkeitsbescheinigung bearbeiten</button>
             }
           </div>
         </div>

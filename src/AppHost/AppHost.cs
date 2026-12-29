@@ -41,8 +41,15 @@ var serviceBus = builder.AddAzureServiceBus("servicebus").RunAsEmulator(emulator
 
 // WireMock.Net stands in for Business Central: the same mapping files as the tests (tests/Fixtures/Bc).
 // The "e2e-landscape" scenario delivers one store, eight employees (six colleagues and the demo regional and district leader) and the PIN check; tests add absence scenarios through the admin API.
+var bcLive = BcLive.Read(builder.Configuration);
+var mappings = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "tests", "Fixtures", "Bc", "e2e-landscape"));
+if (bcLive is not null)
+{
+    mappings = bcLive.MappingsWithOwnPerson(mappings, Path.Combine(builder.AppHostDirectory, "obj", "bc-mock-live"));
+}
+
 var bcMock = builder.AddContainer("bc-mock", "sheyenrath/wiremock.net", "2.19.0")
-    .WithBindMount(Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..", "..", "tests", "Fixtures", "Bc", "e2e-landscape")), "/app/__admin/mappings", isReadOnly: true)
+    .WithBindMount(mappings, "/app/__admin/mappings", isReadOnly: true)
     .WithArgs("--ReadStaticMappings", "true")
     .WithHttpEndpoint(targetPort: 80, name: "http");
 
@@ -67,8 +74,13 @@ var bcIntegration = builder.AddProject<Projects.BcIntegration_Api>("bc-integrati
     // Only Access may call BC Integration (PIN check for the login).
     .WithServiceIdentity("bc-integration")
     .WithServicePeer("access", accessKey, "BcIntegration.Pin.Verify")
+    // Workforce reads the time stamps for the monthly overview and stamps for the signed-in person.
+    .WithServicePeer("workforce", workforceKey, "BcIntegration.TimeEntries.Read", "BcIntegration.TimeClock.Use", "BcIntegration.Vacation.Use")
     .WaitFor(bcMock)
     .WithHttpHealthCheck("/health/ready");
+
+// Optional: PIN check and time clock against the real BC (off unless BcLive:Enabled, see BcLive.cs).
+bcLive?.Apply(bcIntegration, builder.AddParameter("bc-live-client-secret", secret: true));
 
 var access = builder.AddProject<Projects.Access_Api>("access-api")
     .WithReference(accessDb).WaitFor(accessDb)
@@ -88,6 +100,7 @@ var access = builder.AddProject<Projects.Access_Api>("access-api")
     .WithReference(serviceBus).WaitFor(serviceBus)
     .WithFixedPort(5101, fixedPorts)
     .WithHttpHealthCheck("/health/ready");
+bcLive?.MakeOwnPersonAdministrator(access);
 
 builder.AddProject<Projects.Notifications_Api>("notifications-api")
     .WithReference(notificationsDb).WaitFor(notificationsDb)
@@ -100,6 +113,7 @@ builder.AddProject<Projects.Notifications_Api>("notifications-api")
 var workforce = builder.AddProject<Projects.Workforce_Api>("workforce-api")
     .WithReference(workforceDb).WaitFor(workforceDb)
     .WithServiceIdentity("workforce", workforceKey)
+    .WithEnvironment("BcIntegration__BaseUrl", bcIntegration.GetEndpoint("http"))
     .WithReference(serviceBus).WaitFor(serviceBus)
     .WithAccess(access)
     .WithFixedPort(5102, fixedPorts)

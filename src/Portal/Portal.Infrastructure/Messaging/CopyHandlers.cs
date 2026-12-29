@@ -136,6 +136,10 @@ public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, Perm
         db.ItCheckImages.RemoveRange(itImages);
         await db.ItChecks.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
         await db.ItCheckReminders.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        // the Filialcheck stays (it belongs to the store); the auditor and the people who uploaded photos are no longer named
+        await db.StoreChecks.Where(c => c.AuditorId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.AuditorId, Guid.Empty), cancellationToken);
+        await db.StoreCheckPhotos.Where(c => c.UploadedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.UploadedBy, Guid.Empty), cancellationToken);
+        await db.StoreCheckTemplates.Where(t => t.CreatedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedBy, Guid.Empty), cancellationToken);
         // the counts of the change money stay (they belong to the store); the person who counted is no longer named
         await db.ChangeCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
         await db.LotteryStocks.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);

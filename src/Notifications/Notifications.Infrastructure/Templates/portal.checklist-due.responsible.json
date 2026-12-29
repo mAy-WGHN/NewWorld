@@ -3,8 +3,8 @@
   "mandatory": true,
   "placeholders": {},
   "inApp": {
-    "title": "Aufgaben fällig",
-    "body": "Aufgaben zu Eintritt oder Austritt sind fällig. Details unter Aufgaben im Portal."
+    "title": "On-/Offboarding-Aufgaben fällig",
+    "body": "Aufgaben zu Eintritt oder Austritt sind fällig. Details unter On-/Offboarding-Aufgaben im Portal."
   },
   "push": {
     "title": "Neue Mitteilung im Portal",

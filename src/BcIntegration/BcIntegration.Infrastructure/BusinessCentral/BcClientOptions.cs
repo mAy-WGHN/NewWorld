@@ -20,11 +20,29 @@ public sealed class BcClientOptions
     /// <summary>Credential kind for <c>TokenCredentialFactory</c> (<c>ManagedIdentity</c> or default chain).</summary>
     public string? Credential { get; set; }
 
+    /// <summary>
+    /// Own credential kind for the SOAP web services; empty: <see cref="Credential"/>. Local development uses it to send PIN check and time
+    /// clock to the real BC while the API pages stay a local fake, which then never sees a real token.
+    /// </summary>
+    public string? SoapCredential { get; set; }
+
     /// <summary>Standard API v2.0 employees. TODO(BC-Modell): store, position code, employment type and hours need a custom API page.</summary>
     public string EmployeesPath { get; set; } = "v2.0/companies({companyId})/employees";
 
     /// <summary>LSC stores. TODO(BC-Modell): no standard API; custom API page path required.</summary>
     public string StoresPath { get; set; } = "";
+
+    /// <summary>Staff employees of the extension "WGHN Inventur API" (page 50403): maps the personnel number to the number its stamps are booked under.</summary>
+    public string StaffEmployeesPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/staffEmployees";
+
+    /// <summary>Raw time stamps of the extension "WGHN Inventur API" (page 50402).</summary>
+    public string TimeEntriesPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/timeEntries";
+
+    /// <summary>Vacation accounts of the extension "WGHN Inventur API" (page 50404): per person and vacation year, with taken, pending and remaining days as BC calculates them.</summary>
+    public string VacationAccountsPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/vacationAccounts";
+
+    /// <summary>Absence entries with approval status of the extension "WGHN Inventur API" (page 50405).</summary>
+    public string VacationRequestsPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/vacationRequests";
 
     /// <summary>Employee absences with external ID. TODO(BC-Modell): custom API page path required.</summary>
     public string AbsencesPath { get; set; } = "";

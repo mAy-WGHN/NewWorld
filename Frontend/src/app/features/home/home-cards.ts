@@ -30,7 +30,7 @@ export const HOME_CARDS: HomeCard[] = [
     icon: 'checklist',
     chips: [
       { label: 'Mitteilungen', path: '/notifications', requires: ['notification:read-own'] },
-      { label: 'Aufgaben', path: '/tasks' },
+      { label: 'On-/Offboarding-Aufgaben', path: '/tasks' },
       { label: 'Sprechstunden', path: '/office-hours', requires: ['officehours:request-own'] },
       { label: 'Sicherheitscheck', path: '/it-check', requires: ['itcheck:submit'] },
       { label: 'Berichtsheft', path: '/logbook', requires: ['logbook:write', 'logbook:review'] },
@@ -93,7 +93,8 @@ export const HOME_CARDS: HomeCard[] = [
       { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
       { label: 'Verwalten', path: '/manage', requires: MANAGE_REQUIRES },
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason', 'absence:read-team-own'] },
-      { label: 'Krankmeldungen und AU', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
+      { label: 'Krankmeldungen und Arbeitsunfähigkeitsbescheinigungen', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
+      { label: 'Krankmeldungen im Team', path: '/team-sickness', requires: ['absence:read-sick-overview'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
     ],
   },
@@ -107,7 +108,7 @@ export const HOME_CARDS: HomeCard[] = [
     chips: [
       { label: 'Kassenregister', path: '/cash-registers', requires: ['cashregister:read'] },
       { label: 'Meldungen bearbeiten', path: '/reports', requires: ['report:read'] },
-      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics', 'expense:read-statistics'] },
+      { label: 'Statistik', path: '/statistics', requires: ['statistic:read', 'logbook:read-evaluation', 'changecount:read', 'lotterystock:read', 'moneycount:read', 'closing:read-statistics', 'storecheck:read-statistics', 'cashregister:read-statistics', 'quiz:read-status', 'quiz:read-scores', 'training:read-results', 'itcheck:read-report', 'news:read-statistics', 'expense:read-statistics'] },
     ],
   },
 ];

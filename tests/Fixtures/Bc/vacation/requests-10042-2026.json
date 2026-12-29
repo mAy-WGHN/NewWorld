@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/vacationRequests"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ],
+    "Params": [
+      {
+        "Name": "$filter",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "employeeNo eq '10042' and dateFrom le 2026-12-31 and dateTo ge 2026-01-01"
+          }
+        ]
+      }
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"id\":\"ffffffff-0000-0000-0000-000000000003\",\"employeeNo\":\"10042\",\"absenceType\":\"URLAUB\",\"dateFrom\":\"2026-08-10\",\"dateTo\":\"2026-08-14\",\"vacationDays\":5,\"confirmed\":false,\"approvalStatus\":\"Rejected\",\"rejectionReason\":\"Sommerferien Personalmangel\",\"requestedDateTime\":\"2026-06-01T08:00:00Z\"},{\"id\":\"ffffffff-0000-0000-0000-000000000001\",\"employeeNo\":\"10042\",\"absenceType\":\"URLAUB\",\"dateFrom\":\"2026-03-02\",\"dateTo\":\"2026-03-06\",\"vacationDays\":5,\"confirmed\":true,\"approvalStatus\":\"Final_Approved\",\"rejectionReason\":\"\",\"requestedDateTime\":\"0001-01-01T00:00:00Z\"},{\"id\":\"ffffffff-0000-0000-0000-000000000002\",\"employeeNo\":\"10042\",\"absenceType\":\"URLAUB\",\"dateFrom\":\"2026-12-21\",\"dateTo\":\"2026-12-23\",\"vacationDays\":3,\"confirmed\":false,\"approvalStatus\":\"Requested\",\"rejectionReason\":\"\",\"requestedDateTime\":\"2026-12-01T09:30:00Z\"}]}"
+  },
+  "Priority": 1
+}

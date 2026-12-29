@@ -125,7 +125,49 @@ public static class Endpoints
             })
             .RequireAuthorization();
 
-        api.MapGet("/employees/{employeeId:guid}/absences", async (Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CancellationToken ct) =>
+        // Who in reach is reported sick: name and period, nothing else (no certificate, no kind of note, no ids).
+        api.MapGet("/sick-overview", async (
+                DateOnly? from, DateOnly? to, ClaimsPrincipal user, IPermissionCache cache, WorkforceDbContext db, AbsenceService service, CancellationToken ct) =>
+            {
+                if (Me(user) is not { } me || !cache.TryGet(me, out var snapshot) || snapshot is null
+                    || !snapshot.Privileges.TryGetValue(AbsencePrivileges.ReadSickOverview, out var reach))
+                {
+                    return Results.Forbid();
+                }
+
+                var start = from ?? service.TodayLocal;
+                var end = to ?? start.AddDays(30);
+                if (end < start || end.DayNumber - start.DayNumber > MaxWindowDays)
+                {
+                    return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: nameof(AbsenceError.InvalidPeriod));
+                }
+
+                // Notes that ended before the window are read too: a follow-up in the window belongs to a period that began earlier.
+                var earliestEnd = start.AddDays(-MaxWindowDays);
+                var query = from a in db.Absences.AsNoTracking()
+                            where a.Type == AbsenceType.Sickness && a.Status == AbsenceStatus.Reported
+                                && a.From <= end && (a.To == null || a.To >= earliestEnd)
+                            join p in db.People.AsNoTracking() on a.EmployeeId equals p.EmployeeId
+                            select new { a.EmployeeId, p.Name, p.HomeStoreId, a.From, a.To };
+                if (!reach.Unrestricted)
+                {
+                    var employees = reach.EmployeeIds.ToList();
+                    var stores = reach.StoreIds.ToList();
+                    query = query.Where(x => employees.Contains(x.EmployeeId) || (x.HomeStoreId != null && stores.Contains(x.HomeStoreId.Value)));
+                }
+
+                var rows = await query.ToListAsync(ct);
+                return Results.Ok(rows
+                    .GroupBy(x => (x.EmployeeId, x.Name))
+                    .SelectMany(g => SickPeriods.Merge(g.Select(x => new SickPeriod(x.From, x.To)))
+                        .Where(p => p.To is null || p.To >= start)
+                        .Select(p => new SickPeriodDto(g.Key.Name, p.From, p.To)))
+                    .OrderBy(x => x.From).ThenBy(x => x.EmployeeName, StringComparer.CurrentCulture)
+                    .ToList());
+            })
+            .RequireAuthorization(AppPolicies.Privilege(AbsencePrivileges.ReadSickOverview));
+
+        api.MapGet("/employees/{employeeId:guid}/absences", async(Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CancellationToken ct) =>
             {
                 if (!await Allows(auth, user, new EmployeeResource(employeeId), AbsencePrivileges.ReadReason))
                 {

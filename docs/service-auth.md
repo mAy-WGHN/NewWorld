@@ -37,6 +37,9 @@ Umgebungsvariablen: `ServiceAuth__Peers__workforce__PublicKeys__0` usw.; mehrere
 | `access` | `workforce`, `notifications`, `portal` | `Access.Catalog.Register`, `Access.Permissions.Read` (Neuaufbau der Berechtigungskopie, Aufrufer-Code folgt) |
 | `bc-integration` | `access` | `BcIntegration.Pin.Verify` |
 | `bc-integration` | Betreiber (noch keine Zuweisung) | `BcIntegration.EmployeeErasure.Request` |
+| `bc-integration` | `workforce` | `BcIntegration.TimeEntries.Read` (Stempelzeiten für die Monatsübersicht) |
+| `bc-integration` | `workforce` | `BcIntegration.TimeClock.Use` (Stempeluhr: Stand, Stempeln, Kommentar für die angemeldete Person) |
+| `bc-integration` | `workforce` | `BcIntegration.Vacation.Use` (Mein Urlaub: Konto, eigene Anträge und Antragstellen für die angemeldete Person) |
 | `workforce` | später die HR API | `Workforce.AbsenceDetails.Read` |
 
 Lokal setzt der AppHost genau diese Konfiguration (`src/AppHost/AppHost.cs`) mit bei jedem Start neu erzeugten Schlüsseln. Die API-Tests nutzen den Test-Auth-Handler (`Shared.Testing`), die End-to-End-Tests echte Tokens. Neue Endpunkte zwischen Diensten bekommen eine eigene Service Role und einen Eintrag in dieser Tabelle.

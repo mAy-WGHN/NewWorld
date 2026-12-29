@@ -1,11 +1,12 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { NO_REGISTERS_HINT, formatDay } from '../change-counts/change-count.api';
+import { formatDay } from '../change-counts/change-count.api';
 import { ChangeCountValues, ClosingChangeCountForm } from './closing-change-count.form';
 import { LotteryStockForm } from '../lottery-stocks/lottery-stock.form';
 import { WghnSignaturePad } from '../../shared/wghn/wghn-signature-pad';
 import { MoneyCountForm } from '../money-counts/money-count.form';
+import { NO_REGISTERS_HINT } from '../money-counts/money-count.api';
 import { ClosingApi, ClosingRegister, ClosingRun, ClosingStores, EMBEDDED_CHANGE_COUNT, EMBEDDED_LOTTERY_STOCK, EMBEDDED_MONEY_COUNT, EMBEDDED_SIGNATURE, firstOpenStep, openModules, progressText } from './closing.api';
 
 /**
@@ -86,24 +87,13 @@ import { ClosingApi, ClosingRegister, ClosingRun, ClosingStores, EMBEDDED_CHANGE
                 }
               </ul>
             } @else if (m.embeddedKey === changeCountKey) {
-              @if (m.registers.length === 0) {
-                <p class="m-0 rounded-xl bg-attention px-3 py-2 text-sm" role="status" data-testid="no-registers">{{ noRegistersHint }}</p>
-              }
-              @for (reg of m.registers; track reg.id) {
-                <section class="mb-4 rounded-xl border border-outline-variant bg-surface px-4 py-3" data-testid="register-block" [attr.data-register]="reg.id" [attr.aria-labelledby]="'reg-' + m.id + '-' + reg.id">
-                  <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
-                    <h3 class="m-0 text-base font-medium" [id]="'reg-' + m.id + '-' + reg.id">{{ reg.name }}</h3>
-                    <span class="rounded-full px-3 py-1 text-sm" [class.bg-primary-container]="reg.counted" [class.bg-attention]="!reg.counted" data-testid="register-state" [attr.data-counted]="reg.counted">{{ reg.counted ? 'gezählt' : 'offen' }}</span>
-                  </div>
-                  @if (reg.counted && !isCorrecting(m.id, reg.id)) {
-                    <p class="m-0 mb-3" data-testid="count-done">Das Wechselgeld dieser Kasse ist heute gezählt.</p>
-                    @if (!r.completed) {
-                      <button mat-stroked-button type="button" data-action="correct" (click)="startCorrecting(m.id, reg.id)">Neu zählen (Korrektur)</button>
-                    }
-                  } @else if (!r.completed) {
-                    <app-closing-change-count [counted]="reg.counted" [busy]="busy()" (submitted)="submitCount(reg, $event)" />
-                  }
-                </section>
+              @if (m.done && !correcting()) {
+                <p class="m-0 mb-3" data-testid="count-done">Das Wechselgeld ist heute gezählt.</p>
+                @if (!r.completed) {
+                  <button mat-stroked-button type="button" data-action="correct" (click)="correcting.set(true)">Neu zählen (Korrektur)</button>
+                }
+              } @else if (!r.completed) {
+                <app-closing-change-count [counted]="m.done" [busy]="busy()" (submitted)="submitCount($event)" />
               }
             } @else if (m.embeddedKey === lotteryStockKey) {
               @if (m.done && !correcting()) {
@@ -225,7 +215,7 @@ export class ClosingPage {
   protected readonly run = signal<ClosingRun | null>(null);
   protected readonly step = signal(0);
   protected readonly correcting = signal(false);
-  /** The registers ("module:register") that are counted again as a correction; the change money and money count modules work per register. */
+  /** The registers ("module:register") that are counted again as a correction; the money count module works per register. */
   private readonly correctingRegisters = signal<ReadonlySet<string>>(new Set());
   protected readonly noRegistersHint = NO_REGISTERS_HINT;
 
@@ -316,18 +306,18 @@ export class ClosingPage {
     }
   }
 
-  protected async submitCount(register: ClosingRegister, values: ChangeCountValues): Promise<void> {
+  protected async submitCount(values: ChangeCountValues): Promise<void> {
     const run = this.run();
     if (!run) {
       return;
     }
     let correction = false;
     const done = await this.action.run(async () => {
-      correction = (await this.api.submitChangeCount(run.id, register.id, values.rolls, values.otherAmount)).correction;
+      correction = (await this.api.submitChangeCount(run.id, values.rolls, values.otherAmount)).correction;
       this.show(await this.api.run(run.id));
     });
     if (done) {
-      this.action.status.set(correction ? `Die Korrektur für ${register.name} ist gespeichert. Sie ersetzt die erste Zählung von heute.` : `Danke, die Zählung für ${register.name} ist gespeichert.`);
+      this.action.status.set(correction ? 'Die Korrektur ist gespeichert. Sie ersetzt die erste Zählung von heute.' : 'Danke, die Zählung ist gespeichert.');
     }
   }
 

@@ -19,7 +19,7 @@ public sealed class LogbookTemplateEndpointTests(PostgresFixture postgres) : ICl
 {
     /// <summary>The overall rating 1 to 5 that every template has; options, kind and required are not up to the client.</summary>
     private static object Rating(string title = "Gesamtsituation") =>
-        new { id = (Guid?)LogbookRating.SectionId, title, hint = (string?)"1 = sehr schlecht, 5 = sehr gut", kind = "rating", required = true, options = Array.Empty<object>() };
+        new { id = (Guid?)LogbookRating.SectionId, title, hint = (string?)"1 = sehr gut, 5 = sehr schlecht", kind = "rating", required = true, options = Array.Empty<object>() };
 
     private static object Body(string title = "Gesamtlage", string firstOption = "Gut", bool required = true, Guid? sectionId = null, Guid? optionId = null) => new
     {
@@ -60,6 +60,23 @@ public sealed class LogbookTemplateEndpointTests(PostgresFixture postgres) : ICl
     private static string[] Titles(JsonElement template) => [.. template.GetProperty("sections").EnumerateArray().Select(s => s.GetProperty("title").GetString()!)];
 
     // ------------------------------------------------------------------ reading
+
+    [Fact]
+    public async Task A_version_saved_with_the_former_scale_is_served_with_the_current_one()
+    {
+        await using var api = WithPrivileges(await StartAsync(postgres));
+        await PutAsync(api, Body());
+        using (var scope = api.Services.CreateScope())
+        {
+            var saved = await scope.ServiceProvider.GetRequiredService<PortalDbContext>().Database.ExecuteSqlRawAsync(
+                "UPDATE portal.logbook_templates SET sections_json = replace(replace(sections_json::text, 'sehr gut', 'vorher'), 'sehr schlecht', 'sehr gut')::jsonb");
+            saved.ShouldBe(1);
+        }
+
+        var rating = (await GetAsync(api, "/api/logbook/template", Erika)).GetProperty("sections")[2];
+
+        rating.GetProperty("options").EnumerateArray().Select(o => o.GetProperty("label").GetString()).ShouldBe(LogbookRating.Labels);
+    }
 
     [Fact]
     public async Task Until_a_version_is_saved_the_suggestion_applies_as_version_0()

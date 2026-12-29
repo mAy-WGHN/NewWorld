@@ -54,12 +54,12 @@ const STATUSES: Record<string, string> = {
 };
 
 const CERTIFICATES: Record<string, string> = {
-  Missing: 'AU fehlt',
-  Submitted: 'AU eingereicht',
-  Verified: 'AU geprüft',
-  Rejected: 'AU abgelehnt',
-  ElectronicPending: 'eAU wartet auf Prüfung',
-  ElectronicVerified: 'eAU bestätigt',
+  Missing: 'Arbeitsunfähigkeitsbescheinigung fehlt',
+  Submitted: 'Arbeitsunfähigkeitsbescheinigung eingereicht',
+  Verified: 'Arbeitsunfähigkeitsbescheinigung geprüft',
+  Rejected: 'Arbeitsunfähigkeitsbescheinigung abgelehnt',
+  ElectronicPending: 'Elektronische Arbeitsunfähigkeitsbescheinigung wartet auf Prüfung',
+  ElectronicVerified: 'Elektronische Arbeitsunfähigkeitsbescheinigung bestätigt',
 };
 
 const KINDS: Record<string, string> = { First: 'Erstkrankmeldung', FollowUp: 'Folgekrankmeldung' };
@@ -119,7 +119,7 @@ export function validateSickNote(input: SickNoteInput): string | null {
     return 'Bitte wählen: Erst- oder Folgekrankmeldung.';
   }
   if (input.electronic && input.file) {
-    return 'Bitte entweder die AU hochladen oder „eAU“ wählen.';
+    return 'Bitte entweder die Arbeitsunfähigkeitsbescheinigung hochladen oder „elektronische Arbeitsunfähigkeitsbescheinigung“ wählen.';
   }
   if (input.file) {
     const fileProblem = validateCertificateFile(input.file);

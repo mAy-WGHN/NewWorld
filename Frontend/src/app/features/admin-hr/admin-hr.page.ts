@@ -20,7 +20,7 @@ interface SectionTab {
 const SECTIONS: readonly SectionTab[] = [
   { id: 'vacation', label: 'Urlaub', requires: ['absence:manage-vacation-rules'] },
   { id: 'working-time', label: 'Arbeitszeitkonto', requires: ['workingtime:manage-rules'] },
-  { id: 'certificates', label: 'Krankmeldung und AU', requires: ['certificate:manage-retention', 'certificate:read-access-log'] },
+  { id: 'certificates', label: 'Krankmeldung und Arbeitsunfähigkeitsbescheinigung', requires: ['certificate:manage-retention', 'certificate:read-access-log'] },
   { id: 'employee-card', label: 'Mitarbeiterkarte', requires: ['employee:manage-number-series', 'employee:manage-lists'] },
   { id: 'unavailability', label: 'Nicht-Verfügbarkeitsarten', requires: ['unavailability:manage-kinds'] },
   { id: 'holidays', label: 'Feiertage', requires: ['absence:manage-holiday-opening'] },

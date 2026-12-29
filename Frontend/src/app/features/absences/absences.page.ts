@@ -22,6 +22,7 @@ import {
 import { AbsencesApi } from './absences.api';
 import { CertificateEditor, CertificateUpload } from '../sick-notes/certificate-editor';
 import { SickNoteForm } from '../sick-notes/sick-note-form';
+import { BcVacationApi, requestRefusal } from '../vacation/bc-vacation.api';
 
 /** `end` gives an old sick note without a last day its end, `certificate` is "AU bearbeiten". */
 type PanelKind = 'end' | 'certificate';
@@ -34,6 +35,7 @@ type PanelKind = 'end' | 'certificate';
 })
 export class AbsencesPage {
   private readonly api = inject(AbsencesApi);
+  private readonly bcVacation = inject(BcVacationApi);
   private readonly auth = inject(AuthService);
 
   // What the person may do; the service checks again with every call.
@@ -96,7 +98,7 @@ export class AbsencesPage {
     let certificateFailed = false;
     let failureReason = '';
     await this.act(
-      () => (input.file && !certificateFailed ? 'Krankmeldung gemeldet, die AU ist hochgeladen. Gute Besserung!' : 'Krankmeldung gemeldet. Gute Besserung!'),
+      () => (input.file && !certificateFailed ? 'Krankmeldung gemeldet, die Arbeitsunfähigkeitsbescheinigung ist hochgeladen. Gute Besserung!' : 'Krankmeldung gemeldet. Gute Besserung!'),
       async () => {
         const result = await this.api.reportSickNote(input);
         certificateFailed = result.certificateFailed;
@@ -105,19 +107,19 @@ export class AbsencesPage {
       () => {
         this.sickForm()?.reset();
         if (certificateFailed) {
-          this.error.set(`Die Krankmeldung ist gemeldet, aber die AU wurde nicht hochgeladen. ${failureReason} Bitte reiche sie über "AU bearbeiten" nach.`);
+          this.error.set(`Die Krankmeldung ist gemeldet, aber die Arbeitsunfähigkeitsbescheinigung wurde nicht hochgeladen. ${failureReason} Bitte reiche sie über "Arbeitsunfähigkeitsbescheinigung bearbeiten" nach.`);
         }
       },
     );
   }
 
   protected async uploadCertificate(absence: Absence, upload: CertificateUpload): Promise<void> {
-    await this.act(() => 'AU hochgeladen. Die Personalabteilung prüft sie.', () => this.api.uploadCertificate(absence.id, upload.file, upload.from, upload.to), () => this.panel.set(null));
+    await this.act(() => 'Arbeitsunfähigkeitsbescheinigung hochgeladen. Die Personalabteilung prüft sie.', () => this.api.uploadCertificate(absence.id, upload.file, upload.from, upload.to), () => this.panel.set(null));
   }
 
   protected async setElectronic(absence: Absence, electronic: boolean): Promise<void> {
     await this.act(
-      () => (electronic ? 'Als eAU gekennzeichnet. Die Personalabteilung findet sie in DATEV.' : 'Die eAU-Kennzeichnung wurde entfernt.'),
+      () => (electronic ? 'Als elektronische Arbeitsunfähigkeitsbescheinigung gekennzeichnet. Die Personalabteilung findet sie in DATEV.' : 'Die Kennzeichnung als elektronische Arbeitsunfähigkeitsbescheinigung wurde entfernt.'),
       () => this.api.setElectronic(absence.id, electronic),
     );
   }
@@ -129,10 +131,23 @@ export class AbsencesPage {
       this.error.set(problem);
       return;
     }
-    await this.act('Urlaub beantragt.', () => this.api.requestVacation(this.vacationFrom(), this.vacationTo()), () => {
+    if (this.busy()) {
+      return;
+    }
+    // Filed in BC like on "Mein Urlaub"; the list and account of this page do not know these requests.
+    this.busy.set(true);
+    this.error.set(null);
+    this.status.set(null);
+    try {
+      await this.bcVacation.request(this.vacationFrom(), this.vacationTo());
+      this.status.set('Urlaub beantragt. Den Stand siehst du unter „Mein Urlaub“.');
       this.vacationFrom.set('');
       this.vacationTo.set('');
-    });
+    } catch (error) {
+      this.error.set(requestRefusal(problemTitle(error)));
+    } finally {
+      this.busy.set(false);
+    }
   }
 
   protected async withdraw(absence: Absence): Promise<void> {

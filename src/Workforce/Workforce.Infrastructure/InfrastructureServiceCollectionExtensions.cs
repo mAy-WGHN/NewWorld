@@ -6,6 +6,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
+using Shared.Authorization;
 using Shared.Infrastructure.Authorization;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.Persistence;
@@ -127,12 +128,39 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddHostedService<WorkingTime.WorkingTimeMaintenanceService>();
         services.AddScoped<WorkforceUnitOfWork>();
 
+        // Time stamps come from BC through BC Integration (the only way to BC); calls carry a service token.
+        services.AddHttpClient<Workforce.Core.TimeEntries.ITimeEntryGateway, TimeEntries.BcTimeEntryGateway>(http =>
+                http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api"))
+            .AddServiceToken(ServiceNames.BcIntegration);
+
+        // Stamping writes: no automatic retry, a repeated stamp would be booked twice or refused.
+        var timeClock = services.AddHttpClient<Workforce.Core.TimeEntries.ITimeClockGateway, TimeEntries.BcTimeClockGateway>(http =>
+        {
+            http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api");
+            http.Timeout = TimeSpan.FromSeconds(30);
+        });
+        timeClock.AddServiceToken(ServiceNames.BcIntegration);
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is marked experimental
+        timeClock.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
+        // Own vacation in BC: a request must not be filed twice, so no automatic retry either.
+        var ownVacation = services.AddHttpClient<Workforce.Core.Absences.IOwnVacationGateway, TimeEntries.BcOwnVacationGateway>(http =>
+        {
+            http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api");
+            http.Timeout = TimeSpan.FromSeconds(30);
+        });
+        ownVacation.AddServiceToken(ServiceNames.BcIntegration);
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is marked experimental
+        ownVacation.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
         // Register the privileges of this API with Access (only if Access is configured).
         if (configuration["Access:BaseUrl"] is { Length: > 0 })
         {
             services.AddCatalogRegistration(
                 configuration, AbsencePrivileges.AppKey,
-                [.. AbsencePrivileges.Catalog.Concat(CertificatePrivileges.Catalog).Concat(Workforce.Core.Employees.EmployeePrivileges.Catalog).Concat(Workforce.Core.Unavailability.UnavailabilityPrivileges.Catalog).Concat(Workforce.Core.WorkingTime.WorkingTimePrivileges.Catalog).Select(p => new CatalogPrivilege(p.Key, p.Scopable, p.Description))]);
+                [.. AbsencePrivileges.Catalog.Concat(CertificatePrivileges.Catalog).Concat(Workforce.Core.Employees.EmployeePrivileges.Catalog).Concat(Workforce.Core.Unavailability.UnavailabilityPrivileges.Catalog).Concat(Workforce.Core.WorkingTime.WorkingTimePrivileges.Catalog).Concat(Workforce.Core.TimeEntries.TimeEntryPrivileges.Catalog).Select(p => new CatalogPrivilege(p.Key, p.Scopable, p.Description))]);
         }
 
         // Copies and results: subscriptions "workforce" on the topics (purpose: employee/store copies, approvers, BC sync status, erasure).

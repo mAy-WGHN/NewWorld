@@ -1,24 +1,23 @@
 import { Component, computed, inject, signal } from '@angular/core';
+import { todayIso } from '../../core/dates';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
-import {
-  Absence,
-  GENERIC_ERROR,
-  VacationBalance,
-  canWithdraw,
-  errorMessage,
-  formatPeriod,
-  problemTitle,
-  statusLabel,
-  validatePeriod,
-} from '../absences/absence-models';
+import { Absence, formatPeriod, problemTitle, validatePeriod } from '../absences/absence-models';
 import { AbsencesApi } from '../absences/absences.api';
+import { BcRequest, BcVacationApi, OwnVacation, REFUSALS, requestRefusal } from './bc-vacation.api';
 import { VacationCalendar } from './vacation-calendar';
-import { Holiday, vacationStatusOf } from './vacation-calendar-models';
+import { Holiday } from './vacation-calendar-models';
+
+const STATUS: Record<BcRequest['status'], string> = {
+  requested: 'Wartet auf Genehmigung',
+  supervisorApproved: 'Wartet auf die Personalabteilung',
+  approved: 'Genehmigt',
+  rejected: 'Abgelehnt',
+};
 
 /**
- * "Mein Urlaub": the vacation account and the calendar of the own vacation requests (the only view); "Urlaub beantragen" at the top right opens the request form.
- * Under the calendar the requests of the month on show are listed with their state; ones that still wait for a decision come first, marked yellow, and can be withdrawn there.
+ * "Mein Urlaub": account and requests come from BC (the same as in the HR tool), a request is filed there. Approving stays in the HR tool;
+ * BC offers no withdrawal here.
  */
 @Component({
   selector: 'app-vacation',
@@ -26,35 +25,44 @@ import { Holiday, vacationStatusOf } from './vacation-calendar-models';
   templateUrl: './vacation.page.html',
 })
 export class VacationPage {
-  private readonly api = inject(AbsencesApi);
+  private readonly api = inject(BcVacationApi);
+  private readonly absencesApi = inject(AbsencesApi);
   private readonly auth = inject(AuthService);
 
   // What the person may do; the service checks again with every call.
   protected readonly canCreate = computed(() => this.auth.privileges().has('absence:create-own'));
-  protected readonly canUpdate = computed(() => this.auth.privileges().has('absence:update-own'));
 
-  protected readonly absences = signal<Absence[]>([]);
+  protected readonly vacation = signal<OwnVacation | null>(null);
+  protected readonly loaded = signal(false);
+  protected readonly loadError = signal<string | null>(null);
 
   protected readonly holidays = signal<Holiday[]>([]);
   private readonly holidayYears = new Set<number>();
 
-  protected readonly loaded = signal(false);
-  protected readonly listError = signal<string | null>(null);
+  /** The requests in the shape the calendar draws. */
+  protected readonly absences = computed<Absence[]>(() =>
+    (this.vacation()?.requests ?? []).map((r) => ({
+      id: `${r.from}-${r.to}-${r.status}`,
+      employeeId: '',
+      type: 'Vacation',
+      status: r.status === 'approved' ? 'Approved' : r.status === 'rejected' ? 'Rejected' : 'Requested',
+      from: r.from,
+      to: r.to,
+      certificateStatus: null,
+      certifiedThrough: null,
+    })),
+  );
 
   /** The month the calendar shows (first and last day); the list under it holds the requests that touch it. */
   protected readonly month = signal<{ from: string; to: string } | null>(null);
-  /** Requests of the month on show that count (not withdrawn or cancelled): the ones waiting for a decision first, then by date. */
   protected readonly monthRequests = computed(() => {
     const month = this.month();
-    return this.absences()
-      .filter((a) => a.type === 'Vacation' && vacationStatusOf(a.status) !== null && (month === null || (a.from <= month.to && (a.to ?? a.from) >= month.from)))
-      .sort((a, b) => Number(b.status === 'Requested') - Number(a.status === 'Requested') || a.from.localeCompare(b.from));
+    return (this.vacation()?.requests ?? [])
+      .filter((r) => month === null || (r.from <= month.to && r.to >= month.from))
+      .sort((a, b) => Number(b.status === 'requested') - Number(a.status === 'requested') || a.from.localeCompare(b.from));
   });
 
-  protected readonly year = signal(new Date().getFullYear());
-  protected readonly balance = signal<VacationBalance | null>(null);
-  protected readonly balanceError = signal<string | null>(null);
-
+  protected readonly year = todayIso().slice(0, 4);
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly status = signal<string | null>(null);
@@ -64,12 +72,11 @@ export class VacationPage {
   protected readonly to = signal('');
 
   // Plain functions for the template.
-  protected readonly statusLabel = statusLabel;
   protected readonly formatPeriod = formatPeriod;
-  protected readonly canWithdraw = canWithdraw;
+  protected readonly statusText = (status: BcRequest['status']): string => STATUS[status] ?? status;
 
   constructor() {
-    void this.reload();
+    void this.load();
   }
 
   /** The calendar shows these days: load the holidays of the years they lie in (each year once; a failure only means no marks). */
@@ -80,7 +87,7 @@ export class VacationPage {
       }
       this.holidayYears.add(year);
       try {
-        const found = await this.api.holidays(`${year}-01-01`, `${year}-12-31`);
+        const found = await this.absencesApi.holidays(`${year}-01-01`, `${year}-12-31`);
         this.holidays.update((known) => [...known, ...found]);
       } catch {
         this.holidayYears.delete(year);
@@ -98,11 +105,6 @@ export class VacationPage {
     this.status.set(null);
   }
 
-  protected async changeYear(delta: number): Promise<void> {
-    this.year.update((y) => y + delta);
-    await this.loadBalance();
-  }
-
   protected async request(event: Event): Promise<void> {
     event.preventDefault();
     const problem = validatePeriod(this.from(), this.to(), true);
@@ -110,61 +112,48 @@ export class VacationPage {
       this.error.set(problem);
       return;
     }
-    await this.act('Urlaub beantragt.', () => this.api.requestVacation(this.from(), this.to()), () => {
+    if (await this.send(this.from(), this.to())) {
       this.requesting.set(false);
       this.from.set('');
       this.to.set('');
-    });
+    }
   }
 
   /** A period picked in the calendar: the same request as the form. */
   protected async requestRange(range: { from: string; to: string }): Promise<void> {
-    await this.act('Urlaub beantragt.', () => this.api.requestVacation(range.from, range.to), () => undefined);
+    await this.send(range.from, range.to);
   }
 
-  protected async withdraw(absence: Absence): Promise<void> {
-    await this.act('Urlaub zurückgezogen.', () => this.api.withdraw(absence.id), () => undefined);
-  }
-
-  /** Runs a change, then reloads list and account; shows what the service answered if it refuses. */
-  private async act(success: string, action: () => Promise<unknown>, afterSuccess: () => void): Promise<void> {
+  /** Files the request and reloads in every case: after an unclear outcome the list shows whether it arrived. */
+  private async send(from: string, to: string): Promise<boolean> {
+    if (this.busy()) {
+      return false;
+    }
     this.busy.set(true);
     this.error.set(null);
     this.status.set(null);
+    let sent = false;
     try {
-      await action();
-      afterSuccess();
-      this.status.set(success);
-      await this.reload();
+      await this.api.request(from, to);
+      sent = true;
+      this.status.set('Urlaub beantragt.');
     } catch (error) {
-      this.error.set(errorMessage(problemTitle(error)));
-    } finally {
-      this.busy.set(false);
+      this.error.set(requestRefusal(problemTitle(error)));
     }
+    await this.load();
+    this.busy.set(false);
+    return sent;
   }
 
-  private async reload(): Promise<void> {
-    await Promise.all([this.loadList(), this.loadBalance()]);
-  }
-
-  private async loadList(): Promise<void> {
+  private async load(): Promise<void> {
     try {
-      this.absences.set(await this.api.list());
-      this.listError.set(null);
-    } catch {
-      this.listError.set('Der Urlaub konnte nicht geladen werden.');
+      this.vacation.set(await this.api.own());
+      this.loadError.set(null);
+    } catch (error) {
+      this.vacation.set(null);
+      this.loadError.set(problemTitle(error) === 'UnknownPerson' ? REFUSALS['UnknownPerson'] : 'Der Urlaub kann gerade nicht aus BC geladen werden.');
     } finally {
       this.loaded.set(true);
-    }
-  }
-
-  private async loadBalance(): Promise<void> {
-    try {
-      this.balance.set(await this.api.balance(this.year()));
-      this.balanceError.set(null);
-    } catch (error) {
-      this.balance.set(null);
-      this.balanceError.set(problemTitle(error) === 'NoEntitlement' ? errorMessage('NoEntitlement') : GENERIC_ERROR);
     }
   }
 }

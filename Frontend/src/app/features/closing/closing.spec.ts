@@ -21,7 +21,7 @@ const checklist = (patch: Partial<ClosingModule> = {}): ClosingModule => ({
   ...patch,
 });
 
-const counting = (done = false, registers?: ClosingRegister[]): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, registers: registers ?? [{ id: 'k1', name: 'Kasse 1', counted: done }], items: [] });
+const counting = (done = false): ClosingModule => ({ id: 'm2', name: 'Wechselgeld', kind: 'Embedded', embeddedKey: 'change-count', embeddedLabel: 'Wechselgeld zählen', done, registers: [], items: [] });
 const money = (done = false, registers?: ClosingRegister[]): ClosingModule => ({ id: 'm4', name: 'Geldzählung', kind: 'Embedded', embeddedKey: 'money-count', embeddedLabel: 'Geldzählung (Scheine)', done, registers: registers ?? [{ id: 'k1', name: 'Kasse 1', counted: done }], items: [] });
 const signing = (done = false): ClosingModule => ({ id: 'm5', name: 'Unterschrift', kind: 'Embedded', embeddedKey: 'signature', embeddedLabel: 'Unterschrift (immer der letzte Schritt)', done, registers: [], items: [] });
 const lottery = (done = false): ClosingModule => ({ id: 'm3', name: 'Losbestand', kind: 'Embedded', embeddedKey: 'lottery-stock', embeddedLabel: 'Losbestand erfassen', done, registers: [], items: [] });
@@ -165,65 +165,31 @@ describe('ClosingPage', () => {
     q('[data-testid="count-form"]')!.dispatchEvent(new Event('submit'));
     await settle();
 
-    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', 'k1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 5])), 120.5);
+    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 5])), 120.5);
     expect(q('[data-testid="count-done"]')).not.toBeNull();
     expect(q('[data-testid="status"]')!.textContent).toContain('Zählung');
   });
 
-  it('shows the registers of the change money step separately, each with its state, and sends the one that was filled in', async () => {
-    const two = [{ id: 'k1', name: 'Kasse 1', counted: true }, { id: 'k2', name: 'Kasse 2', counted: false }];
-    api.start.mockResolvedValue(runOf([counting(false, two)]));
-    api.run.mockResolvedValue(runOf([counting(false, [two[0], { ...two[1], counted: true }])]));
+  it('shows one change money form for the store and lets it be counted again as a correction', async () => {
+    api.start.mockResolvedValue(runOf([counting(true)]));
     await create();
     await click(q('[data-action="start"]'));
-
-    const blocks = [...root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')];
-    expect(blocks.map((b) => b.querySelector('h3')!.textContent)).toEqual(['Kasse 1', 'Kasse 2']);
-    expect(blocks.map((b) => b.querySelector('[data-testid="register-state"]')!.textContent!.trim())).toEqual(['gezählt', 'offen']);
-    expect(blocks[0].querySelector('[data-testid="count-done"]')).not.toBeNull(); // counted: no form, but a correction button
-    expect(blocks[0].querySelector('[data-action="correct"]')!.textContent).toContain('Neu zählen (Korrektur)');
-    expect(blocks[0].querySelector('[data-testid="count-form"]')).toBeNull();
-    expect(blocks[1].querySelector('[data-testid="count-form"]')).not.toBeNull();
-    expect(root.querySelector<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true); // one register is still open
-
-    for (const d of DENOMINATIONS) {
-      const input = blocks[1].querySelector<HTMLInputElement>(`[data-testid="rolls-${d.key}"]`)!;
-      input.value = '2';
-      input.dispatchEvent(new Event('input'));
-    }
-    const other = blocks[1].querySelector<HTMLInputElement>('[data-testid="other"]')!;
-    other.value = '5';
-    other.dispatchEvent(new Event('input'));
-    await settle();
-    blocks[1].querySelector('[data-testid="count-form"]')!.dispatchEvent(new Event('submit'));
-    await settle();
-
-    expect(api.submitChangeCount).toHaveBeenCalledWith('r1', 'k2', Object.fromEntries(DENOMINATIONS.map((d) => [d.key, 2])), 5);
-    expect(q('[data-testid="status"]')!.textContent).toContain('Kasse 2');
-  });
-
-  it('lets one register be counted again as a correction without touching the others', async () => {
-    const two = [{ id: 'k1', name: 'Kasse 1', counted: true }, { id: 'k2', name: 'Kasse 2', counted: true }];
-    api.start.mockResolvedValue(runOf([counting(true, two)]));
-    await create();
-    await click(q('[data-action="start"]'));
-
     await click(q('[data-testid="steps"] button')); // everything is done: the wizard shows the summary first
-    await click(root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')[1].querySelector<HTMLElement>('[data-action="correct"]'));
 
-    const blocks = [...root.querySelectorAll<HTMLElement>('[data-testid="register-block"]')];
-    expect(blocks[0].querySelector('[data-testid="count-form"]')).toBeNull();
-    expect(blocks[1].querySelector('[data-testid="count-form"]')).not.toBeNull();
-    expect(blocks[1].querySelector('[data-testid="correction-hint"]')).not.toBeNull();
+    expect(q('[data-testid="register-block"]')).toBeNull();
+    expect(q('[data-testid="count-form"]')).toBeNull();
+    await click(q('[data-action="correct"]'));
+
+    expect(root.querySelectorAll('[data-testid="count-form"]')).toHaveLength(1);
+    expect(q('[data-testid="correction-hint"]')).not.toBeNull();
   });
 
-  it('says what to do when the store has no registers, and the step stays open', async () => {
-    api.start.mockResolvedValue(runOf([counting(false, []), money(false, [])]));
+  it('says what to do when the store has no registers for the money count, and the step stays open', async () => {
+    api.start.mockResolvedValue(runOf([money(false, [])]));
     await create();
     await click(q('[data-action="start"]'));
 
     expect(q('[data-testid="no-registers"]')!.textContent).toContain('Verwalten > Filialen');
-    expect(q('[data-testid="count-form"]')).toBeNull();
     expect(q<HTMLButtonElement>('[data-action="next"]')!.disabled).toBe(true);
   });
 

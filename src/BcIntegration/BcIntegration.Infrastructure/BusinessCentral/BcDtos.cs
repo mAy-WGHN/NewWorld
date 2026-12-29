@@ -35,6 +35,44 @@ internal sealed record BcStoreDto(
     bool? Closed,
     DateTimeOffset LastModifiedDateTime);
 
+/// <summary>Staff employee (extension page 50403 <c>staffEmployees</c>). Stamps are booked under <c>timeEntryId</c> if it is maintained, otherwise under <c>no</c>.</summary>
+internal sealed record BcStaffEmployeeDto(string No, string? TimeEntryId);
+
+/// <summary>Time stamp (extension page 50402 <c>timeEntries</c>). BC sends 0001-01-01 for an empty exit date.</summary>
+internal sealed record BcTimeEntryDto(
+    string WorkLocation,
+    DateOnly EntryDate,
+    TimeOnly EntryTime,
+    DateOnly? ExitDate,
+    TimeOnly? ExitTime,
+    decimal NoOfHours,
+    bool TravelTime,
+    bool AutoClosed,
+    string? EntryStatus,
+    bool TestEntry);
+
+/// <summary>Vacation account (extension page 50404 <c>vacationAccounts</c>).</summary>
+internal sealed record BcVacationAccountDto(
+    DateOnly ValidFrom,
+    DateOnly ValidTo,
+    decimal VacationDays,
+    decimal CarriedForward,
+    decimal Correction,
+    decimal Taken,
+    decimal Pending,
+    decimal Remaining);
+
+/// <summary>Absence entry (extension page 50405 <c>vacationRequests</c>). BC sends 0001-01-01 for empty dates and an empty string for no reason.</summary>
+internal sealed record BcVacationRequestDto(
+    string? AbsenceType,
+    DateOnly DateFrom,
+    DateOnly DateTo,
+    decimal VacationDays,
+    bool Confirmed,
+    string? ApprovalStatus,
+    string? RejectionReason,
+    DateTimeOffset? RequestedDateTime);
+
 /// <summary>Employee absence. TODO(BC-Modell): all fields assumed (custom API page with external ID and version).</summary>
 internal sealed record BcAbsenceDto(
     Guid Id,

@@ -32,3 +32,5 @@ Die Tests in `tests/BcIntegration.Infrastructure.Tests` laden je Test genau ein 
 Alle Endpunkte, Felder und Fehlercodes sind Annahmen (`TODO(BC-Modell)`): Mitarbeitende nach Standard-API v2.0, Filialen
 und Abwesenheiten über angenommene eigene API-Seiten. Die Fehlertexte enthalten absichtlich personenbezogene Inhalte, damit
 die Tests prüfen können, dass sie nirgends weitergegeben werden.
+| `time-entries` | Stempelungen aus der Erweiterung „WGHN Inventur API“ (`staffEmployees`, `timeEntries`): Personalnummer 10042 stempelt unter der Zeiterfassungs-ID `T10042` (Dezember 2026: offene Stempelung, Testbuchung, Fahrt, Arbeit, absichtlich unsortiert), 10044 ohne Zeiterfassungs-ID (Februar 2026, Nachtschicht über Mitternacht), 99999 unbekannt |
+| `vacation` | Urlaubskonto und Abwesenheitsanträge aus der Erweiterung „WGHN Inventur API“ (`staffEmployees`, `vacationAccounts`, `vacationRequests`): 10042 mit zwei Urlaubsjahren (2026 absichtlich zuerst), 2026 mit genehmigtem, abgelehntem (mit Grund) und beantragtem Urlaub, leere Datums- und Textwerte wie bei BC; 99999 unbekannt |

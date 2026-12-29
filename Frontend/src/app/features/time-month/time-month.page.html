@@ -1,0 +1,79 @@
+<wghn-page-head title="Meine Zeiterfassung" />
+
+<div class="mb-4 flex flex-wrap items-center gap-2">
+  <button mat-icon-button type="button" aria-label="Vorheriger Monat" data-testid="previous" (click)="move(-1)"><mat-icon>chevron_left</mat-icon></button>
+  <strong class="min-w-36 text-center text-lg" data-testid="month">{{ monthName(month()) }}</strong>
+  <button mat-icon-button type="button" aria-label="Nächster Monat" data-testid="next" [disabled]="isCurrent()" (click)="move(1)"><mat-icon>chevron_right</mat-icon></button>
+  @if (data(); as d) {
+    <span class="text-[13px] text-on-surface-variant">Lohnzeitraum {{ formatDate(d.from) }} bis {{ formatDate(d.to) }}</span>
+  }
+</div>
+
+@if (error(); as message) {
+  <wghn-alert class="mb-3">{{ message }}</wghn-alert>
+}
+@if (loading()) {
+  <p class="m-0 text-sm text-on-surface-variant">Wird geladen …</p>
+}
+
+@if (data(); as d) {
+  <div class="mb-5 flex flex-wrap gap-3">
+    <mat-card appearance="outlined" class="min-w-40" data-testid="total-work">
+      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
+        <span class="text-[13px] text-on-surface-variant">Bezahlte Arbeitszeit</span>
+        <strong class="text-2xl">{{ formatDuration(sum().work) }}</strong>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined" class="min-w-40" data-testid="total-travel">
+      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
+        <span class="text-[13px] text-on-surface-variant">Bezahlte Fahrzeit</span>
+        <strong class="text-2xl">{{ formatDuration(sum().travel) }}</strong>
+      </mat-card-content>
+    </mat-card>
+    <mat-card appearance="outlined" class="min-w-40" data-testid="total-break">
+      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
+        <span class="text-[13px] text-on-surface-variant">Pause</span>
+        <strong class="text-2xl">{{ formatDuration(sum().break) }}</strong>
+      </mat-card-content>
+    </mat-card>
+  </div>
+
+  @if (planned()) {
+    <p class="m-0 mb-2 text-sm text-on-surface-variant">Du wirst nach Dienstplan bezahlt: Die Arbeitszeit ist die geplante, nicht die gestempelte.</p>
+  }
+
+  @if (d.days.length === 0) {
+    <p class="m-0 text-sm text-on-surface-variant">Für diesen Zeitraum gibt es noch keine Zeiten.</p>
+  } @else {
+    <div class="overflow-x-auto">
+      <table class="w-full max-w-3xl border-collapse text-sm tabular-nums">
+        <thead>
+          <tr class="border-b border-outline-variant text-left">
+            <th class="py-2 pr-3">Datum</th>
+            <th class="py-2 pr-3 text-right">Arbeitszeit</th>
+            <th class="py-2 pr-3 text-right">Fahrzeit</th>
+            <th class="py-2 pr-3 text-right">Pause</th>
+            <th class="py-2">Hinweis</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (day of d.days; track day.date) {
+            <tr class="border-b border-outline-variant">
+              <td class="py-1.5 pr-3 whitespace-nowrap">{{ dayLabel(day.date) }}</td>
+              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.work) }}</td>
+              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.travel) }}</td>
+              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.break) }}</td>
+              <td class="py-1.5" [class.text-error]="day.issue">
+                @if (day.absence) {
+                  <span>{{ day.absenceType || 'Abwesend' }} {{ formatDuration(day.absence) }}</span>
+                }
+                {{ day.hint }}
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="mt-3 mb-0 text-[13px] text-on-surface-variant">Stand aus BC. Endgültig ist der Monat erst nach der Monatsprüfung.</p>
+  }
+}

@@ -49,10 +49,10 @@ describe('labels', () => {
   });
 
   it('names the certificate states and nothing for non-sick notes', () => {
-    expect(certificateLabel('Missing')).toBe('AU fehlt');
-    expect(certificateLabel('Submitted')).toBe('AU eingereicht');
-    expect(certificateLabel('Verified')).toBe('AU geprüft');
-    expect(certificateLabel('Rejected')).toBe('AU abgelehnt');
+    expect(certificateLabel('Missing')).toBe('Arbeitsunfähigkeitsbescheinigung fehlt');
+    expect(certificateLabel('Submitted')).toBe('Arbeitsunfähigkeitsbescheinigung eingereicht');
+    expect(certificateLabel('Verified')).toBe('Arbeitsunfähigkeitsbescheinigung geprüft');
+    expect(certificateLabel('Rejected')).toBe('Arbeitsunfähigkeitsbescheinigung abgelehnt');
     expect(certificateLabel('Unknown')).toBe('');
     expect(certificateLabel(null)).toBe('');
   });
@@ -261,8 +261,8 @@ describe('electronic certificate (eAU)', () => {
   const sickNote = (patch: Partial<Absence>) => absence({ type: 'Sickness', status: 'Reported', to: null, electronicCertificate: true, certificateStatus: 'ElectronicPending', ...patch });
 
   it('names the states of the eAU', () => {
-    expect(certificateLabel('ElectronicPending')).toBe('eAU wartet auf Prüfung');
-    expect(certificateLabel('ElectronicVerified')).toBe('eAU bestätigt');
+    expect(certificateLabel('ElectronicPending')).toBe('Elektronische Arbeitsunfähigkeitsbescheinigung wartet auf Prüfung');
+    expect(certificateLabel('ElectronicVerified')).toBe('Elektronische Arbeitsunfähigkeitsbescheinigung bestätigt');
   });
 
   it('needs no AU from the person while HR checks the eAU, but can be marked and unmarked until HR confirmed it', () => {

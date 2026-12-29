@@ -7,6 +7,8 @@ using System.Xml;
 using System.Xml.Linq;
 using BcIntegration.Core.Errors;
 using BcIntegration.Core.MasterData;
+using BcIntegration.Core.TimeRegistration;
+using BcIntegration.Core.Vacation;
 using Microsoft.Extensions.Options;
 using Polly.CircuitBreaker;
 using Polly.Timeout;
@@ -19,7 +21,7 @@ namespace BcIntegration.Infrastructure.BusinessCentral;
 /// token are handled by the HTTP pipeline; this class translates BC answers into results or exceptions without
 /// passing on any content of BC answers.
 /// </summary>
-public sealed class BcClient(HttpClient http, IOptions<BcClientOptions> options, TimeProvider time) : IBcMasterDataSource
+public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> options, TimeProvider time) : IBcMasterDataSource
 {
     /// <summary>Codeunit and function of the PIN check: the same SOAP call the HR tool and the archived BC-Anbindung make.</summary>
     private const string PinCodeunit = "Zeiterfassung";
@@ -46,6 +48,80 @@ public sealed class BcClient(HttpClient http, IOptions<BcClientOptions> options,
             [], // TODO(BC-Modell): opening hours source
             IsActive: s.Closed != true,
             s.LastModifiedDateTime)).ToList();
+    }
+
+    /// <summary>
+    /// Raw stamps of a person in a date range. First the staff employee is read (the stamps are booked under its time entry ID, if maintained),
+    /// then the stamps over all pages. <c>null</c> if the personnel number is unknown. Test entries are dropped.
+    /// </summary>
+    internal async Task<IReadOnlyList<BcTimeEntry>?> GetTimeEntriesAsync(string personnelNumber, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var employees = await GetAllFilteredAsync<BcStaffEmployeeDto>(
+            Path(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
+        var employee = employees.FirstOrDefault(e => string.Equals(e.No, personnelNumber, StringComparison.OrdinalIgnoreCase));
+        if (employee is null)
+        {
+            return null;
+        }
+
+        var stampId = Blank(employee.TimeEntryId) ?? employee.No;
+        var filter = $"employeeNo eq {ODataString(stampId)} and entryDate ge {from:yyyy-MM-dd} and entryDate le {to:yyyy-MM-dd}";
+        var entries = await GetAllFilteredAsync<BcTimeEntryDto>(Path(_options.TimeEntriesPath, "TimeEntriesPath"), filter, BcPriority.Normal, cancellationToken);
+        return entries
+            .Where(e => !e.TestEntry)
+            .OrderBy(e => e.EntryDate).ThenBy(e => e.EntryTime)
+            .Select(e =>
+            {
+                var hasExit = NoDate(e.ExitDate) is not null && e.ExitTime is not null;
+                return new BcTimeEntry(
+                    e.WorkLocation, e.EntryDate, e.EntryTime,
+                    hasExit ? e.ExitDate : null, hasExit ? e.ExitTime : null,
+                    e.NoOfHours, e.TravelTime, e.AutoClosed, e.EntryStatus ?? "Original");
+            })
+            .ToList();
+    }
+
+    /// <summary>All vacation years of a person (extension page <c>vacationAccounts</c>), oldest first; <c>null</c> if the personnel number is unknown.</summary>
+    internal async Task<IReadOnlyList<BcVacationAccount>?> GetVacationAccountsAsync(string personnelNumber, CancellationToken cancellationToken)
+    {
+        var employee = await FindStaffEmployeeAsync(personnelNumber, cancellationToken);
+        if (employee is null)
+        {
+            return null;
+        }
+
+        var accounts = await GetAllFilteredAsync<BcVacationAccountDto>(
+            Path(_options.VacationAccountsPath, "VacationAccountsPath"), $"employeeNo eq {ODataString(employee.No)}", BcPriority.Normal, cancellationToken);
+        return accounts
+            .OrderBy(a => a.ValidFrom)
+            .Select(a => new BcVacationAccount(a.ValidFrom, a.ValidTo, a.VacationDays, a.CarriedForward, a.Correction, a.Taken, a.Pending, a.Remaining))
+            .ToList();
+    }
+
+    /// <summary>Absence entries of a person whose period touches the range (extension page <c>vacationRequests</c>); <c>null</c> if the personnel number is unknown.</summary>
+    internal async Task<IReadOnlyList<BcVacationRequest>?> GetVacationRequestsAsync(string personnelNumber, DateOnly from, DateOnly to, CancellationToken cancellationToken)
+    {
+        var employee = await FindStaffEmployeeAsync(personnelNumber, cancellationToken);
+        if (employee is null)
+        {
+            return null;
+        }
+
+        var filter = $"employeeNo eq {ODataString(employee.No)} and dateFrom le {to:yyyy-MM-dd} and dateTo ge {from:yyyy-MM-dd}";
+        var requests = await GetAllFilteredAsync<BcVacationRequestDto>(Path(_options.VacationRequestsPath, "VacationRequestsPath"), filter, BcPriority.Normal, cancellationToken);
+        return requests
+            .OrderBy(r => r.DateFrom).ThenBy(r => r.DateTo)
+            .Select(r => new BcVacationRequest(
+                r.AbsenceType ?? "", r.DateFrom, r.DateTo, r.VacationDays, r.Confirmed, r.ApprovalStatus ?? "Requested",
+                Blank(r.RejectionReason), r.RequestedDateTime is { } at && at.Year > 1 ? at : null))
+            .ToList();
+    }
+
+    private async Task<BcStaffEmployeeDto?> FindStaffEmployeeAsync(string personnelNumber, CancellationToken cancellationToken)
+    {
+        var employees = await GetAllFilteredAsync<BcStaffEmployeeDto>(
+            Path(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
+        return employees.FirstOrDefault(e => string.Equals(e.No, personnelNumber, StringComparison.OrdinalIgnoreCase));
     }
 
     /// <summary>Looks up an absence by external ID; <c>null</c> if BC does not know it yet.</summary>
@@ -148,13 +224,22 @@ public sealed class BcClient(HttpClient http, IOptions<BcClientOptions> options,
         }
     }
 
-    private async Task<List<T>> GetAllAsync<T>(string path, DateTimeOffset? since, BcPriority priority, CancellationToken cancellationToken)
+    private Task<List<T>> GetAllAsync<T>(string path, DateTimeOffset? since, BcPriority priority, CancellationToken cancellationToken) =>
+        FollowAsync<T>(
+            new Uri(since is null ? path : $"{path}?$filter=lastModifiedDateTime gt {since.Value.UtcDateTime:yyyy-MM-ddTHH:mm:ss.fffZ}", UriKind.Relative),
+            priority, cancellationToken);
+
+    private Task<List<T>> GetAllFilteredAsync<T>(string path, string filter, BcPriority priority, CancellationToken cancellationToken) =>
+        FollowAsync<T>(new Uri($"{path}?$filter={Uri.EscapeDataString(filter)}", UriKind.Relative), priority, cancellationToken);
+
+    /// <summary>OData string literal: single quotes doubled, so a value can never leave the literal.</summary>
+    private static string ODataString(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
+
+    private async Task<List<T>> FollowAsync<T>(Uri start, BcPriority priority, CancellationToken cancellationToken)
     {
         var items = new List<T>();
         var visited = new HashSet<string>(StringComparer.Ordinal);
-        Uri? next = new(
-            since is null ? path : $"{path}?$filter=lastModifiedDateTime gt {since.Value.UtcDateTime:yyyy-MM-ddTHH:mm:ss.fffZ}",
-            UriKind.Relative);
+        Uri? next = start;
         while (next is not null)
         {
             var absolute = new Uri(http.BaseAddress ?? new Uri("http://bc/"), next).AbsoluteUri;

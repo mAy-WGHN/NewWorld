@@ -7,12 +7,13 @@ using Portal.Core.Logbook;
 
 namespace Portal.Infrastructure.Closing;
 
-/// <summary>An active cash register of the store of a run and whether it was counted today (decision 66): change money and money count are kept per register.</summary>
-public sealed record ClosingRegisterState(Guid Id, string Name, bool ChangeCounted, bool MoneyCounted);
+/// <summary>An active cash register of the store of a run and whether its money was counted today (decision 66).</summary>
+public sealed record ClosingRegisterState(Guid Id, string Name, bool MoneyCounted);
 
 /// <summary>
-/// A run with what the page needs: the frozen modules, the ticked points (with the time) and which embedded forms are done. The change money and the money
-/// count are done when <b>every</b> active cash register of the store was counted today (<see cref="Registers"/>); a store without a register can finish neither.
+/// A run with what the page needs: the frozen modules, the ticked points (with the time) and which embedded forms are done. The change money is done when the
+/// store was counted today (decision 69); the money count when <b>every</b> active cash register was counted today (<see cref="Registers"/>), so a store
+/// without a register cannot finish it.
 /// </summary>
 public sealed record ClosingRunState(
     ClosingRunRecord Run, IReadOnlyList<ClosingSnapshotModule> Modules, IReadOnlyDictionary<Guid, DateTimeOffset> Ticked, IReadOnlySet<string> EmbeddedDone,
@@ -98,15 +99,14 @@ public sealed class ClosingService(PortalDbContext db, LogbookOptions options, T
         var registers = await db.CashRegisters.AsNoTracking()
             .Where(r => r.StoreId == run.StoreId && r.IsActive && r.Kind == CashRegisterKind.Register).OrderBy(r => r.Name).Select(r => new { r.Id, r.Name }).ToListAsync(cancellationToken);
         var ids = registers.Select(r => r.Id).ToList();
-        var changeCounted = (await db.ChangeCounts.AsNoTracking().Where(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId != null && ids.Contains(c.RegisterId.Value))
-            .Select(c => c.RegisterId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-        var moneyCounted = (await db.MoneyCounts.AsNoTracking().Where(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId != null && ids.Contains(c.RegisterId.Value))
-            .Select(c => c.RegisterId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
-        var states = registers.Select(r => new ClosingRegisterState(r.Id, r.Name, changeCounted.Contains(r.Id), moneyCounted.Contains(r.Id))).ToList();
-        if (states.Count > 0 && states.All(r => r.ChangeCounted))
+        if (await db.ChangeCounts.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId == null, cancellationToken))
         {
             done.Add(ClosingEmbeddedTypes.ChangeCount);
         }
+
+        var moneyCounted = (await db.MoneyCounts.AsNoTracking().Where(c => c.StoreId == run.StoreId && c.Day == run.Day && c.RegisterId != null && ids.Contains(c.RegisterId.Value))
+            .Select(c => c.RegisterId!.Value).Distinct().ToListAsync(cancellationToken)).ToHashSet();
+        var states = registers.Select(r => new ClosingRegisterState(r.Id, r.Name, moneyCounted.Contains(r.Id))).ToList();
 
         if (await db.LotteryStocks.AsNoTracking().AnyAsync(c => c.StoreId == run.StoreId && c.Day == run.Day, cancellationToken))
         {

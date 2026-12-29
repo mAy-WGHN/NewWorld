@@ -1,0 +1,42 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/WGHNPortalTime"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/WGHNPortalTime:GetMonthPay\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Patterns": [
+          "*<employeeNo>10042</employeeNo>*"
+        ]
+      }
+    }
+  },
+  "Priority": 1,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><GetMonthPay_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/WGHNPortalTime\"><return_value>{&quot;success&quot;:true,&quot;from&quot;:&quot;2026-12-01&quot;,&quot;to&quot;:&quot;2026-12-31&quot;,&quot;days&quot;:[{&quot;date&quot;:&quot;2026-12-01&quot;,&quot;work&quot;:7.5,&quot;travel&quot;:1.25,&quot;break&quot;:0.5,&quot;absence&quot;:0,&quot;absenceType&quot;:&quot;&quot;,&quot;planned&quot;:false,&quot;issue&quot;:false,&quot;hint&quot;:&quot;&quot;},{&quot;date&quot;:&quot;2026-12-02&quot;,&quot;work&quot;:0,&quot;travel&quot;:0,&quot;break&quot;:0,&quot;absence&quot;:8,&quot;absenceType&quot;:&quot;URLAUB&quot;,&quot;planned&quot;:false,&quot;issue&quot;:false,&quot;hint&quot;:&quot;&quot;}]}</return_value></GetMonthPay_Result></Soap:Body></Soap:Envelope>"
+  }
+}

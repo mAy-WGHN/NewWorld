@@ -1,5 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { LogbookEvaluationView } from './logbook-evaluation';
 import { Evaluation, FIRST_YEAR, Figures, barHeights, distributionLabel, evaluationYears, formatAverage, formatRate } from './logbook-evaluation-models';
 import { LogbookApi } from './logbook.api';
@@ -67,7 +69,7 @@ describe('LogbookEvaluationView', () => {
 
   async function create(data: Evaluation = evaluation()): Promise<void> {
     api.evaluation.mockResolvedValue(data);
-    TestBed.configureTestingModule({ providers: [{ provide: LogbookApi, useValue: api }] });
+    TestBed.configureTestingModule({ providers: [provideRouter([]), { provide: LogbookApi, useValue: api }] });
     fixture = TestBed.createComponent(LogbookEvaluationView);
     root = fixture.nativeElement as HTMLElement;
     await settle();
@@ -75,6 +77,26 @@ describe('LogbookEvaluationView', () => {
 
   const q = <T extends Element = HTMLElement>(selector: string): T | null => root.querySelector<T>(selector);
   const rowTexts = (section: string, col: string): string[] => [...root.querySelectorAll(`[data-testid="${section}"] [data-col="${col}"]`)].map((c) => c.textContent!.trim());
+
+  it('opens the escalated reports with the reason and the content from the figure', async () => {
+    await create();
+    const template = { version: 1, publishedAt: null, sections: [{ id: 's1', title: 'Probleme', hint: null, kind: 'text', required: false, options: [] }] };
+    Object.assign(api, {
+      template: vi.fn().mockResolvedValue(template),
+      escalations: vi.fn().mockResolvedValue([
+        { id: 'r1', storeId: 'a', storeNumber: '001', storeName: 'Augsburg', week: '2026-10-19', templateVersion: 1, answers: { s1: { optionIds: [], text: 'Kühlung defekt' } }, escalationNote: 'Seit Tagen offen', escalatedByName: 'Rita', escalatedAt: '2026-10-23T10:00:00Z' },
+      ]),
+    });
+
+    q<HTMLButtonElement>('[data-testid="open-escalations"]')!.click();
+    await settle();
+
+    const text = document.querySelector('[data-testid="escalations-dialog"]')!.textContent!;
+    expect(text).toContain('001 Augsburg');
+    expect(text).toContain('Seit Tagen offen');
+    expect(text).toContain('Kühlung defekt');
+    TestBed.inject(MatDialog).closeAll();
+  });
 
   beforeEach(() => {
     api = { evaluation: vi.fn() };
@@ -91,7 +113,7 @@ describe('LogbookEvaluationView', () => {
     expect(q('[data-testid="total-submitted"]')!.textContent).toContain('3');
     expect(q('[data-testid="summary"]')!.textContent).toContain('1 verspätet, 1 fehlend');
     expect(q('[data-testid="total-done"]')!.textContent).toContain('1 erledigt');
-    expect(q('[data-testid="summary"]')!.textContent).toContain('2 beantwortet, 1 eskaliert');
+    expect(q('[data-testid="summary"]')!.textContent!.replace(/\s+/g, ' ')).toContain('2 beantwortet, 1 eskaliert');
     expect(q('[data-testid="as-of"]')!.textContent).toContain('23.10.2026, 17:00 Uhr');
   });
 

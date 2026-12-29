@@ -88,5 +88,8 @@ public sealed class LogbookTemplateStore(PortalDbContext db)
     };
 
     private static LogbookTemplate ToTemplate(LogbookTemplateRecord record) =>
-        new(record.Version, JsonSerializer.Deserialize<List<LogbookSection>>(record.SectionsJson, Json) ?? [], record.PublishedAt, record.PublishedBy);
+        new(record.Version, [.. (JsonSerializer.Deserialize<List<LogbookSection>>(record.SectionsJson, Json) ?? []).Select(Current)], record.PublishedAt, record.PublishedBy);
+
+    /// <summary>The rating is the same in every version; a saved one may still carry the wording of an earlier scale.</summary>
+    private static LogbookSection Current(LogbookSection s) => s.Id == LogbookRating.SectionId ? LogbookRating.Section(s.Title, s.Hint) : s;
 }

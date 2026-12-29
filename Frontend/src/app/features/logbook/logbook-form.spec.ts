@@ -104,7 +104,7 @@ describe('LogbookForm', () => {
     const rated: LogbookTemplate = {
       ...template,
       sections: [
-        { id: RATING_SECTION_ID, title: 'Gesamtsituation', hint: '1 = sehr schlecht, 5 = sehr gut', kind: 'rating', required: true, options: ['1 – sehr schlecht', '2 – schlecht', '3 – mittel', '4 – gut', '5 – sehr gut'].map((label, i) => ({ id: `v${i + 1}`, label })) },
+        { id: RATING_SECTION_ID, title: 'Gesamtsituation', hint: '1 = sehr gut, 5 = sehr schlecht', kind: 'rating', required: true, options: ['1 – sehr gut', '2 – gut', '3 – mittel', '4 – schlecht', '5 – sehr schlecht'].map((label, i) => ({ id: `v${i + 1}`, label })) },
       ],
     };
     await create(storeWeek());
@@ -116,7 +116,7 @@ describe('LogbookForm', () => {
     expect(button('submit').disabled).toBe(true);
     expect(q('[data-testid="missing"]')!.textContent).toContain('ein Pflichtfeld');
 
-    await click(radio(RATING_SECTION_ID, '4 – gut'));
+    await click(radio(RATING_SECTION_ID, '4 – schlecht'));
     expect(button('submit').disabled).toBe(false);
     await click(button('submit'));
     expect(api.save).toHaveBeenCalledWith('st1', '2026-10-19', { [RATING_SECTION_ID]: { optionIds: ['v4'], text: null } });

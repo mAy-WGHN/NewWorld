@@ -137,6 +137,38 @@ public sealed class LogbookEvaluationEndpointTests(PostgresFixture postgres) : I
 
     private static int[] Distribution(JsonElement figures) => [.. figures.GetProperty("distribution").EnumerateArray().Select(d => d.GetInt32())];
 
+    // ------------------------------------------------------------------ escalated reports
+
+    [Fact]
+    public async Task The_leaders_read_the_escalated_reports_of_their_stores_with_the_reason()
+    {
+        await using var api = await StartUpAsync(postgres);
+        var escalated = await HandInAsync(api, Erika, StoreA);
+        await HandInAsync(api, Fiona, StoreB); // not escalated
+        using (var response = await api.SendAsync(HttpMethod.Post, $"/api/logbook/reports/{escalated}/escalate", It, new { note = "Heizung faellt aus" }))
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        }
+
+        using var read = await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation/escalations?year=2026", Revisor);
+        read.StatusCode.ShouldBe(HttpStatusCode.OK, await read.Content.ReadAsStringAsync());
+        var report = (await DataAsync(read)).EnumerateArray().Single();
+        report.GetProperty("id").GetGuid().ShouldBe(escalated);
+        report.GetProperty("escalationNote").GetString().ShouldBe("Heizung faellt aus");
+        report.GetRawText().ShouldContain(SecretText);
+
+        using var otherRegion = await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation/escalations?year=2026", Nils);
+        (await DataAsync(otherRegion)).GetArrayLength().ShouldBe(0);
+        using var otherYear = await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation/escalations?year=2025", Revisor);
+        (await DataAsync(otherYear)).GetArrayLength().ShouldBe(0);
+
+        // neither a store manager nor somebody who leads nothing reads them
+        using var manager = await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation/escalations?year=2026", Erika);
+        manager.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        using var nobody = await api.SendAsync(HttpMethod.Get, "/api/logbook/evaluation/escalations?year=2026", Ben);
+        nobody.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     // ------------------------------------------------------------------ the rating is required
 
     [Fact]

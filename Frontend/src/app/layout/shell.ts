@@ -29,6 +29,7 @@ import { NotificationsService } from '../core/notifications.service';
 import { notificationTarget } from '../features/notifications/notification-link';
 import { NotificationItem } from '../features/notifications/notification-models';
 import { ProfileService } from '../core/profile.service';
+import { TimeClock } from '../features/time-clock/time-clock';
 import { SearchBox } from './search-box';
 
 /** How often the count is asked for; a new notification shows up in the snackbar within this time. */
@@ -67,6 +68,7 @@ const SMALL_SCREEN = '(max-width: 1000px)';
     MatSnackBarModule,
     MatToolbarModule,
     SearchBox,
+    TimeClock,
   ],
   templateUrl: './shell.html',
 })
@@ -124,6 +126,9 @@ export class Shell {
   protected readonly unread = this.notifications.unread;
   /** The number at the bell; big numbers are cut off. */
   protected readonly badge = computed(() => ((this.unread() ?? 0) > 99 ? '99+' : String(this.unread() ?? 0)));
+
+  /** The clock stays in the toolbar on every page. Not in the role preview: stamping would go out under the person's own name. */
+  protected readonly canStamp = computed(() => this.auth.privileges().has('time:stamp-own') && !this.previewRole());
 
   protected readonly canSeeNotifications = computed(() => this.auth.privileges().has('notification:read-own'));
 

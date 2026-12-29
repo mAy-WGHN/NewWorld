@@ -1,7 +1,9 @@
 import { NgTemplateOutlet } from '@angular/common';
 import type { WghnColumn } from '../../shared/wghn/wghn-table';
 import { Component, inject, signal } from '@angular/core';
+import { MatDialog } from '@angular/material/dialog';
 import { LogbookApi } from './logbook.api';
+import { LogbookEscalationsDialog } from './logbook-escalations.dialog';
 import { Evaluation, Figures, barHeights, distributionLabel, evaluationYears, formatAverage, formatRate } from './logbook-evaluation-models';
 import { logbookError, stamp } from './logbook-models';
 import { LOGBOOK_UI } from './logbook-ui';
@@ -32,7 +34,7 @@ export class LogbookEvaluationView {
     { key: 'late', header: 'Verspätet', align: 'end' },
     { key: 'missing', header: 'Fehlend', align: 'end' },
     { key: 'average', header: 'Ø Bewertung', align: 'end' },
-    { key: 'distribution', header: 'Verteilung 1 bis 5' },
+    { key: 'distribution', header: 'Verteilung 1 (sehr gut) bis 5' },
     { key: 'escalated', header: 'Eskaliert', align: 'end' },
     { key: 'done', header: 'Erledigt', align: 'end' },
   ];
@@ -40,6 +42,7 @@ export class LogbookEvaluationView {
   protected readonly rowId = (row: { id: string }): string => row.id;
 
   private readonly api = inject(LogbookApi);
+  private readonly dialog = inject(MatDialog);
 
   protected readonly years = evaluationYears(new Date().getFullYear());
   protected readonly year = signal(this.years[0]);
@@ -72,6 +75,15 @@ export class LogbookEvaluationView {
 
   protected stores(): EvaluationRow[] {
     return (this.data()?.stores ?? []).map((s) => ({ id: s.storeId, name: `${s.storeNumber} ${s.storeName}`.trim(), note: null, figures: s.figures }));
+  }
+
+  /** Regions and districts are only there for leaders; a store manager does not see escalations. */
+  protected canOpenEscalations(data: Evaluation): boolean {
+    return data.total.escalated > 0 && data.regions.length + data.districts.length > 0;
+  }
+
+  protected openEscalations(): void {
+    this.dialog.open(LogbookEscalationsDialog, { data: { year: this.year() }, width: '52rem', maxWidth: '95vw', autoFocus: 'dialog' });
   }
 
   private async load(): Promise<void> {

@@ -56,6 +56,7 @@ app.MapDefaultEndpoints();
 app.MapAbsenceEndpoints();
 app.MapUnavailabilityEndpoints();
 app.MapWorkingTimeEndpoints();
+app.MapTimeEntryEndpoints().MapOwnVacationEndpoints();
 app.MapCertificateEndpoints();
 app.MapEmployeeEndpoints();
 app.MapPeopleEndpoints();

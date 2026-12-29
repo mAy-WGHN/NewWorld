@@ -121,6 +121,11 @@ export class LogbookApi {
   }
 
   /** The figures of a calendar year for the stores, regions and districts the person sees. */
+  /** The escalated reports of a year with their content, of the stores the person leads. */
+  escalations(year: number): Promise<ReportDetail[]> {
+    return this.get('/evaluation/escalations', new HttpParams().set('year', year));
+  }
+
   evaluation(year?: number): Promise<Evaluation> {
     return this.get('/evaluation', year ? new HttpParams().set('year', year) : undefined);
   }

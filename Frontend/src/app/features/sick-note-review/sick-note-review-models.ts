@@ -48,20 +48,20 @@ export const WAITING_FILTER = 'Submitted,ElectronicPending';
 /** The filter above the list; `null` is "all". The order is the order of the buttons. */
 export const STATUS_FILTERS: readonly { value: string | null; label: string }[] = [
   { value: WAITING_FILTER, label: 'Wartet auf Prüfung' },
-  { value: 'Missing', label: 'AU fehlt' },
+  { value: 'Missing', label: 'Arbeitsunfähigkeitsbescheinigung fehlt' },
   { value: 'Rejected', label: 'Abgelehnt' },
-  { value: ELECTRONIC_FILTER, label: 'eAU' },
+  { value: ELECTRONIC_FILTER, label: 'Elektronische Arbeitsunfähigkeitsbescheinigung' },
   { value: 'Verified', label: 'Geprüft' },
   { value: null, label: 'Alle' },
 ];
 
 const CERTIFICATES: Record<string, string> = {
-  Missing: 'AU fehlt',
+  Missing: 'Arbeitsunfähigkeitsbescheinigung fehlt',
   Submitted: 'Wartet auf Prüfung',
-  Verified: 'AU geprüft',
-  Rejected: 'AU abgelehnt',
-  ElectronicPending: 'eAU wartet auf Prüfung',
-  ElectronicVerified: 'eAU bestätigt',
+  Verified: 'Arbeitsunfähigkeitsbescheinigung geprüft',
+  Rejected: 'Arbeitsunfähigkeitsbescheinigung abgelehnt',
+  ElectronicPending: 'Elektronische Arbeitsunfähigkeitsbescheinigung wartet auf Prüfung',
+  ElectronicVerified: 'Elektronische Arbeitsunfähigkeitsbescheinigung bestätigt',
 };
 
 export const certificateStatusLabel = (status: string): string => CERTIFICATES[status] ?? status;
@@ -71,7 +71,7 @@ export const REJECTION_REASONS: readonly { value: string; label: string }[] = [
   { value: 'Unreadable', label: 'Nicht lesbar' },
   { value: 'WrongPerson', label: 'Falsche Person' },
   { value: 'WrongPeriod', label: 'Falscher Zeitraum' },
-  { value: 'NotACertificate', label: 'Keine AU' },
+  { value: 'NotACertificate', label: 'Keine Arbeitsunfähigkeitsbescheinigung' },
 ];
 
 export const rejectionLabel = (reason: string | null): string => REJECTION_REASONS.find((r) => r.value === reason)?.label ?? reason ?? '';

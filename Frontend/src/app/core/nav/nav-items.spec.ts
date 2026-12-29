@@ -23,6 +23,8 @@ describe('visibleNav', () => {
   it('keeps the sick note overview of HR apart from the own one', () => {
     expect(paths(keys('absence:read-own'))).not.toContain('sick-notes');
     expect(paths(keys('certificate:review'))).toContain('sick-notes');
+    expect(paths(keys('absence:read-reason'))).not.toContain('team-sickness');
+    expect(paths(keys('absence:read-sick-overview'))).toContain('team-sickness');
   });
 
   it('hides areas whose privilege is missing', () => {

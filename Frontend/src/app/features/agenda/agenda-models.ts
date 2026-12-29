@@ -32,7 +32,7 @@ export const KIND_META: Record<AgendaKind, AgendaKindMeta> = {
   quiz: { label: 'Quiz', icon: 'quiz', tone: 'purple', requires: ['quiz:take-own'], team: false, deadline: true, description: 'Fristen deines Quiz.' },
   training: { label: 'Schulung', icon: 'workspace_premium', tone: 'purple', requires: ['training:take-own'], team: false, deadline: true, description: 'Fristen deiner Schulungen.' },
   'it-check': { label: 'Sicherheitscheck', icon: 'shield', tone: 'blue', requires: ['itcheck:submit'], team: false, deadline: true, description: 'Die Frist des monatlichen Sicherheitschecks.' },
-  task: { label: 'Aufgabe', icon: 'task_alt', tone: 'blue', team: false, deadline: true, description: 'Fristen deiner Aufgaben zu Eintritt und Austritt.' },
+  task: { label: 'On-/Offboarding', icon: 'task_alt', tone: 'blue', team: false, deadline: true, description: 'Fristen deiner Aufgaben zu Eintritt und Austritt.' },
   'team-absence': { label: 'Abwesenheiten im Team', icon: 'groups', tone: 'green', requires: ['absence:read-availability', 'absence:read-reason'], team: true, deadline: false, description: 'Wer in deinen Filialen in den nächsten zwei Wochen abwesend ist (nur „Abwesend“, ohne Grund).' },
 };
 

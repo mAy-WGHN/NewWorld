@@ -1649,6 +1649,22 @@ namespace Workforce.Infrastructure.Migrations
                     b.ToTable("store_settings", "workforce");
                 });
 
+            modelBuilder.Entity("Workforce.Infrastructure.TimeEntries.TimeClockPauseRecord", b =>
+                {
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.Property<DateTimeOffset>("StartedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("started_at");
+
+                    b.HasKey("EmployeeId")
+                        .HasName("pk_time_clock_pauses");
+
+                    b.ToTable("time_clock_pauses", "workforce");
+                });
+
             modelBuilder.Entity("Workforce.Infrastructure.WorkingTime.MonthlyThresholdRecord", b =>
                 {
                     b.Property<Guid>("RelationshipId")

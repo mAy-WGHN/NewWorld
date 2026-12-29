@@ -79,4 +79,4 @@ Klasse 1 (Häkchen, Zeit, Person; keine Notizen, keine Bilder). Nie auf dem Bus,
 
 ## Kassen je Filiale (Entscheidung 66)
 
-Die Erfassung läuft seit 2026-12-07 **je Kasse** der Filiale, nicht mehr je Filiale; Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.
+Die Geldzählung läuft seit 2026-12-07 **je Kasse** der Filiale, das Wechselgeld seit 2026-12-28 wieder als eine Zählung je Filiale (Entscheidung 69); Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.

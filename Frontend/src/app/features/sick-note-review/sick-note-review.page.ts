@@ -149,7 +149,7 @@ export class SickNoteReviewPage {
   }
 
   protected async verify(document: CertificateDocument): Promise<void> {
-    await this.decide(document, () => this.api.verify(document.absenceId, document.id), 'AU bestätigt.');
+    await this.decide(document, () => this.api.verify(document.absenceId, document.id), 'Arbeitsunfähigkeitsbescheinigung bestätigt.');
   }
 
   protected askReject(document: CertificateDocument): void {
@@ -173,7 +173,7 @@ export class SickNoteReviewPage {
     if (!current || current.id !== document.id) {
       return;
     }
-    await this.decide(document, () => this.api.reject(document.absenceId, document.id, current.reason), 'AU abgelehnt. Die Person wird benachrichtigt.');
+    await this.decide(document, () => this.api.reject(document.absenceId, document.id, current.reason), 'Arbeitsunfähigkeitsbescheinigung abgelehnt. Die Person wird benachrichtigt.');
   }
 
   /** The eAU is in DATEV: HR confirms it. */
@@ -181,7 +181,7 @@ export class SickNoteReviewPage {
     await this.run(async () => {
       await this.api.verifyElectronic(note.absenceId);
       await this.load();
-    }, 'eAU bestätigt.');
+    }, 'Elektronische Arbeitsunfähigkeitsbescheinigung bestätigt.');
   }
 
   /** The eAU was not found in DATEV: the mark is removed and the person is asked for a paper AU. */
@@ -189,7 +189,7 @@ export class SickNoteReviewPage {
     await this.run(async () => {
       await this.api.rejectElectronic(note.absenceId);
       await this.load();
-    }, 'eAU nicht gefunden. Die Person wird benachrichtigt und kann eine AU hochladen.');
+    }, 'Elektronische Arbeitsunfähigkeitsbescheinigung nicht gefunden. Die Person wird benachrichtigt und kann eine Arbeitsunfähigkeitsbescheinigung hochladen.');
   }
 
   protected askDelete(document: CertificateDocument): void {

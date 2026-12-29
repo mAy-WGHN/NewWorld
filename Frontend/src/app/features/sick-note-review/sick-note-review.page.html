@@ -1,4 +1,4 @@
-<wghn-page-head title="Krankmeldungen und AU">
+<wghn-page-head title="Krankmeldungen und Arbeitsunfähigkeitsbescheinigungen">
   <button mat-stroked-button type="button" data-action="reload" [disabled]="busy()" (click)="load()">Aktualisieren</button>
 </wghn-page-head>
 
@@ -12,7 +12,7 @@
   <wghn-alert class="mb-3">{{ message }}</wghn-alert>
 }
 
-<div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Stand der AU">
+<div class="mb-4 flex flex-wrap gap-2" role="group" aria-label="Stand der Arbeitsunfähigkeitsbescheinigung">
   @for (f of filters; track f.label) {
     <button
       mat-stroked-button
@@ -42,7 +42,7 @@
           }
           <span class="text-[13px]">{{ formatPeriod(n.from, n.to) }}</span>
           @if (n.certifiedThrough) {
-            <span class="text-[13px] opacity-80">AU gilt bis {{ formatDate(n.certifiedThrough) }}</span>
+            <span class="text-[13px] opacity-80">Arbeitsunfähigkeitsbescheinigung gilt bis {{ formatDate(n.certifiedThrough) }}</span>
           }
           @if (n.remindersSent > 0) {
             <span class="text-[13px] opacity-80">{{ n.remindersSent }} Erinnerung{{ n.remindersSent === 1 ? '' : 'en' }} gesendet</span>
@@ -50,7 +50,7 @@
         </div>
         <mat-chip-set aria-label="Stand">
           @if (n.electronicCertificate) {
-            <mat-chip data-testid="electronic-chip">eAU (DATEV)</mat-chip>
+            <mat-chip data-testid="electronic-chip">Elektronische Arbeitsunfähigkeitsbescheinigung (DATEV)</mat-chip>
             @if (n.certificateStatus === 'ElectronicPending' || n.certificateStatus === 'ElectronicVerified') {
               <mat-chip data-testid="electronic-status">{{ statusLabel(n.certificateStatus) }}</mat-chip>
             }
@@ -76,13 +76,13 @@
           } @else if (documents() === null) {
             <p class="m-0 text-sm text-on-surface-variant">Dokumente werden geladen …</p>
           } @else if (documents()!.length === 0) {
-            <p class="m-0 text-sm text-on-surface-variant" data-testid="no-documents">Noch keine AU hochgeladen.</p>
+            <p class="m-0 text-sm text-on-surface-variant" data-testid="no-documents">Noch keine Arbeitsunfähigkeitsbescheinigung hochgeladen.</p>
           }
           @for (d of documents(); track d.id) {
             <div class="flex flex-col gap-2 rounded-lg bg-surface-container px-3 py-2.5" data-testid="document" [attr.data-id]="d.id">
               <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
                 <div class="flex flex-col">
-                  <strong>Laut AU {{ formatDate(d.certifiedFrom) }} bis {{ formatDate(d.certifiedTo) }}</strong>
+                  <strong>Laut Arbeitsunfähigkeitsbescheinigung {{ formatDate(d.certifiedFrom) }} bis {{ formatDate(d.certifiedTo) }}</strong>
                   <span class="text-[13px] opacity-80">Hochgeladen {{ formatDateTime(d.uploadedAt) }}, {{ formatSize(d.length) }}</span>
                   @if (d.state === 'Rejected' && d.rejectionReason) {
                     <span class="text-[13px]">Abgelehnt: {{ rejectionLabel(d.rejectionReason) }}</span>
@@ -115,7 +115,7 @@
                         <option [value]="reason.value">{{ reason.label }}</option>
                       }
                     </select>
-                    <button mat-flat-button type="button" data-action="reject" [disabled]="busy()" (click)="reject(d)">AU ablehnen</button>
+                    <button mat-flat-button type="button" data-action="reject" [disabled]="busy()" (click)="reject(d)">Arbeitsunfähigkeitsbescheinigung ablehnen</button>
                     <button mat-stroked-button type="button" data-action="cancel-reject" (click)="cancelReject()">Abbrechen</button>
                   </div>
                 }

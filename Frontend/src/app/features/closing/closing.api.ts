@@ -55,7 +55,7 @@ export interface ClosingModule {
   embeddedKey: string | null;
   embeddedLabel: string | null;
   done: boolean;
-  /** The registers of the store; filled only for the embedded change money and money count modules (they are done when every register is counted), otherwise empty. */
+  /** The registers of the store; filled only for the embedded money count module (it is done when every register is counted), otherwise empty. */
   registers: ClosingRegister[];
   items: ClosingItem[];
 }
@@ -203,8 +203,8 @@ export class ClosingApi {
   }
 
   /** The embedded change money module, for one register: rolls by cent value and the other cash, like the page "Wechselgeld zählen". */
-  submitChangeCount(runId: string, registerId: string, rolls: Record<string, number>, otherAmount: number): Promise<{ correction: boolean }> {
-    return this.send('post', `/runs/${runId}/change-count`, { registerId, rolls, otherAmount });
+  submitChangeCount(runId: string, rolls: Record<string, number>, otherAmount: number): Promise<{ correction: boolean }> {
+    return this.send('post', `/runs/${runId}/change-count`, { rolls, otherAmount });
   }
 
   /** The embedded lottery stock module: values by field key like the page "Losbestand erfassen". */

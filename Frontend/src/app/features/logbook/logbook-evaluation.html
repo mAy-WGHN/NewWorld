@@ -31,7 +31,7 @@
     <div class="rounded-xl border border-outline-variant px-4 py-3">
       <div class="text-sm text-on-surface-variant">Ø Bewertung</div>
       <div class="text-2xl font-medium" data-testid="total-average">{{ formatAverage(d.total.ratingAverage) }}</div>
-      <div class="text-sm text-on-surface-variant">von 5, aus {{ d.total.ratedCount }} Berichten</div>
+      <div class="text-sm text-on-surface-variant">1 = sehr gut, 5 = sehr schlecht · aus {{ d.total.ratedCount }} Berichten</div>
     </div>
     <div class="rounded-xl border border-outline-variant px-4 py-3">
       <div class="text-sm text-on-surface-variant">Abgegeben, davon verspätet</div>
@@ -41,7 +41,24 @@
     <div class="rounded-xl border border-outline-variant px-4 py-3">
       <div class="text-sm text-on-surface-variant">Bearbeitung</div>
       <div class="text-2xl font-medium" data-testid="total-done">{{ d.total.done }} erledigt</div>
-      <div class="text-sm text-on-surface-variant">{{ d.total.answered }} beantwortet, {{ d.total.escalated }} eskaliert</div>
+      <div class="text-sm text-on-surface-variant">
+        {{ d.total.answered }} beantwortet,
+        @if (canOpenEscalations(d)) {
+          <button
+            type="button"
+            class="group mt-2 flex w-full cursor-pointer items-center justify-between gap-2 rounded-xl border-0 bg-primary px-3 py-2 text-left text-sm font-semibold text-on-primary shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
+            aria-haspopup="dialog"
+            data-testid="open-escalations"
+            (click)="openEscalations()"
+          >
+            <span>{{ d.total.escalated }} eskaliert · Details ansehen</span>
+            <mat-icon class="transition group-hover:translate-x-1" aria-hidden="true">arrow_forward</mat-icon>
+          </button>
+        } @else {
+          {{ d.total.escalated }} eskaliert
+        }
+      </div>
+
     </div>
   </section>
 

@@ -1,10 +1,10 @@
 <section aria-labelledby="cert-title" data-testid="section-certificates">
-  <h2 id="cert-title" class="m-0 mb-4 text-lg font-medium">Krankmeldung und AU</h2>
+  <h2 id="cert-title" class="m-0 mb-4 text-lg font-medium">Krankmeldung und Arbeitsunfähigkeitsbescheinigung</h2>
 
   @if (canManage()) {
     <h3 class="m-0 mb-1 text-base font-medium">Löschfrist</h3>
     <p class="m-0 mb-3 text-sm text-on-surface-variant">
-      So viele Tage nach dem Ende der Krankmeldung werden die hochgeladenen AU-Dateien automatisch gelöscht, auch abgelehnte. Die Personalabteilung kann Dateien außerdem jederzeit von Hand löschen. Erlaubt sind 0 bis 3650 Tage; ohne eigene Einstellung gilt der Standard (365 Tage).
+      So viele Tage nach dem Ende der Krankmeldung werden die hochgeladenen Dateien mit Arbeitsunfähigkeitsbescheinigungen automatisch gelöscht, auch abgelehnte. Die Personalabteilung kann Dateien außerdem jederzeit von Hand löschen. Erlaubt sind 0 bis 3650 Tage; ohne eigene Einstellung gilt der Standard (365 Tage).
     </p>
     @if (retentionError(); as message) {
       <wghn-alert class="mb-3" data-testid="retention-error">{{ message }}</wghn-alert>
@@ -29,9 +29,9 @@
       }
     </form>
 
-    <h3 class="m-0 mb-1 text-base font-medium">Erinnerungen an die AU</h3>
+    <h3 class="m-0 mb-1 text-base font-medium">Erinnerungen an die Arbeitsunfähigkeitsbescheinigung</h3>
     <p class="m-0 mb-3 text-sm text-on-surface-variant">
-      Wer noch keine AU hochgeladen hat, wird erinnert (im Portal und als Push ohne Inhalt), frühestens am ersten Tag zurück, also am Tag nach dem Ende der Krankmeldung. Krankmeldungen ohne Ende bekommen keine Erinnerung. Mit 0 Erinnerungen sind sie ausgeschaltet.
+      Wer noch keine Arbeitsunfähigkeitsbescheinigung hochgeladen hat, wird erinnert (im Portal und als Push ohne Inhalt), frühestens am ersten Tag zurück, also am Tag nach dem Ende der Krankmeldung. Krankmeldungen ohne Ende bekommen keine Erinnerung. Mit 0 Erinnerungen sind sie ausgeschaltet.
     </p>
     @if (remindersError(); as message) {
       <wghn-alert class="mb-3" data-testid="reminders-error">{{ message }}</wghn-alert>
@@ -72,7 +72,7 @@
   @if (canReadLog()) {
     <h3 class="m-0 mb-1 text-base font-medium">Zugriffsprotokoll</h3>
     <p class="m-0 mb-3 text-sm text-on-surface-variant">
-      Wer hat wann welche AU hochgeladen, geöffnet, geprüft oder gelöscht. Der Inhalt der Dateien steht nie im Protokoll.
+      Wer hat wann welche Arbeitsunfähigkeitsbescheinigung hochgeladen, geöffnet, geprüft oder gelöscht. Der Inhalt der Dateien steht nie im Protokoll.
     </p>
     @if (logError(); as message) {
       <wghn-alert class="mb-3" data-testid="log-error">{{ message }}</wghn-alert>

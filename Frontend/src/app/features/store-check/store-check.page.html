@@ -1,0 +1,644 @@
+<p
+  class="no-print m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant"
+>
+  Erledigen
+</p>
+<div class="no-print">
+  <wghn-page-head title="Filialcheck" />
+  <p class="m-0 mb-4 text-on-surface-variant">
+    Gute Shops beginnen im Detail: beobachten, bewerten und konkrete Verbesserungen festhalten.
+  </p>
+  <wghn-action-messages [state]="action" />
+</div>
+
+@if (!form()) {
+  @if (!action.error()) {
+    <wghn-loading />
+  }
+} @else if (view() === 'list') {
+  @if (form()!.stores.length > 0) {
+    <form
+      class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4"
+      data-testid="new-check"
+      (submit)="$event.preventDefault(); start()"
+    >
+      <h2 class="m-0 mb-3 text-lg font-medium">Neuer Filialbesuch</h2>
+      <div class="mb-3 grid gap-3 md:grid-cols-3">
+        <label class="block font-medium">
+          Filiale
+          <select
+            class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+            data-testid="new-store"
+            (change)="newStore.set(value($event))"
+          >
+            <option value="" [selected]="!newStore()">Bitte wählen</option>
+            @for (s of form()!.stores; track s.id) {
+              <option [value]="s.id" [selected]="newStore() === s.id">
+                {{ s.number }} {{ s.name }}
+              </option>
+            }
+          </select>
+        </label>
+        <label class="block font-medium">
+          Filialtyp
+          <select
+            class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+            data-testid="new-type"
+            (change)="newType.set($any(value($event)))"
+          >
+            @for (o of typeOptions; track o.value) {
+              <option [value]="o.value" [selected]="newType() === o.value">{{ o.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="block font-medium">
+          Besuchsdatum
+          <input
+            class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+            type="date"
+            data-testid="new-date"
+            [value]="newDate()"
+            [max]="form()!.today"
+            (input)="newDate.set(value($event))"
+          />
+        </label>
+      </div>
+      <button mat-flat-button type="submit" data-testid="start" [disabled]="busy()">
+        Filialcheck starten
+      </button>
+    </form>
+  }
+
+  <h2 class="m-0 mb-2 text-lg font-medium">Besuche</h2>
+  <div class="flex flex-col gap-2" role="list">
+    @for (c of checks(); track c.id) {
+      <wghn-row-card [attention]="c.bad > 0" data-testid="check-row">
+        <button
+          type="button"
+          class="w-full bg-transparent text-left"
+          data-action="open"
+          (click)="open(c)"
+        >
+          <strong>{{ c.storeNumber }} {{ c.storeName }}</strong>
+          <span class="ml-2 rounded-full bg-surface-container-high px-2 py-0.5 text-xs">{{
+            c.status === 'draft' ? 'Entwurf' : 'Abgeschlossen'
+          }}</span>
+          <small class="block text-on-surface-variant">
+            {{ formatDate(c.visitDate) }} · {{ typeLabel(c.type) }} · {{ c.auditor ?? '—' }} ·
+            {{ c.rated }} / {{ c.total }} bewertet · {{ c.warn }} verbessern · {{ c.bad }} handeln
+          </small>
+        </button>
+      </wghn-row-card>
+    } @empty {
+      <p class="text-on-surface-variant" data-testid="no-checks">Noch keine Filialchecks.</p>
+    }
+  </div>
+} @else if (check(); as c) {
+  <div class="no-print mb-4 flex flex-wrap items-center gap-3">
+    <button mat-stroked-button type="button" data-action="back" (click)="back()">
+      Zur Übersicht
+    </button>
+    <strong class="text-lg">{{ c.storeNumber }} {{ c.storeName }}</strong>
+    <span class="text-on-surface-variant">{{
+      c.status === 'draft' ? 'Entwurf' : 'Abgeschlossen'
+    }}</span>
+  </div>
+
+  @if (view() === 'edit') {
+    <div class="lg:grid lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start lg:gap-5">
+      <div>
+        <div
+          class="lg:hidden sticky top-0 z-10 mb-4 flex flex-wrap items-center gap-x-4 gap-y-1 rounded-2xl border border-outline-variant bg-surface-container px-4 py-2"
+          data-testid="progress"
+        >
+          <strong>{{ progress().rated }} / {{ progress().total }} bewertet</strong>
+          <span class="text-ok">✓ {{ progress().ok }}</span>
+          <span>△ {{ progress().warn }}</span>
+          <span class="text-error">! {{ progress().bad }}</span>
+        </div>
+
+        <section
+          class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4"
+        >
+          <h2 class="m-0 mb-3 text-lg font-medium">Dein Filialbesuch</h2>
+          <div class="grid gap-3 md:grid-cols-3">
+            <label class="block font-medium">
+              Filialtyp
+              <select
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                data-testid="type"
+                (change)="setType($event)"
+              >
+                @for (o of typeOptions; track o.value) {
+                  <option [value]="o.value" [selected]="c.type === o.value">{{ o.label }}</option>
+                }
+              </select>
+            </label>
+            <label class="block font-medium">
+              Besuchsdatum
+              <input
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                type="date"
+                data-testid="visit-date"
+                [value]="c.visitDate"
+                [max]="form()!.today"
+                (change)="setVisitDate($event)"
+              />
+            </label>
+            <label class="block font-medium">
+              Ansprechpartner vor Ort
+              <input
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                maxlength="200"
+                placeholder="Name des Mitarbeiters / der Mitarbeiterin"
+                data-testid="contact"
+                [value]="c.content.contact ?? ''"
+                (input)="setText('contact', $event)"
+              />
+            </label>
+          </div>
+          <p class="m-0 mt-3 text-sm text-on-surface-variant">Prüfer: {{ c.auditor ?? '—' }}.</p>
+        </section>
+
+        @for (s of sections(); track s.key; let index = $index) {
+          <details
+            class="mb-3 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-3"
+            [open]="index === 0"
+            [attr.data-testid]="'section-' + s.key"
+          >
+            <summary class="cursor-pointer text-lg font-medium">
+              {{ index + 1 }}. {{ s.title }}
+              <span class="text-sm text-on-surface-variant"
+                >{{ ratedIn(s) }} / {{ s.items.length }}</span
+              >
+            </summary>
+            @if (s.hint) {
+              <p class="m-0 mt-2 text-sm text-on-surface-variant">{{ s.hint }}</p>
+            }
+            @for (i of s.items; track i.key) {
+              <div
+                class="border-b border-outline-variant py-3"
+                [attr.data-testid]="'item-' + i.key"
+              >
+                <p class="m-0 mb-2 font-medium">{{ i.text }}</p>
+                <div class="mb-2 flex flex-wrap gap-2" role="group" [attr.aria-label]="i.text">
+                  @for (r of ratings; track r.value) {
+                    <button
+                      type="button"
+                      class="rounded-full border border-outline-variant px-3 py-1 text-sm"
+                      [class.bg-primary-container]="
+                        c.content.answers[i.key] === r.value && r.value !== 'bad'
+                      "
+                      [class.bg-error-container]="
+                        c.content.answers[i.key] === r.value && r.value === 'bad'
+                      "
+                      [class.bg-surface]="c.content.answers[i.key] !== r.value"
+                      [class.font-semibold]="c.content.answers[i.key] === r.value"
+                      [attr.data-rating]="r.value"
+                      [attr.aria-pressed]="c.content.answers[i.key] === r.value"
+                      (click)="rate(i.key, r.value)"
+                    >
+                      {{ r.mark }} {{ r.label }}
+                    </button>
+                  }
+                </div>
+                <textarea
+                  class="w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  rows="2"
+                  maxlength="2000"
+                  placeholder="Info zur Nacharbeitung: Was ist aufgefallen? Was muss erledigt werden?"
+                  [attr.aria-label]="'Info zur Nacharbeitung: ' + i.text"
+                  [value]="c.content.itemNotes[i.key] ?? ''"
+                  (input)="setNote('itemNotes', i.key, $event)"
+                ></textarea>
+                @if (i.photo) {
+                  <ng-container *ngTemplateOutlet="photos; context: { key: i.key }" />
+                }
+              </div>
+            }
+            <label class="mt-3 block font-medium">
+              Allgemeine Anmerkung
+              <textarea
+                class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                rows="3"
+                maxlength="2000"
+                placeholder="Konkrete Beispiele, Rückmeldungen, Auffälligkeiten …"
+                [value]="c.content.sectionNotes[s.key] ?? ''"
+                (input)="setNote('sectionNotes', s.key, $event)"
+              ></textarea>
+            </label>
+            <ng-container *ngTemplateOutlet="photos; context: { key: 'section:' + s.key }" />
+          </details>
+        }
+
+        @if (c.type !== 'vaping') {
+          <section
+            class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4"
+            data-testid="figures"
+          >
+            <h2 class="m-0 mb-1 text-lg font-medium">Kennzahlen Kiosksortiment</h2>
+            <p class="m-0 mb-3 text-sm text-on-surface-variant">
+              Optional. Nur vergleichbare Zeiträume gegenüberstellen.
+            </p>
+            <div class="grid gap-3 md:grid-cols-2">
+              <label class="block"
+                >Aktueller Zeitraum<input
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  maxlength="200"
+                  [value]="c.content.currentPeriod ?? ''"
+                  (input)="setText('currentPeriod', $event)"
+              /></label>
+              <label class="block"
+                >Vergleichszeitraum<input
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  maxlength="200"
+                  [value]="c.content.comparisonPeriod ?? ''"
+                  (input)="setText('comparisonPeriod', $event)"
+              /></label>
+              @for (f of form()!.figures; track f.key) {
+                <label class="block"
+                  >{{ f.label }} · aktuell<input
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="figure(f.key, 'current') ?? ''"
+                    (input)="setFigure(f.key, 'current', $event)"
+                /></label>
+                <label class="block"
+                  >{{ f.label }} · Vergleich<input
+                    class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                    type="number"
+                    min="0"
+                    step="any"
+                    [value]="figure(f.key, 'previous') ?? ''"
+                    (input)="setFigure(f.key, 'previous', $event)"
+                /></label>
+              }
+            </div>
+          </section>
+        }
+
+        <section
+          class="mb-4 rounded-2xl border border-outline-variant bg-surface-container-low px-5 py-4"
+        >
+          <h2 class="m-0 mb-3 text-lg font-medium">Aus Beobachtungen werden Maßnahmen</h2>
+          <label class="mb-3 block font-medium"
+            >Was läuft besonders gut?<textarea
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+              rows="2"
+              maxlength="2000"
+              data-testid="strengths"
+              [value]="c.content.strengths ?? ''"
+              (input)="setText('strengths', $event)"
+            ></textarea>
+          </label>
+          <label class="mb-3 block font-medium"
+            >Was lässt sich sofort verbessern?<textarea
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+              rows="2"
+              maxlength="2000"
+              [value]="c.content.improvements ?? ''"
+              (input)="setText('improvements', $event)"
+            ></textarea>
+          </label>
+          @for (n of measureSlots; track n) {
+            <div class="mb-3 grid gap-2 md:grid-cols-2" [attr.data-testid]="'measure-' + n">
+              <label class="block font-medium md:col-span-2"
+                >Priorität {{ n + 1 }} · Maßnahme<textarea
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  rows="2"
+                  maxlength="2000"
+                  placeholder="Was wird konkret verändert?"
+                  [value]="measure(n).action ?? ''"
+                  (input)="setMeasure(n, 'action', $event)"
+                ></textarea>
+              </label>
+              <label class="block"
+                >Verantwortlich<input
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  maxlength="200"
+                  [value]="measure(n).owner ?? ''"
+                  (input)="setMeasure(n, 'owner', $event)"
+              /></label>
+              <label class="block"
+                >Bis wann?<input
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  type="date"
+                  [value]="measure(n).due ?? ''"
+                  (change)="setMeasure(n, 'due', $event)"
+              /></label>
+              <label class="block md:col-span-2"
+                >Erfolg erkennbar an<input
+                  class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2"
+                  maxlength="2000"
+                  placeholder="Konkretes, überprüfbares Ergebnis"
+                  [value]="measure(n).success ?? ''"
+                  (input)="setMeasure(n, 'success', $event)"
+              /></label>
+            </div>
+          }
+          <label class="block font-medium"
+            >Termin zur Nachkontrolle<input
+              class="mt-1 w-full rounded-xl border border-outline-variant bg-surface px-3 py-2 md:w-60"
+              type="date"
+              [value]="c.content.followUp ?? ''"
+              (change)="setText('followUp', $event)"
+          /></label>
+        </section>
+
+        @if (confirmComplete()) {
+          <div
+            class="mb-3 rounded-2xl border-2 border-attention-border bg-attention px-4 py-3"
+            data-testid="confirm-complete"
+          >
+            <p class="m-0 mb-2">
+              Abschließen? Danach ist nichts mehr änderbar.
+              @if (progress().rated < progress().total) {
+                {{ progress().total - progress().rated }} Prüfpunkte sind noch offen.
+              }
+            </p>
+            <button
+              mat-flat-button
+              type="button"
+              data-action="complete-yes"
+              [disabled]="busy()"
+              (click)="complete()"
+            >
+              Ja, abschließen
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="ml-2"
+              (click)="confirmComplete.set(false)"
+            >
+              Abbrechen
+            </button>
+          </div>
+        }
+        @if (confirmDelete()) {
+          <div
+            class="mb-3 rounded-2xl border-2 border-error bg-error-container px-4 py-3"
+            data-testid="confirm-delete"
+          >
+            <p class="m-0 mb-2">Den Entwurf mit seinen Fotos löschen?</p>
+            <button
+              mat-flat-button
+              type="button"
+              data-action="delete-yes"
+              [disabled]="busy()"
+              (click)="remove()"
+            >
+              Ja, löschen
+            </button>
+            <button
+              mat-stroked-button
+              type="button"
+              class="ml-2"
+              (click)="confirmDelete.set(false)"
+            >
+              Abbrechen
+            </button>
+          </div>
+        }
+        <div class="flex flex-wrap gap-2">
+          <button
+            mat-flat-button
+            type="button"
+            data-action="complete"
+            [disabled]="busy()"
+            (click)="confirmComplete.set(true)"
+          >
+            Besuch abschließen
+          </button>
+          <button
+            mat-stroked-button
+            type="button"
+            data-action="delete"
+            [disabled]="busy()"
+            (click)="confirmDelete.set(true)"
+          >
+            Entwurf löschen
+          </button>
+        </div>
+      </div>
+
+      <aside class="mt-5 lg:sticky lg:top-4 lg:mt-0" aria-label="Dein Fortschritt">
+        <div
+          class="rounded-2xl border border-outline-variant bg-surface-container-lowest p-5"
+          data-testid="progress-card"
+        >
+          <h2 class="m-0 mb-2 text-xs font-bold uppercase tracking-widest text-ok">
+            Dein Fortschritt
+          </h2>
+          <p class="m-0 mb-3 font-semibold text-on-surface-variant">
+            <span class="mr-1 text-5xl font-bold text-on-surface">{{ progress().rated }}</span> /
+            {{ progress().total }} bewertet
+          </p>
+          <div
+            class="mb-4 h-2 overflow-hidden rounded-full bg-surface-container-high"
+            role="progressbar"
+            aria-label="Bewertete Prüfpunkte"
+            aria-valuemin="0"
+            [attr.aria-valuemax]="progress().total"
+            [attr.aria-valuenow]="progress().rated"
+          >
+            <div
+              class="h-full rounded-full bg-primary"
+              [style.width.%]="progress().total ? (100 * progress().rated) / progress().total : 0"
+            ></div>
+          </div>
+          <dl class="m-0 mb-4 divide-y divide-outline-variant border-t border-outline-variant">
+            <div class="flex justify-between py-3">
+              <dt>Erfüllt</dt>
+              <dd class="m-0 font-bold" data-testid="count-ok">{{ progress().ok }}</dd>
+            </div>
+            <div class="flex justify-between py-3">
+              <dt>Verbessern</dt>
+              <dd class="m-0 font-bold" data-testid="count-warn">{{ progress().warn }}</dd>
+            </div>
+            <div class="flex justify-between py-3">
+              <dt>Handeln</dt>
+              <dd
+                class="m-0 font-bold"
+                [class.text-error]="progress().bad > 0"
+                data-testid="count-bad"
+              >
+                {{ progress().bad }}
+              </dd>
+            </div>
+          </dl>
+          <button
+            mat-flat-button
+            type="button"
+            class="w-full"
+            data-action="report"
+            [disabled]="busy()"
+            (click)="showReport()"
+          >
+            Bericht prüfen →
+          </button>
+          <p
+            class="m-0 mt-3 text-sm text-on-surface-variant"
+            data-testid="save-state"
+            aria-live="polite"
+          >
+            {{
+              saveState() === 'saving'
+                ? 'Wird gespeichert …'
+                : saveState() === 'saved'
+                  ? 'Entwurf gespeichert'
+                  : saveState() === 'failed'
+                    ? 'Nicht gespeichert'
+                    : 'Der Entwurf speichert sich beim Ausfüllen.'
+            }}
+          </p>
+        </div>
+        <p class="m-0 mt-3 text-sm text-on-surface-variant">
+          Erst beobachten, dann besprechen: Achte bei einigen echten Kundenkontakten auf den Service
+          im Alltag.
+        </p>
+        <p class="m-0 mt-3 text-sm text-on-surface-variant">
+          „Foto aufnehmen“ öffnet auf unterstützten Handys die Kamera; alternativ kannst du ein Bild
+          auswählen.
+        </p>
+      </aside>
+    </div>
+  } @else {
+    <div class="no-print mb-4 flex flex-wrap gap-2">
+      @if (c.canEdit) {
+        <button mat-stroked-button type="button" data-action="edit" (click)="view.set('edit')">
+          Weiter bearbeiten
+        </button>
+      }
+      <button mat-flat-button type="button" data-action="print" (click)="print()">
+        Drucken / als PDF speichern
+      </button>
+      <button mat-stroked-button type="button" data-action="copy" (click)="copy()">
+        Bericht kopieren
+      </button>
+    </div>
+
+    <article class="report" data-testid="report">
+      <h2 class="m-0 mb-2 text-xl font-medium">
+        Filialcheck {{ c.storeNumber }} {{ c.storeName }}
+      </h2>
+      <p class="m-0 mb-1">
+        {{ typeLabel(c.type) }} · {{ formatDate(c.visitDate) }} · Prüfer: {{ c.auditor ?? '—' }} ·
+        Ansprechpartner: {{ c.content.contact || '—' }}
+      </p>
+      <p class="m-0 mb-4 font-medium">
+        Bewertet: {{ progress().rated }} von {{ progress().total }} · Erfüllt {{ progress().ok }} ·
+        Verbesserungsbedarf {{ progress().warn }} · Handlungsbedarf {{ progress().bad }}
+      </p>
+
+      @for (s of sections(); track s.key) {
+        <h3 class="m-0 mt-4 mb-1 text-lg font-medium">{{ s.title }}</h3>
+        @for (i of s.items; track i.key) {
+          <div class="point border-t border-outline-variant py-2">
+            <strong [class.text-error]="c.content.answers[i.key] === 'bad'"
+              >[{{ ratingLabel(c.content.answers[i.key]) }}]</strong
+            >
+            {{ i.text }}
+            @if (c.content.itemNotes[i.key]) {
+              <p class="m-0 mt-1 whitespace-pre-wrap text-sm">
+                Info zur Nacharbeitung: {{ c.content.itemNotes[i.key] }}
+              </p>
+            }
+            <ng-container *ngTemplateOutlet="pictures; context: { key: i.key }" />
+          </div>
+        }
+        @if (c.content.sectionNotes[s.key]) {
+          <p class="m-0 mt-1 whitespace-pre-wrap">
+            Allgemeine Anmerkung: {{ c.content.sectionNotes[s.key] }}
+          </p>
+        }
+        <ng-container *ngTemplateOutlet="pictures; context: { key: 'section:' + s.key }" />
+      }
+
+      @if (c.type !== 'vaping') {
+        <h3 class="m-0 mt-4 mb-1 text-lg font-medium">Kennzahlen Kiosksortiment</h3>
+        <p class="m-0">
+          Aktuell: {{ c.content.currentPeriod || '—' }} · Vergleich:
+          {{ c.content.comparisonPeriod || '—' }}
+        </p>
+        @for (f of form()!.figures; track f.key) {
+          <p class="m-0">
+            {{ f.label }}: {{ figure(f.key, 'current') ?? '—' }} · Vergleich:
+            {{ figure(f.key, 'previous') ?? '—' }}
+          </p>
+        }
+      }
+
+      <h3 class="m-0 mt-4 mb-1 text-lg font-medium">Stärken</h3>
+      <p class="m-0 whitespace-pre-wrap">{{ c.content.strengths || '—' }}</p>
+      <h3 class="m-0 mt-4 mb-1 text-lg font-medium">Sofort verbessern</h3>
+      <p class="m-0 whitespace-pre-wrap">{{ c.content.improvements || '—' }}</p>
+      <h3 class="m-0 mt-4 mb-1 text-lg font-medium">Maßnahmen</h3>
+      @for (n of measureSlots; track n) {
+        <p class="m-0 mb-1">
+          {{ n + 1 }}. {{ measure(n).action || 'Nicht festgelegt' }}<br /><small
+            >Verantwortlich: {{ measure(n).owner || '—' }} · Termin:
+            {{ formatDate(measure(n).due) }} · Erfolg erkennbar an:
+            {{ measure(n).success || '—' }}</small
+          >
+        </p>
+      }
+      <p class="m-0 mt-3">Nachkontrolle: {{ formatDate(c.content.followUp) }}</p>
+    </article>
+  }
+}
+
+<ng-template #photos let-key="key">
+  <div class="mt-2 flex flex-wrap items-center gap-2" [attr.data-testid]="'photos-' + key">
+    @for (p of photosOf(key); track p.id) {
+      <figure class="m-0 text-center">
+        <img
+          class="h-24 w-24 rounded-lg object-cover"
+          [src]="images()[p.id]"
+          alt="Foto zum Prüfpunkt"
+        />
+        <figcaption>
+          <button
+            type="button"
+            class="bg-transparent text-sm underline"
+            data-action="remove-photo"
+            (click)="removePhoto(p.id)"
+          >
+            Entfernen
+          </button>
+        </figcaption>
+      </figure>
+    }
+    @if (canAddPhoto(key)) {
+      <label class="cursor-pointer rounded-full border border-outline-variant px-3 py-1 text-sm">
+        📷 Foto aufnehmen oder wählen
+        <input
+          class="sr-only"
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          data-action="add-photo"
+          [disabled]="busy()"
+          (change)="addPhoto(key, $event)"
+        />
+      </label>
+    }
+  </div>
+</ng-template>
+
+<ng-template #pictures let-key="key">
+  @if (photosOf(key).length > 0) {
+    <div class="mt-1 flex flex-wrap gap-2">
+      @for (p of photosOf(key); track p.id) {
+        <figure class="m-0">
+          <img
+            class="max-h-64 max-w-full rounded-lg"
+            [src]="images()[p.id]"
+            alt="Foto zum Prüfpunkt"
+          />
+        </figure>
+      }
+    </div>
+  }
+</ng-template>

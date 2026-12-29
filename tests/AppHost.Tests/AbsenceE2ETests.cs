@@ -56,7 +56,7 @@ public class AbsenceE2ETests(AppHostFixture fixture)
             });
             inbox.ShouldContain(n => n.GetProperty("templateKey").GetString() == "workforce.sick-note.store-manager");
 
-            // 8. A colleague of the same store sees "absent" without a reason; the manager sees the reason.
+            // 8. The list of the store shows only "absent" without a reason, to colleagues and to the store manager alike (decision 62).
             var storeUrl = $"/api/stores/{landscape.StoreId}/absences?from={Today}&to={InTwoDays}";
             var colleagueView = (await landscape.GetAsync<JsonElement>(Workforce, storeUrl, "10044")).EnumerateArray()
                 .Single(a => a.GetProperty("employeeId").GetGuid() == landscape.EmployeeIdOf("10042"));
@@ -64,7 +64,8 @@ public class AbsenceE2ETests(AppHostFixture fixture)
             colleagueView.GetProperty("type").ValueKind.ShouldBe(JsonValueKind.Null);
             var managerView = (await landscape.GetAsync<JsonElement>(Workforce, storeUrl, "10043")).EnumerateArray()
                 .Single(a => a.GetProperty("employeeId").GetGuid() == landscape.EmployeeIdOf("10042"));
-            managerView.GetProperty("type").GetString().ShouldBe("Sickness");
+            managerView.GetProperty("status").GetString().ShouldBe("Absent");
+            managerView.GetProperty("type").ValueKind.ShouldBe(JsonValueKind.Null);
 
             // Employees and stores reached the Portal API (event distribution to a third consumer), too.
             (await landscape.QueryAsync("portal", "select count(*) from portal.people"))[0].ShouldBe("8");

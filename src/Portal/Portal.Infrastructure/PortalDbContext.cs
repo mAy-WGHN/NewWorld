@@ -15,6 +15,7 @@ using Portal.Infrastructure.Checklists;
 using Portal.Infrastructure.Navigation;
 using Portal.Infrastructure.ItChecks;
 using Portal.Infrastructure.News;
+using Portal.Infrastructure.StoreChecks;
 using Portal.Infrastructure.OfficeHours;
 using Portal.Infrastructure.Trainings;
 using Portal.Infrastructure.StoreFolders;
@@ -98,6 +99,9 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
     public DbSet<NewsPostRecord> NewsPosts => Set<NewsPostRecord>();
     public DbSet<NewsReadRecord> NewsReads => Set<NewsReadRecord>();
     public DbSet<ItCheckRecord> ItChecks => Set<ItCheckRecord>();
+    public DbSet<StoreCheckRecord> StoreChecks => Set<StoreCheckRecord>();
+    public DbSet<StoreCheckPhotoRecord> StoreCheckPhotos => Set<StoreCheckPhotoRecord>();
+    public DbSet<StoreCheckTemplateRecord> StoreCheckTemplates => Set<StoreCheckTemplateRecord>();
     public DbSet<ItCheckImageRecord> ItCheckImages => Set<ItCheckImageRecord>();
     public DbSet<ItCheckSettingsRecord> ItCheckSettings => Set<ItCheckSettingsRecord>();
     public DbSet<ItCheckReminderRecord> ItCheckReminders => Set<ItCheckReminderRecord>();
@@ -403,6 +407,34 @@ public sealed class PortalDbContext(DbContextOptions<PortalDbContext> options) :
             b.HasIndex(r => new { r.RequesterId, r.SlotStart });
             // one confirmed request per slot: parallel confirmations cannot both win
             b.HasIndex(r => new { r.RuleId, r.SlotStart }).IsUnique().HasFilter("status = 'Confirmed'");
+        });
+        modelBuilder.Entity<StoreCheckRecord>(b =>
+        {
+            b.ToTable("store_checks");
+            b.HasKey(c => c.Id);
+            b.Property(c => c.Id).ValueGeneratedNever();
+            b.Property(c => c.Type).HasConversion<string>().HasMaxLength(20);
+            b.Property(c => c.ContentJson).HasColumnType("jsonb");
+            b.Property(c => c.Version).IsConcurrencyToken();
+            b.HasIndex(c => new { c.StoreId, c.VisitDate });
+            b.HasIndex(c => c.AuditorId);
+        });
+        modelBuilder.Entity<StoreCheckTemplateRecord>(b =>
+        {
+            b.ToTable("store_check_templates");
+            b.HasKey(t => t.Version);
+            b.Property(t => t.Version).ValueGeneratedNever();
+            b.Property(t => t.SectionsJson).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<StoreCheckPhotoRecord>(b =>
+        {
+            b.ToTable("store_check_photos");
+            b.HasKey(i => i.Id);
+            b.Property(i => i.Id).ValueGeneratedNever();
+            b.Property(i => i.ItemKey).HasMaxLength(40);
+            b.Property(i => i.Extension).HasMaxLength(10);
+            b.HasIndex(i => i.CheckId);
+            b.HasOne<StoreCheckRecord>().WithMany().HasForeignKey(i => i.CheckId).OnDelete(DeleteBehavior.Cascade);
         });
         modelBuilder.Entity<ItCheckRecord>(b =>
         {

@@ -16,6 +16,7 @@
       "privileges": [
         "absence:create-own",
         "absence:read-own",
+        "absence:read-sick-overview",
         "absence:update-own",
         "cashregister:manage-reminders",
         "cashregister:read",
@@ -41,10 +42,16 @@
         "preference:read-own",
         "preference:update-own",
         "quiz:read-status",
+        "storecheck:manage-template",
+        "storecheck:read",
+        "storecheck:read-statistics",
+        "storecheck:submit",
         "storefolder:manage",
         "storefolder:read",
         "storekey:read",
         "storeregister:manage",
+        "time:read-own",
+        "time:stamp-own",
         "training:create",
         "training:read-results",
         "workingtime:read-own"
@@ -69,6 +76,8 @@
         "preference:update-own",
         "quiz:read-status",
         "storekey:read",
+        "time:read-own",
+        "time:stamp-own",
         "workingtime:read-own"
       ]
     },
@@ -151,6 +160,7 @@
         "storekey:read",
         "storeregister:manage",
         "template:manage",
+        "time:read",
         "training:create",
         "training:read-results",
         "unavailability:create",
@@ -183,6 +193,8 @@
         "preference:update-own",
         "quiz:take-own",
         "storekey:handover-own",
+        "time:read-own",
+        "time:stamp-own",
         "training:take-own",
         "workingtime:read-own"
       ]
@@ -205,8 +217,13 @@
         "preference:read-own",
         "preference:update-own",
         "quiz:read-status",
+        "storecheck:read",
+        "storecheck:read-statistics",
+        "storecheck:submit",
         "storefolder:read",
         "storekey:read",
+        "time:read-own",
+        "time:stamp-own",
         "workingtime:read-own"
       ]
     },
@@ -218,7 +235,11 @@
         "closing:manage-modules",
         "closing:read-statistics",
         "lotterystock:read",
-        "moneycount:read"
+        "moneycount:read",
+        "storecheck:manage-template",
+        "storecheck:read",
+        "storecheck:read-statistics",
+        "storecheck:submit"
       ]
     },
     {

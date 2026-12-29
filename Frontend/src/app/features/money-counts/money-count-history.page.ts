@@ -1,8 +1,8 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
-import { LEGACY_REGISTER, formatDay, formatEuro, formatTime, openRegisterNames } from '../change-counts/change-count.api';
-import { MONEY_FIELDS, MoneyCount, MoneyCountApi, MoneyCountList } from './money-count.api';
+import { formatDay, formatEuro, formatTime } from '../change-counts/change-count.api';
+import { MONEY_FIELDS, MoneyCount, MoneyCountApi, MoneyCountList, LEGACY_REGISTER, openRegisterNames } from './money-count.api';
 
 /**
  * "Geldzählung" in the statistics: the daily entries of the stores in reach, newest first. A count that a correction replaced stays visible, muted. Which stores appear

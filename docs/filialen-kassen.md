@@ -14,15 +14,15 @@ Stand 2026-12-07. Welche Kassen eine Filiale hat, liefert BC nicht. Das Head Off
 | Thema | Bezug |
 | --- | --- |
 | Kassenregister (Siegel) | je Eintrag, **beide Arten** |
-| Wechselgeld-Bestand (Entscheidung 58) | je **Kasse**, nicht der Schlüsselbehälter |
+| Wechselgeld-Bestand (Entscheidung 58) | **je Filiale**, unabhängig von den Kassen (Entscheidung 69) |
 | Geldzählung (Entscheidung 65) | je **Kasse**, nicht der Schlüsselbehälter |
 | Losbestand (Entscheidung 64) | bleibt je Filiale |
-| Ladenschluss-Wizard (Entscheidung 63) | Wechselgeld und Geldzählung **je Kasse getrennt**; erledigt, wenn jede aktive Kasse heute gezählt ist |
+| Ladenschluss-Wizard (Entscheidung 63) | Geldzählung **je Kasse getrennt**, erledigt, wenn jede aktive Kasse heute gezählt ist; Wechselgeld eine Zählung je Filiale |
 
 ## Regeln
 
-- Zählen braucht `registerId` (aktive Kasse der Filiale, sonst `422`). Vergleich mit der Vorzählung, Korrektur und Abweichungsmeldung laufen je Kasse.
-- Eine Filiale ohne gepflegte Kasse kann weder Wechselgeld noch Geldzählung erfassen (`422`), der Wizard-Schritt bleibt offen.
+- Die Geldzählung braucht `registerId` (aktive Kasse der Filiale, sonst `422`). Vergleich mit der Vorzählung, Korrektur und Abweichungsmeldung laufen je Kasse.
+- Eine Filiale ohne gepflegte Kasse kann keine Geldzählung erfassen (`422`), der Wizard-Schritt bleibt offen.
 - Zählungen vor der Umstellung haben keine Kasse (`register_id` leer) und werden als „ohne Kasse (Altbestand)“ gezeigt.
 
 ## Offen

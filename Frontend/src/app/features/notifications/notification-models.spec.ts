@@ -4,7 +4,7 @@ describe('typeLabel', () => {
   it('names the known kinds of notification in plain words', () => {
     expect(typeLabel('workforce.vacation-decision.requester')).toBe('Entscheidung über deinen Urlaubsantrag');
     expect(typeLabel('workforce.vacation-request.supervisor')).toBe('Neuer Urlaubsantrag zu entscheiden');
-    expect(typeLabel('workforce.sick-note-certificate-reminder.employee')).toBe('Erinnerung: AU nachreichen');
+    expect(typeLabel('workforce.sick-note-certificate-reminder.employee')).toBe('Erinnerung: Arbeitsunfähigkeitsbescheinigung nachreichen');
     expect(typeLabel('portal.report-created.handler')).toBe('Neue Meldung im Portal');
   });
 

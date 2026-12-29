@@ -12,6 +12,7 @@ public static class AuditExclusions
         .Exclude<People.ApproverCopyRecord>()
         .Exclude<People.MainStoreCopyRecord>()
         .Exclude<WorkingTime.PayoutCheckRecord>()
+        .Exclude<TimeEntries.TimeClockPauseRecord>()
         .Exclude<Workforce.Core.Certificates.CertificateAccessEntry>();
 }
 

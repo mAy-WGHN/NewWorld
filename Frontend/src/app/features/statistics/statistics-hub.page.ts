@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { MatTabsModule } from '@angular/material/tabs';
 import { AuthService } from '../../core/auth/auth.service';
 import { PAGE_UI } from '../../shared/wghn/material';
+import { StoreCheckStatisticView } from '../store-check/store-check-statistic.view';
 import { ClosingStatisticView } from '../closing/closing-statistic.view';
 import { ChangeCountHistoryPage } from '../change-counts/change-count-history.page';
 import { LotteryStockHistoryPage } from '../lottery-stocks/lottery-stock-history.page';
@@ -29,6 +30,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
   { id: 'logbook', label: 'Berichtsheft', requires: ['logbook:read-evaluation'] },
   { id: 'cash-registers', label: 'Kassenregister', requires: ['cashregister:read-statistics'] },
   { id: 'closing', label: 'Ladenschluss', requires: ['closing:read-statistics'] },
+  { id: 'store-check', label: 'Filialcheck', requires: ['storecheck:read-statistics'] },
   { id: 'change-counts', label: 'Wechselgeld', requires: ['changecount:read'] },
   { id: 'lottery-stocks', label: 'Losbestand', requires: ['lotterystock:read'] },
   { id: 'money-counts', label: 'Geldzählung', requires: ['moneycount:read'] },
@@ -45,7 +47,7 @@ export const STATISTIC_TABS: StatisticTab[] = [
  */
 @Component({
   selector: 'app-statistics-hub',
-  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView, ClosingStatisticView, ExpenseStatisticView],
+  imports: [...PAGE_UI, MatTabsModule, StatisticsPage, LogbookEvaluationView, ChangeCountHistoryPage, LotteryStockHistoryPage, MoneyCountHistoryPage, QuizStatisticView, TrainingStatisticView, ItCheckStatisticView, CashRegisterStatisticView, NewsStatisticView, ClosingStatisticView, ExpenseStatisticView, StoreCheckStatisticView],
   template: `
     <p class="m-0 mb-1 text-xs font-semibold uppercase tracking-widest text-on-surface-variant">Filialbetrieb</p>
     <wghn-page-head title="Statistik" />
@@ -66,6 +68,9 @@ export const STATISTIC_TABS: StatisticTab[] = [
                   }
                   @case ('closing') {
                     <app-closing-statistic />
+                  }
+                  @case ('store-check') {
+                    <app-store-check-statistic />
                   }
                   @case ('change-counts') {
                     <app-change-count-history />

@@ -14,17 +14,14 @@ using Shared.Authorization;
 
 namespace Portal.Api.ChangeCounts;
 
-/// <summary>A cash register of the store to count for (decision 66) with today's state.</summary>
-public sealed record ChangeCountRegisterDto(Guid Id, string Name, bool CountedToday, DateOnly? LastDay);
-
-/// <summary>A store with its cash registers; <c>CountedToday</c> is true when the store has registers and every one was counted today.</summary>
-public sealed record ChangeCountStoreDto(Guid Id, string Number, string Name, bool CountedToday, DateOnly? LastDay, IReadOnlyList<ChangeCountRegisterDto> Registers);
+/// <summary>A store with today's state of its count (one per store, decision 69).</summary>
+public sealed record ChangeCountStoreDto(Guid Id, string Number, string Name, bool CountedToday, DateOnly? LastDay);
 
 /// <summary>What the people of a store see: their stores and whether today's count is in. Never the values.</summary>
 public sealed record ChangeCountFormDto(DateOnly Today, IReadOnlyList<ChangeCountStoreDto> Stores);
 
 /// <summary><c>Rolls</c> by cent value (<c>"200"</c>, <c>"100"</c>, <c>"50"</c> ... <c>"1"</c>), all required; <c>OtherAmount</c> in EUR.</summary>
-public sealed record SubmitChangeCountRequest(Guid? StoreId, Guid? RegisterId, Dictionary<string, int?>? Rolls, decimal? OtherAmount);
+public sealed record SubmitChangeCountRequest(Guid? StoreId, Dictionary<string, int?>? Rolls, decimal? OtherAmount);
 
 /// <summary>The answer to a submitted count: no values, no hint whether it differs (the person counts blind). <c>Correction</c>: the store counted already today.</summary>
 public sealed record ChangeCountSubmittedDto(Guid Id, DateOnly Day, DateTimeOffset CountedAt, bool Correction);
@@ -79,9 +76,8 @@ public static class ChangeCountEndpoints
                     throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
                 }
 
-                var register = await CountableRegisters.EnsureAsync(db, store.StoreId, request.RegisterId, ct);
                 var rolls = request.Rolls!.ToDictionary(r => r.Key, r => r.Value!.Value, StringComparer.Ordinal);
-                var result = await service.SubmitAsync(store.StoreId, register.Id, CountableRegisters.Label(store, register), Me(user), rolls, request.OtherAmount!.Value, ct);
+                var result = await service.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", Me(user), rolls, request.OtherAmount!.Value, ct);
                 return Answer.Created(new ChangeCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization();
@@ -162,15 +158,10 @@ public static class ChangeCountEndpoints
     private static async Task<IReadOnlyList<ChangeCountStoreDto>> StoreStatesAsync(IReadOnlyList<Portal.Infrastructure.Messaging.StoreRecord> stores, DateOnly today, PortalDbContext db, CancellationToken ct)
     {
         var ids = stores.Select(s => s.StoreId).ToList();
-        var registers = await CountableRegisters.OfStoresAsync(db, ids, ct);
-        var registerIds = registers.Values.SelectMany(r => r).Select(r => r.Id).ToList();
-        var last = await db.ChangeCounts.AsNoTracking().Where(c => c.RegisterId != null && registerIds.Contains(c.RegisterId.Value)).GroupBy(c => c.RegisterId!.Value)
+        var last = await db.ChangeCounts.AsNoTracking().Where(c => c.RegisterId == null && ids.Contains(c.StoreId)).GroupBy(c => c.StoreId)
             .Select(g => new { g.Key, Day = g.Max(c => c.Day) }).ToDictionaryAsync(g => g.Key, g => g.Day, ct);
-        return [.. stores.Select(s =>
-        {
-            var own = (registers.GetValueOrDefault(s.StoreId) ?? []).Select(r => new ChangeCountRegisterDto(r.Id, r.Name, last.TryGetValue(r.Id, out var day) && day == today, last.TryGetValue(r.Id, out var d) ? d : null)).ToList();
-            return new ChangeCountStoreDto(s.StoreId, s.StoreNumber, s.Name, own.Count > 0 && own.All(r => r.CountedToday), own.Count == 0 ? null : own.Max(r => r.LastDay), own);
-        })];
+        return [.. stores.Select(s => new ChangeCountStoreDto(
+            s.StoreId, s.StoreNumber, s.Name, last.TryGetValue(s.StoreId, out var day) && day == today, last.TryGetValue(s.StoreId, out var d) ? d : null))];
     }
 
     /// <summary>The open stores the privilege reaches (without any reach nothing), by store number. History also wants closed ones.</summary>

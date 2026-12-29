@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/timeEntries"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ],
+    "Params": [
+      {
+        "Name": "$filter",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "employeeNo eq '10044' and entryDate ge 2026-02-01 and entryDate le 2026-02-28"
+          }
+        ]
+      }
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"id\":\"dddddddd-0000-0000-0000-591216704730\",\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-02-27\",\"entryTime\":\"22:00:00.000\",\"exitDate\":\"2026-02-28\",\"exitTime\":\"06:00:00.000\",\"noOfHours\":8,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Modified\",\"testEntry\":false}]}"
+  },
+  "Priority": 1
+}

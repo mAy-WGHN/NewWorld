@@ -1,4 +1,4 @@
-import { HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
+import { HttpContextToken, HttpErrorResponse, HttpInterceptorFn, HttpRequest } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { Router } from '@angular/router';
 import { catchError, from, switchMap, throwError } from 'rxjs';
@@ -8,6 +8,9 @@ import { StepUpService, isSecondFactorRequired } from './step-up.service';
 
 const withToken = (request: HttpRequest<unknown>, token: string | null) =>
   token ? request.clone({ setHeaders: { Authorization: `Bearer ${token}` } }) : request;
+
+/** A request that brings its own token (the second sign-in of the time clock): no session token, no refresh, no redirect. */
+export const OWN_CREDENTIALS = new HttpContextToken<boolean>(() => false);
 
 /**
  * Adds the access token to calls to our own services. A 401 triggers one refresh and one retry; if the refresh fails the session
@@ -19,7 +22,7 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const router = inject(Router);
   const stepUp = inject(StepUpService);
 
-  if (!config.isServiceUrl(request.url) || request.url.includes('/api/auth/login') || request.url.includes('/api/auth/refresh')) {
+  if (request.context.get(OWN_CREDENTIALS) || !config.isServiceUrl(request.url) || request.url.includes('/api/auth/login') || request.url.includes('/api/auth/refresh')) {
     return next(request);
   }
 

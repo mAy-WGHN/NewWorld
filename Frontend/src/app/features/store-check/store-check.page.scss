@@ -1,0 +1,11 @@
+/* Printing the report ("Drucken / PDF"): only the report is on the paper. */
+@media print {
+  :host ::ng-deep .no-print {
+    display: none !important;
+  }
+
+  :host .report figure,
+  :host .report .point {
+    break-inside: avoid;
+  }
+}

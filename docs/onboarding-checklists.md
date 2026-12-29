@@ -23,7 +23,7 @@ Backend (`src/Portal`, Tests grün: Core 14 Regeltests, API 17 Tests):
 
 ## Frontend (gebaut 2026-11-30)
 
-`Frontend/src/app/features/checklists/`: `checklist.api.ts`, `tasks.page.ts` („Aufgaben“, jede angemeldete Person), `checklists.page.ts/.html` („On-/Offboarding“ mit den Reitern Übersicht, Vorlagen, Gruppen, Einstellungen nach Rechten), Spec `checklists.spec.ts`. Navigation (Gruppen „Erledigen“ und „Team und Personal“), Dashboard-Chips, Zahlenmarke an „Aufgaben“ und Hinweis auf der Startseite sind verdrahtet.
+`Frontend/src/app/features/checklists/`: `checklist.api.ts`, `tasks.page.ts` („On-/Offboarding-Aufgaben“, jede angemeldete Person), `checklists.page.ts/.html` („On-/Offboarding“ mit den Reitern Übersicht, Vorlagen, Gruppen, Einstellungen nach Rechten), Spec `checklists.spec.ts`. Navigation (Gruppen „Erledigen“ und „Team und Personal“), Dashboard-Chips, Zahlenmarke an „On-/Offboarding-Aufgaben“ und Hinweis auf der Startseite sind verdrahtet.
 
 ## Hinweise
 

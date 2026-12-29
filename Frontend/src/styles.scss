@@ -20,12 +20,22 @@ html {
   --app-attention-border: light-dark(#e8c53a, #8a7424);
   --app-attention-text: light-dark(#5e4700, #f4dd8c);
   --app-ok: light-dark(#1f8a5b, #5fd0a0);
+  // Time clock: text colour per state (green working, amber break, red signed off, blue travelling), readable in both schemes.
+  --app-clock-working: light-dark(#17724a, #5fd0a0);
+  --app-clock-paused: light-dark(#8a6100, #f2c94c);
+  --app-clock-off: light-dark(#b3261e, #ffb4ab);
+  --app-clock-travelling: light-dark(#1a5fb4, #8ab8ff);
   --app-tile-blue-bg: light-dark(#e9effc, #1b2538);
   --app-tile-green-bg: light-dark(#e5f4ec, #18291f);
   --app-tile-purple-bg: light-dark(#eeeafb, #231f38);
   --app-tile-orange-bg: light-dark(#fdefe0, #33241a);
   --app-hero-from: light-dark(#1f3d2c, #17301f);
   --app-hero-to: light-dark(#3f6b4a, #2c4d34);
+
+  // Entries of a native select inside a form field: Material colours them with a fixed dark tone (neutral10) by a rule more specific than the one for
+  // `select option` further down, so the colour has to be handed to Material through its own variables.
+  --mat-form-field-select-option-text-color: var(--mat-sys-on-surface);
+  --mat-form-field-select-disabled-option-text-color: var(--mat-sys-on-surface-variant);
 }
 
 html,
@@ -200,4 +210,25 @@ select optgroup {
 
 select option:disabled {
   color: var(--mat-sys-on-surface-variant);
+}
+
+// Printing (the report of the Filialcheck, "Drucken / als PDF speichern"): without the frame of the application and over as many pages as the content needs.
+@media print {
+  app-shell > div,
+  mat-sidenav-container,
+  mat-sidenav-content {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  mat-toolbar,
+  mat-sidenav,
+  .mat-drawer-backdrop {
+    display: none !important;
+  }
+
+  mat-sidenav-content {
+    margin: 0 !important;
+  }
 }

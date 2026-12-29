@@ -53,13 +53,13 @@ describe('AdminHrPage', () => {
       'absence:manage-vacation-rules', 'workingtime:manage-rules', 'certificate:manage-retention', 'employee:manage-lists', 'unavailability:manage-kinds', 'absence:manage-holiday-opening',
     );
 
-    expect(tabs()).toEqual(['Urlaub', 'Arbeitszeitkonto', 'Krankmeldung und AU', 'Mitarbeiterkarte', 'Nicht-Verfügbarkeitsarten', 'Feiertage']);
+    expect(tabs()).toEqual(['Urlaub', 'Arbeitszeitkonto', 'Krankmeldung und Arbeitsunfähigkeitsbescheinigung', 'Mitarbeiterkarte', 'Nicht-Verfügbarkeitsarten', 'Feiertage']);
   });
 
   it('shows the AU tab for the access log alone and the card tab for the number series alone', async () => {
     await create('certificate:read-access-log', 'employee:manage-number-series');
 
-    expect(tabs()).toEqual(['Krankmeldung und AU', 'Mitarbeiterkarte']);
+    expect(tabs()).toEqual(['Krankmeldung und Arbeitsunfähigkeitsbescheinigung', 'Mitarbeiterkarte']);
   });
 
   it('opens the first section the person may see, and its data is loaded, the others are not', async () => {

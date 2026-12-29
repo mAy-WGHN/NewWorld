@@ -146,7 +146,7 @@ describe('LogbookTemplateAdmin', () => {
     sections: [
       { id: 's1', title: 'Stimmung', hint: 'Kurz', kind: 'singleChoice', required: true, options: [{ id: 'o1', label: 'Gut' }, { id: 'o2', label: 'Schlecht' }] },
       { id: 's2', title: 'Sonstiges', hint: null, kind: 'freeText', required: false, options: [] },
-      { id: RATING_SECTION_ID, title: 'Gesamtsituation', hint: '1 = sehr schlecht, 5 = sehr gut', kind: 'rating', required: true, options: [] },
+      { id: RATING_SECTION_ID, title: 'Gesamtsituation', hint: '1 = sehr gut, 5 = sehr schlecht', kind: 'rating', required: true, options: [] },
     ],
   };
   let api: Record<'currentTemplate' | 'saveTemplate', ReturnType<typeof vi.fn>>;

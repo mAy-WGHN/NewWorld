@@ -93,7 +93,7 @@ export class SickNotesPage {
     let certificateFailed = false;
     let failureReason = '';
     await this.act(
-      () => (input.file && !certificateFailed ? 'Krankmeldung gemeldet, die AU ist hochgeladen. Gute Besserung!' : 'Krankmeldung gemeldet. Gute Besserung!'),
+      () => (input.file && !certificateFailed ? 'Krankmeldung gemeldet, die Arbeitsunfähigkeitsbescheinigung ist hochgeladen. Gute Besserung!' : 'Krankmeldung gemeldet. Gute Besserung!'),
       async () => {
         const result = await this.api.reportSickNote(input);
         certificateFailed = result.certificateFailed;
@@ -103,19 +103,19 @@ export class SickNotesPage {
         this.sickForm()?.reset();
         this.reporting.set(false);
         if (certificateFailed) {
-          this.error.set(`Die Krankmeldung ist gemeldet, aber die AU wurde nicht hochgeladen. ${failureReason} Bitte reiche sie über "AU bearbeiten" nach.`);
+          this.error.set(`Die Krankmeldung ist gemeldet, aber die Arbeitsunfähigkeitsbescheinigung wurde nicht hochgeladen. ${failureReason} Bitte reiche sie über "Arbeitsunfähigkeitsbescheinigung bearbeiten" nach.`);
         }
       },
     );
   }
 
   protected async uploadCertificate(absence: Absence, upload: CertificateUpload): Promise<void> {
-    await this.act(() => 'AU hochgeladen. Die Personalabteilung prüft sie.', () => this.api.uploadCertificate(absence.id, upload.file, upload.from, upload.to), () => this.panel.set(null));
+    await this.act(() => 'Arbeitsunfähigkeitsbescheinigung hochgeladen. Die Personalabteilung prüft sie.', () => this.api.uploadCertificate(absence.id, upload.file, upload.from, upload.to), () => this.panel.set(null));
   }
 
   protected async setElectronic(absence: Absence, electronic: boolean): Promise<void> {
     await this.act(
-      () => (electronic ? 'Als eAU gekennzeichnet. Die Personalabteilung findet sie in DATEV.' : 'Die eAU-Kennzeichnung wurde entfernt.'),
+      () => (electronic ? 'Als elektronische Arbeitsunfähigkeitsbescheinigung gekennzeichnet. Die Personalabteilung findet sie in DATEV.' : 'Die Kennzeichnung als elektronische Arbeitsunfähigkeitsbescheinigung wurde entfernt.'),
       () => this.api.setElectronic(absence.id, electronic),
       () => undefined,
     );

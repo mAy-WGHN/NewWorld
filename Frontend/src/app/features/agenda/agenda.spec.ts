@@ -60,6 +60,9 @@ describe('the agenda', () => {
   const vacation = (id: string, from: string, to: string) => ({ id, employeeId: 'e1', type: 'Vacation', status: 'Approved', from, to, certificateStatus: null, certifiedThrough: null });
 
   beforeEach(() => {
+    // The month view shows one month: the date is pinned (before the mocks read it) so that no entry falls into the next month.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 11, 7, 12));
     mainStoreId.set(null);
     apis = {
       absences: { list: vi.fn().mockResolvedValue([vacation('v1', plus(2), plus(4))]) },
@@ -71,6 +74,8 @@ describe('the agenda', () => {
       team: { store: vi.fn().mockResolvedValue([]) },
     };
   });
+
+  afterEach(() => void vi.useRealTimers());
 
   describe('the service', () => {
     it('collects the entries of every source the person has the privileges for', async () => {

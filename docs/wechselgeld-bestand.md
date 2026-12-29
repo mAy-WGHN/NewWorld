@@ -36,6 +36,6 @@ Zwei getrennte Seiten: **Wechselgeld zählen** (Gruppe „Erledigen“, auch als
 - Export (CSV/PDF) und Auswertungen über den Verlauf hinaus.
 - Die Zählungen stehen im Änderungsprotokoll (Klasse 1); ob das gewünscht ist, ist offen.
 
-## Kassen je Filiale (Entscheidung 66)
+## Eine Zählung je Filiale (Entscheidung 69, 2026-12-28)
 
-Die Erfassung läuft seit 2026-12-07 **je Kasse** der Filiale, nicht mehr je Filiale; Kassen und Schlüsselbehälter pflegt das Head Office unter Verwalten > Filialen. Einzelheiten: `docs/filialen-kassen.md`.
+Von 2026-12-07 bis 2026-12-28 wurde das Wechselgeld je Kasse erfasst (Entscheidung 66). Seitdem gilt wieder **eine Zählung je Filiale**, auch wenn die Filiale mehrere oder keine Kassen gepflegt hat. Die Zählungen aus der Zwischenzeit bleiben im Verlauf lesbar (mit dem Kassennamen), werden aber weder zum Vergleich noch für Korrekturen herangezogen; die erste Zählung je Filiale nach der Umstellung wird mit der letzten Filialzählung von früher verglichen, gibt es keine, löst sie nichts aus.

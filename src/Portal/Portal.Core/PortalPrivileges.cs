@@ -133,6 +133,16 @@ public static class PortalPrivileges
     /// <summary>The statistic of the expense statements for the finance and payroll accounting: every month of every person, as PDF and Excel (not scopable).</summary>
     public const string ExpenseReadStatistics = "expense:read-statistics";
 
+    /// <summary>Filialcheck (decision 70): the visit of a store with its checklist. Both scopable by store.</summary>
+    public const string StoreCheckSubmit = "storecheck:submit";
+
+    public const string StoreCheckRead = "storecheck:read";
+
+    /// <summary>The points of the Filialcheck (not scopable) and its statistics (scopable by store).</summary>
+    public const string StoreCheckManageTemplate = "storecheck:manage-template";
+
+    public const string StoreCheckReadStatistics = "storecheck:read-statistics";
+
     public const string NavigationManage = "navigation:manage";
 
     public const string AuditRead = "portal-audit:read";
@@ -196,6 +206,10 @@ public static class PortalPrivileges
         (TrainingReadResults, false, "Die Statistik der Schulungen im Bereich „Statistik“ ansehen (je Schulung zugewiesen, erledigt, offen, überfällig) und den Nachweis als Datei laden, für die Schulungen der eigenen Rollen (alle Schulungen mit „Alle Schulungen verwalten“)."),
         (TrainingCreate, false, "Schulungen (zusätzliche Quizze mit PDF) anlegen und die Schulungen der eigenen verantwortlichen Rolle pflegen: Fragen, Unterlage, Einstellungen, Zuweisung und Ergebnisse."),
         (TrainingManageAll, false, "Alle Schulungen pflegen, auch die anderer Rollen (Verwaltung)."),
+        (StoreCheckSubmit, true, "Filialchecks durchführen: einen Filialbesuch mit Checkliste, Fotos und Maßnahmen anlegen, als Entwurf bearbeiten und abschließen, für die Filialen, für die das Recht gilt. Die eigenen Checks sieht man damit immer."),
+        (StoreCheckRead, true, "Die abgeschlossenen Filialchecks aller Prüfer mit Anmerkungen, Fotos und Maßnahmen ansehen, begrenzt auf die Filialen, für die das Recht gilt. Entwürfe sieht nur, wer sie angelegt hat."),
+        (StoreCheckManageTemplate, false, "Unter „Verwalten“ die Prüfpunkte des Filialchecks pflegen: Abschnitte und Punkte anlegen, umformulieren, sortieren und entfernen und festlegen, wo Fotos möglich sind. Änderungen gelten für neu begonnene Checks."),
+        (StoreCheckReadStatistics, true, "Die Statistik des Filialchecks im Bereich „Statistik“ ansehen: Besuche und Erfüllung je Filiale, Monat, Abschnitt und Prüfpunkt, begrenzt auf die Filialen, für die das Recht gilt. Anmerkungen, Fotos und Prüfer sieht man damit nicht."),
         (ItCheckReadReport, false, "Die Statistik des IT-Sicherheitschecks im Bereich „Statistik“ ansehen (wer hat bestätigt, wer fehlt, wie viele brauchen Aufmerksamkeit) und den Monatsbericht als PDF laden. Ergebnisse, Notizen und Screenshots einzelner Personen sieht man damit nicht."),
         (ItCheckSubmit, false, "Den monatlichen IT-Sicherheitscheck bestätigen (Virenscan und Updates durchgeführt, ob etwas aufgefallen ist), zwei Screenshots hochladen und den eigenen Verlauf sehen. Für die Rollen des Head Office."),
         (ItCheckManage, false, "Den IT-Sicherheitscheck verwalten: alle Bestätigungen und Screenshots sehen, Meldungen mit Aufmerksamkeit bearbeiten, Erinnerungen einstellen und den Monatsbericht als PDF exportieren (IT)."),

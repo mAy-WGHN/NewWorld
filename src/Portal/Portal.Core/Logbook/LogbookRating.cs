@@ -4,21 +4,27 @@ using System.Text;
 namespace Portal.Core.Logbook;
 
 /// <summary>
-/// The overall rating of the situation of the store, 1 (very bad) to 5 (very good): every weekly report has it, it is required, it cannot be removed from the
+/// The overall rating of the situation of the store, 1 (very good) to 5 (very bad), like a school grade: every weekly report has it, it is required, it cannot be removed from the
 /// template and it cannot be changed except for its title and hint. It has a fixed section id and five fixed option ids, so every version of the template
 /// and every evaluation finds it in the same place; the value of an answer is the position of the chosen option.
 /// </summary>
 public static class LogbookRating
 {
     public const string DefaultTitle = "Wie ist die Gesamtsituation in der Filiale?";
-    public const string DefaultHint = "1 = sehr schlecht, 5 = sehr gut";
+    public const string DefaultHint = "1 = sehr gut, 5 = sehr schlecht";
 
-    public static IReadOnlyList<string> Labels { get; } = ["1 – sehr schlecht", "2 – schlecht", "3 – mittel", "4 – gut", "5 – sehr gut"];
+    /// <summary>The suggested hint before the scale was turned round; stored templates may still hold it.</summary>
+    private const string FormerDefaultHint = "1 = sehr schlecht, 5 = sehr gut";
+
+    public static IReadOnlyList<string> Labels { get; } = ["1 – sehr gut", "2 – gut", "3 – mittel", "4 – schlecht", "5 – sehr schlecht"];
 
     public static Guid SectionId { get; } = Fixed("section");
 
-    /// <summary>The ids of the options for the values 1 to 5, in this order.</summary>
-    public static IReadOnlyList<Guid> OptionIds { get; } = [.. Enumerable.Range(1, 5).Select(value => Fixed($"option:{value}"))];
+    /// <summary>
+    /// The ids of the options for the values 1 to 5, in this order. An id stands for a judgement, not for a number: it was made from the value of the former
+    /// scale (5 = very good), so a report that was answered back then still says the same.
+    /// </summary>
+    public static IReadOnlyList<Guid> OptionIds { get; } = [.. Enumerable.Range(1, 5).Select(value => Fixed($"option:{6 - value}"))];
 
     private static Guid Fixed(string name) => new(SHA256.HashData(Encoding.UTF8.GetBytes("logbook-rating:" + name))[..16]);
 
@@ -26,7 +32,7 @@ public static class LogbookRating
     public static LogbookSection Section(string? title = null, string? hint = null) => new(
         SectionId,
         string.IsNullOrWhiteSpace(title) ? DefaultTitle : title,
-        string.IsNullOrWhiteSpace(hint) ? DefaultHint : hint,
+        string.IsNullOrWhiteSpace(hint) || hint.Trim() == FormerDefaultHint ? DefaultHint : hint,
         LogbookSectionKind.Rating,
         true,
         [.. OptionIds.Select((id, i) => new LogbookOption(id, Labels[i]))]);
