@@ -1,3 +1,4 @@
+using Portal.Infrastructure.Files;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -11,6 +12,7 @@ using Portal.Core.ItChecks;
 using Shared.Authorization;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.ItChecks;
 
@@ -81,32 +83,7 @@ public interface IItCheckImageStorage
     void Delete(Guid id, string extension);
 }
 
-public sealed class FileSystemItCheckImageStorage(string root) : IItCheckImageStorage
-{
-    private string PathFor(Guid id, string extension) => Path.Combine(root, $"{id}.{extension}");
-
-    public async Task SaveAsync(Guid id, string extension, Stream content, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(root);
-        await using var target = File.Create(PathFor(id, extension));
-        await content.CopyToAsync(target, cancellationToken);
-    }
-
-    public Stream? Open(Guid id, string extension)
-    {
-        var path = PathFor(id, extension);
-        return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
-    }
-
-    public void Delete(Guid id, string extension)
-    {
-        var path = PathFor(id, extension);
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
-    }
-}
+public sealed class FileSystemItCheckImageStorage(string root) : FileFolder(root), IItCheckImageStorage;
 
 /// <summary>
 /// The notifications of the IT check (decision 57), sent as <c>SendNotification</c> through the outbox in the same transaction as the change: InApp and a generic
@@ -149,11 +126,11 @@ public sealed class ItCheckNotifier(Outbox<PortalDbContext> outbox, IPermissionC
 }
 
 /// <summary>Reminders, the clean-up of old data and the access to the settings (decision 57).</summary>
-public sealed class ItCheckService(PortalDbContext db, ItCheckNotifier notifier, IItCheckImageStorage storage, IConfiguration configuration, TimeProvider clock)
+public sealed class ItCheckService(PortalDbContext db, ItCheckNotifier notifier, IItCheckImageStorage storage, IConfiguration configuration, TimeProvider clock, PortalCalendar calendar)
 {
     private static readonly TimeOnly EarliestTime = new(8, 0);
 
-    public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+    public DateOnly Today => calendar.Today;
 
     /// <summary>How long confirmations and screenshots are kept: 13 months unless <c>Portal:ItChecks:RetentionMonths</c> says otherwise.</summary>
     public int RetentionMonths => int.TryParse(configuration["Portal:ItChecks:RetentionMonths"], out var months) && months > 0 ? months : 13;
@@ -173,7 +150,7 @@ public sealed class ItCheckService(PortalDbContext db, ItCheckNotifier notifier,
     public async Task<int> RunRemindersAsync(CancellationToken cancellationToken)
     {
         var settings = (await GetSettingsAsync(cancellationToken)).ToSettings();
-        var local = clock.GetLocalNow();
+        var local = calendar.Now;
         if (!settings.Enabled || TimeOnly.FromDateTime(local.DateTime) < EarliestTime)
         {
             return 0;
@@ -230,48 +207,28 @@ public sealed class ItCheckService(PortalDbContext db, ItCheckNotifier notifier,
 }
 
 /// <summary>Every hour (one round per instance at a time) sends the reminders of the IT check and cleans up old data. Logs counts and the type of an error only.</summary>
-public sealed partial class ItCheckBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<ItCheckBackgroundService> logger) : BackgroundService
+public sealed partial class ItCheckBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<ItCheckBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.it-checks";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "IT check round";
 
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var service = scope.ServiceProvider.GetRequiredService<ItCheckService>();
-            var reminded = await service.RunRemindersAsync(cancellationToken);
-            var cleaned = await service.RunCleanupAsync(cancellationToken);
-            if (reminded > 0 || cleaned > 0)
-            {
-                LogRound(reminded, cleaned);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<ItCheckService>();
+        var reminded = await service.RunRemindersAsync(cancellationToken);
+        var cleaned = await service.RunCleanupAsync(cancellationToken);
+        if (reminded > 0 || cleaned > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRound(reminded, cleaned);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "IT check: {Reminded} reminders sent, {Cleaned} old items deleted")]
     private partial void LogRound(int reminded, int cleaned);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "IT check round failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

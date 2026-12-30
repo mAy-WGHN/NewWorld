@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Shared.Messaging;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Shared.Infrastructure.Messaging;
 
@@ -14,6 +15,9 @@ public sealed partial class MessageDispatcher(
     MessageHandlerRegistry registry,
     ILogger<MessageDispatcher> logger)
 {
+    /// <summary>The <c>maxDeliveryCount</c> of the queues and subscriptions (infra): after that Service Bus dead-letters the message itself.</summary>
+    private const int MaxDeliveryCount = 5;
+
     public async Task<DispatchResult> DispatchAsync(InboundMessage message, CancellationToken cancellationToken)
     {
         if (message.MessageType is null || !registry.TryGet(message.MessageType, out var registration))
@@ -46,6 +50,10 @@ public sealed partial class MessageDispatcher(
             await using var scope = scopes.CreateAsyncScope();
             var handled = await registration.Invoke(scope.ServiceProvider, body, messageId, cancellationToken);
             LogHandled(message.MessageType, messageId, handled ? "handled" : "duplicate");
+            if (handled && message.MessageType.EndsWith("EmployeeDataErasureRequested", StringComparison.Ordinal))
+            {
+                LogErased(message.MessageType, messageId);
+            }
             return new DispatchResult(handled ? DispatchOutcome.Completed : DispatchOutcome.Duplicate);
         }
         catch (PermanentMessageFailureException ex)
@@ -56,7 +64,12 @@ public sealed partial class MessageDispatcher(
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
 #pragma warning restore CA1031
         {
-            LogRetry(message.MessageType, messageId, message.DeliveryCount, ex.GetType().Name);
+            LogRetry(message.MessageType, messageId, message.DeliveryCount, ExceptionDetails.Describe(ex));
+            if (message.DeliveryCount >= MaxDeliveryCount)
+            {
+                LogGivenUp(message.MessageType, messageId, message.DeliveryCount);
+            }
+
             return new DispatchResult(DispatchOutcome.Retry, ex.GetType().Name);
         }
     }
@@ -66,6 +79,12 @@ public sealed partial class MessageDispatcher(
         LogDeadLetter(message.MessageType ?? "(none)", message.MessageId ?? "(none)", reason);
         return new DispatchResult(DispatchOutcome.DeadLetter, reason);
     }
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "{MessageType} {MessageId}: data of the person erased")]
+    private partial void LogErased(string messageType, Guid messageId);
+
+    [LoggerMessage(Level = LogLevel.Error, Message = "{MessageType} {MessageId} failed on its last delivery ({DeliveryCount}), goes to dead letter")]
+    private partial void LogGivenUp(string messageType, Guid messageId, int deliveryCount);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "{MessageType} {MessageId}: {Result}")]
     private partial void LogHandled(string messageType, Guid messageId, string result);

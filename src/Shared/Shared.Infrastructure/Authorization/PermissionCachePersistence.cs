@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Shared.Infrastructure.Authorization;
 
@@ -38,7 +39,7 @@ internal sealed partial class PermissionCacheLoader(
         catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
         {
-            LogLoadFailed(ex.GetType().Name);
+            LogLoadFailed(ExceptionDetails.Describe(ex));
         }
     }
 

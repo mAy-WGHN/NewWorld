@@ -20,14 +20,12 @@ public sealed record RefreshResult(RefreshStatus Status, Guid? EmployeeId = null
 /// Refresh tokens: random, stored only as SHA-256 hash, single use with rotation. Presenting a used token again (theft or replay)
 /// revokes all sessions of that person. A person who has left (end of the exit date) cannot refresh any more.
 /// </summary>
-public sealed class SessionService(IRefreshTokenStore store, IPersonDirectory directory, TimeProvider time, LoginOptions options, TimeZoneInfo zone)
+public sealed class SessionService(IRefreshTokenStore store, IPersonDirectory directory, TimeProvider time, LoginOptions options, TimeZoneInfo zone, ILoginAudit audit)
 {
     public async Task<string> StartAsync(Guid employeeId, CancellationToken cancellationToken)
     {
-        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        await store.AddAsync(
-            new RefreshTokenEntry(Guid.CreateVersion7(time.GetUtcNow()), employeeId, Hash(token), time.GetUtcNow() + options.RefreshTokenLifetime, Used: false),
-            cancellationToken);
+        var (token, entry) = NewToken(employeeId);
+        await store.AddAsync(entry, cancellationToken);
         return token;
     }
 
@@ -40,8 +38,7 @@ public sealed class SessionService(IRefreshTokenStore store, IPersonDirectory di
 
         if (entry.Used)
         {
-            await store.RevokeAllAsync(entry.EmployeeId, cancellationToken);
-            return RefreshResult.Rejected;
+            return await ReusedAsync(entry.EmployeeId, cancellationToken);
         }
 
         if (entry.ExpiresAt <= time.GetUtcNow())
@@ -56,8 +53,28 @@ public sealed class SessionService(IRefreshTokenStore store, IPersonDirectory di
             return RefreshResult.Rejected;
         }
 
-        await store.MarkUsedAsync(entry.Id, cancellationToken);
-        return new RefreshResult(RefreshStatus.Refreshed, entry.EmployeeId, await StartAsync(entry.EmployeeId, cancellationToken));
+        var (successor, successorEntry) = NewToken(entry.EmployeeId);
+        if (!await store.TryRotateAsync(entry.Id, successorEntry, cancellationToken))
+        {
+            // somebody else used this token at the same moment: treated like any second use
+            return await ReusedAsync(entry.EmployeeId, cancellationToken);
+        }
+
+        return new RefreshResult(RefreshStatus.Refreshed, entry.EmployeeId, successor);
+    }
+
+    private async Task<RefreshResult> ReusedAsync(Guid employeeId, CancellationToken cancellationToken)
+    {
+        await store.RevokeAllAsync(employeeId, cancellationToken);
+        audit.RefreshTokenReused(employeeId);
+        return RefreshResult.Rejected;
+    }
+
+    private (string Token, RefreshTokenEntry Entry) NewToken(Guid employeeId)
+    {
+        var token = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var now = time.GetUtcNow();
+        return (token, new RefreshTokenEntry(Guid.CreateVersion7(now), employeeId, Hash(token), now + options.RefreshTokenLifetime, Used: false));
     }
 
     private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));

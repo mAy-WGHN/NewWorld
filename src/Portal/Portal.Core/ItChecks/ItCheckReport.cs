@@ -40,7 +40,7 @@ public static class ItCheckReport
         var pdf = new SimplePdf($"Monatsbericht IT-Sicherheit {name}");
         pdf.Heading($"Monatsbericht IT-Sicherheit – {name}", 18);
         pdf.Text("Monatlicher Sicherheitscheck des Head Office: vollständiger Virenscan und Aktualisierung von Software, Betriebssystem und Treibern.", 10, gapAfter: 2);
-        pdf.Text($"Erstellt am {generatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)} Uhr.", 9, gapAfter: 10);
+        pdf.Text($"Erstellt am {generatedAt.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)} Uhr.", 9, gapAfter: 10);
 
         pdf.Heading("Zusammenfassung", 13);
         pdf.Text($"Teilnehmende: {rows.Count}", 10, gapAfter: 1);

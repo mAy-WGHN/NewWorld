@@ -8,46 +8,74 @@ public sealed class LoginThrottleOptions
 }
 
 /// <summary>
-/// Counts failures per key within a sliding window and locks the key when the maximum is reached. In memory, per instance
-/// (like the archived service). Time from <see cref="TimeProvider"/>.
+/// Counts attempts per key within a sliding window and locks the key when the maximum is reached. An attempt counts from the
+/// moment it starts, so overlapping attempts cannot pass the limit; it stays counted as a failure unless it is taken back.
+/// In memory, per instance (like the archived service). Time from <see cref="TimeProvider"/>.
 /// </summary>
 public sealed class LoginThrottle(TimeProvider time, LoginThrottleOptions options)
 {
     private readonly Lock _gate = new();
-    private readonly Dictionary<string, List<DateTimeOffset>> _failures = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, List<DateTimeOffset>> _attempts = new(StringComparer.Ordinal);
+    private DateTimeOffset _lastSweep = time.GetUtcNow();
 
-    public bool IsLocked(string key, out DateTimeOffset until) => IsLocked(key, options.MaxFailures, out until);
+    /// <summary>Keys currently held in memory.</summary>
+    public int TrackedKeys
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _attempts.Count;
+            }
+        }
+    }
 
-    /// <summary>Locked once <paramref name="maxFailures"/> failures lie within the window; <paramref name="until"/> is when the oldest leaves it.</summary>
-    public bool IsLocked(string key, int maxFailures, out DateTimeOffset until)
+    /// <summary>
+    /// Counts an attempt for the key. <c>null</c> if <paramref name="maxFailures"/> already lie within the window; then
+    /// <paramref name="until"/> is when the oldest leaves it. The returned value takes the attempt back with <see cref="Release"/>.
+    /// </summary>
+    public DateTimeOffset? TryAcquire(string key, int maxFailures, out DateTimeOffset until)
     {
         lock (_gate)
         {
-            var recent = Recent(key);
-            if (recent.Count >= maxFailures)
+            var now = time.GetUtcNow();
+            Sweep(now);
+            var recent = Recent(key, now);
+            if (recent is not null && recent.Count >= maxFailures)
             {
                 until = recent.Min() + options.Window;
-                return true;
+                return null;
             }
 
+            if (recent is null)
+            {
+                _attempts[key] = recent = [];
+            }
+
+            recent.Add(now);
             until = default;
-            return false;
+            return now;
         }
     }
 
-    public void RecordFailure(string key)
+    /// <summary>Takes one attempt back: it was not a failure.</summary>
+    public void Release(string key, DateTimeOffset attempt)
     {
         lock (_gate)
         {
-            Recent(key).Add(time.GetUtcNow());
+            if (_attempts.TryGetValue(key, out var list) && list.Remove(attempt) && list.Count == 0)
+            {
+                _attempts.Remove(key);
+            }
         }
     }
 
+    /// <summary>Forgets all attempts of the key.</summary>
     public void RecordSuccess(string key)
     {
         lock (_gate)
         {
-            _failures.Remove(key);
+            _attempts.Remove(key);
         }
     }
 
@@ -55,20 +83,39 @@ public sealed class LoginThrottle(TimeProvider time, LoginThrottleOptions option
     {
         lock (_gate)
         {
-            return Recent(key).Count;
+            return Recent(key, time.GetUtcNow())?.Count ?? 0;
         }
     }
 
-    private List<DateTimeOffset> Recent(string key)
+    private List<DateTimeOffset>? Recent(string key, DateTimeOffset now)
     {
-        var limit = time.GetUtcNow() - options.Window;
-        if (!_failures.TryGetValue(key, out var list))
+        if (!_attempts.TryGetValue(key, out var list))
         {
-            list = [];
-            _failures[key] = list;
+            return null;
         }
 
-        list.RemoveAll(t => t <= limit);
-        return list;
+        list.RemoveAll(t => t <= now - options.Window);
+        if (list.Count > 0)
+        {
+            return list;
+        }
+
+        _attempts.Remove(key);
+        return null;
+    }
+
+    /// <summary>Once per window, drops keys that nobody asks about any more (every guessed number would otherwise stay for ever).</summary>
+    private void Sweep(DateTimeOffset now)
+    {
+        if (now - _lastSweep < options.Window)
+        {
+            return;
+        }
+
+        _lastSweep = now;
+        foreach (var key in _attempts.Keys.ToList())
+        {
+            Recent(key, now);
+        }
     }
 }

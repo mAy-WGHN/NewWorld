@@ -13,8 +13,8 @@ const withToken = (request: HttpRequest<unknown>, token: string | null) =>
 export const OWN_CREDENTIALS = new HttpContextToken<boolean>(() => false);
 
 /**
- * Adds the access token to calls to our own services. A 401 triggers one refresh and one retry; if the refresh fails the session
- * ends and the person goes to the login page. Login and refresh calls themselves are left alone.
+ * Adds the access token to calls to our own services. A 401 triggers one refresh and one retry; if the refresh token is rejected
+ * the session ends and the person goes to the login page, if Access cannot be reached only the call fails. Login and refresh calls themselves are left alone.
  */
 export const authInterceptor: HttpInterceptorFn = (request, next) => {
   const config = inject(ConfigService);
@@ -39,6 +39,10 @@ export const authInterceptor: HttpInterceptorFn = (request, next) => {
       return from(auth.refresh()).pipe(
         switchMap((refreshed) => {
           if (!refreshed) {
+            // Access could not be reached: keep the session and only fail this call.
+            if (auth.canRefresh) {
+              return throwError(() => error);
+            }
             auth.clear();
             void router.navigate(['/login'], { queryParams: { returnUrl: router.url } });
             return throwError(() => error);

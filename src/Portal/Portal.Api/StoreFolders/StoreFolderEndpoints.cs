@@ -33,7 +33,7 @@ public static class StoreFolderEndpoints
 
         app.MapGet("/api/store-folders", async (ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var structure = await structures.LoadAsync(ct);
                 var reach = access.ReachOf(user, PortalPrivileges.StoreFolderRead);
                 var leader = structure.Districts.Any(d => d.LeaderIds.Contains(me)) || structure.Regions.Any(r => r.LeaderIds.Contains(me));
@@ -79,7 +79,7 @@ public static class StoreFolderEndpoints
 
                 row.Url = request.Url!.Trim();
                 row.ChangedAt = clock.GetUtcNow();
-                row.ChangedBy = Me(user) is var me && me != Guid.Empty ? me : null;
+                row.ChangedBy = user.EmployeeIdOrEmpty() is var me && me != Guid.Empty ? me : null;
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok(new { storeId, url = row.Url });
             })
@@ -95,8 +95,6 @@ public static class StoreFolderEndpoints
 
         return app;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     /// <summary>Unknown store = 404; known but outside the reach of the privilege = 403.</summary>
     private static async Task EnsureStoreInReachAsync(Guid storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)

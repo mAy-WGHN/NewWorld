@@ -14,6 +14,7 @@ public class LoginServiceTests
     private readonly FakeCredentials _credentials = new();
     private readonly List<Person> _people;
     private readonly LoginThrottle _throttle;
+    private readonly FakeAudit _audit = new();
     private bool _formerMayLogin;
 
     public LoginServiceTests()
@@ -26,7 +27,38 @@ public class LoginServiceTests
 
     private LoginService Service(LoginOptions? options = null) => new(
         new FakeDirectory(_people) { FormerEmployeesMayLogin = _formerMayLogin }, _bc, _credentials, new PinHasher(1000), new PinProtector(Key),
-        _throttle, _time, options ?? new LoginOptions { MaxFailuresPerAccount = 3 }, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        _throttle, _time, options ?? new LoginOptions { MaxFailuresPerAccount = 3 }, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), _audit);
+
+    [Fact]
+    public async Task Overlapping_attempts_cannot_ask_bc_more_often_than_the_limit_allows()
+    {
+        _bc.Gate = new TaskCompletionSource();
+        var service = Service();
+
+        var attempts = Enumerable.Range(0, 5).Select(i => service.LoginAsync("10042", "0000", "client-" + i, CancellationToken.None)).ToList();
+        _bc.Gate.SetResult();
+        var results = await Task.WhenAll(attempts);
+
+        _bc.Calls.Count.ShouldBe(3);
+        results.Count(r => r.Status == LoginStatus.Locked).ShouldBe(2);
+        results.Count(r => r.Status == LoginStatus.InvalidCredentials).ShouldBe(3);
+    }
+
+    [Fact]
+    public async Task Successful_logins_and_a_bc_outage_do_not_use_up_attempts()
+    {
+        var options = new LoginOptions { MaxFailuresPerAccount = 3, MaxFailuresPerClient = 2 };
+        for (var i = 0; i < 4; i++)
+        {
+            (await Service(options).LoginAsync("10042", "4711", "client-a", CancellationToken.None)).Status.ShouldBe(LoginStatus.Success);
+        }
+
+        _bc.Down = true;
+        for (var i = 0; i < 4; i++)
+        {
+            (await Service(options).LoginAsync("10001", "1234", "client-b", CancellationToken.None)).Status.ShouldBe(LoginStatus.Unavailable);
+        }
+    }
 
     [Fact]
     public async Task Valid_pin_logs_in_and_stores_hash_and_encrypted_pin()
@@ -201,11 +233,38 @@ public class LoginServiceTests
     {
         var service = new LoginService(
             new FakeDirectory(_people), _bc, _credentials, new PinHasher(1000), new PinProtector(null),
-            new LoginThrottle(_time, new LoginThrottleOptions()), _time, new LoginOptions(), TimeZoneInfo.Utc);
+            new LoginThrottle(_time, new LoginThrottleOptions()), _time, new LoginOptions(), TimeZoneInfo.Utc, _audit);
 
         await service.LoginAsync("10042", "4711", "c", CancellationToken.None);
 
         _credentials.Rows[Erika].EncryptedPin.ShouldBeNull();
         _credentials.Rows[Erika].PinHash.ShouldNotBeEmpty();
+    }
+
+    [Fact]
+    public async Task Refused_and_locked_attempts_are_audited_with_the_employee_id_only()
+    {
+        for (var i = 0; i < 4; i++)
+        {
+            await Service().LoginAsync("10042", "0000", "client-a", CancellationToken.None);
+        }
+
+        await Service().LoginAsync("99999", "4711", "client-b", CancellationToken.None);
+
+        _audit.Events.ShouldBe([$"refused {Erika}", $"refused {Erika}", $"refused {Erika}", "locked account", "refused "]);
+    }
+
+    [Fact]
+    public async Task Offline_logins_and_an_outage_are_audited()
+    {
+        await Service().LoginAsync("10042", "4711", "c", CancellationToken.None);
+        _bc.Down = true;
+
+        await Service().LoginAsync("10042", "4711", "c", CancellationToken.None);
+        await Service().LoginAsync("10001", "1234", "c", CancellationToken.None);
+
+        _audit.Events.Count.ShouldBe(2);
+        _audit.Events[0].ShouldBe($"offline {Erika}");
+        _audit.Events[1].ShouldStartWith("unavailable ");
     }
 }

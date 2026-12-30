@@ -69,7 +69,7 @@ public static class LotteryStockEndpoints
                     throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
                 }
 
-                var result = await service.SubmitAsync(store.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                var result = await service.SubmitAsync(store.StoreId, user.EmployeeIdOrEmpty(), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new LotteryStockSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization();
@@ -119,7 +119,7 @@ public static class LotteryStockEndpoints
         }
 
         var stores = await StoresInReachAsync(scoped, db, ct, includeClosed);
-        if (own is not null && await db.People.AsNoTracking().Where(p => p.EmployeeId == Me(user)).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct) is { } home && stores.All(s => s.StoreId != home))
+        if (own is not null && await db.People.AsNoTracking().Where(p => p.EmployeeId == user.EmployeeIdOrEmpty()).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct) is { } home && stores.All(s => s.StoreId != home))
         {
             var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.StoreId == home && (includeClosed || s.IsActive), ct);
             if (store is not null)
@@ -131,8 +131,6 @@ public static class LotteryStockEndpoints
 
         return stores;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static async Task<IReadOnlyList<LotteryStockStoreDto>> StoreStatesAsync(IReadOnlyList<StoreRecord> stores, DateOnly today, PortalDbContext db, CancellationToken ct)
     {
@@ -166,7 +164,7 @@ public static class LotteryStockEndpoints
             return own;
         }
 
-        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), Me(user));
+        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), user.EmployeeIdOrEmpty());
         if (own is null && district.Count == 0)
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));

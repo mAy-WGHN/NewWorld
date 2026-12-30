@@ -7,6 +7,8 @@ public class LoginThrottleTests
 {
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2026, 10, 25, 0, 30, 0, TimeSpan.Zero));
 
+    private static bool Fail(LoginThrottle throttle, string key) => throttle.TryAcquire(key, 3, out _) is not null;
+
     private LoginThrottle Throttle() => new(_time, new LoginThrottleOptions { MaxFailures = 3, Window = TimeSpan.FromMinutes(15) });
 
     [Fact]
@@ -15,11 +17,10 @@ public class LoginThrottleTests
         var throttle = Throttle();
         for (var i = 0; i < 3; i++)
         {
-            throttle.IsLocked("10042", out _).ShouldBeFalse();
-            throttle.RecordFailure("10042");
+            Fail(throttle, "10042").ShouldBeTrue();
         }
 
-        throttle.IsLocked("10042", out var until).ShouldBeTrue();
+        throttle.TryAcquire("10042", 3, out var until).ShouldBeNull();
         until.ShouldBe(_time.GetUtcNow().AddMinutes(15));
     }
 
@@ -29,26 +30,25 @@ public class LoginThrottleTests
         var throttle = Throttle();
         for (var i = 0; i < 3; i++)
         {
-            throttle.RecordFailure("10042");
+            Fail(throttle, "10042");
         }
 
         _time.Advance(TimeSpan.FromMinutes(15) + TimeSpan.FromSeconds(1)); // crosses the change to winter time on this night
 
-        throttle.IsLocked("10042", out _).ShouldBeFalse();
+        Fail(throttle, "10042").ShouldBeTrue();
     }
 
     [Fact]
     public void Success_resets_the_failures_of_that_key_only()
     {
         var throttle = Throttle();
-        throttle.RecordFailure("10042");
-        throttle.RecordFailure("10042");
-        throttle.RecordFailure("10043");
+        Fail(throttle, "10042");
+        Fail(throttle, "10042");
+        Fail(throttle, "10043");
 
         throttle.RecordSuccess("10042");
-        throttle.RecordFailure("10042");
+        Fail(throttle, "10042");
 
-        throttle.IsLocked("10042", out _).ShouldBeFalse();
         throttle.Failures("10042").ShouldBe(1);
         throttle.Failures("10043").ShouldBe(1);
     }
@@ -59,9 +59,36 @@ public class LoginThrottleTests
         var throttle = Throttle();
         for (var i = 0; i < 3; i++)
         {
-            throttle.RecordFailure("10042");
+            Fail(throttle, "10042");
         }
 
-        throttle.IsLocked("10043", out _).ShouldBeFalse();
+        Fail(throttle, "10043").ShouldBeTrue();
+    }
+
+    [Fact]
+    public void A_released_attempt_does_not_count()
+    {
+        var throttle = Throttle();
+        var attempt = throttle.TryAcquire("10042", 3, out _).ShouldNotBeNull();
+
+        throttle.Release("10042", attempt);
+
+        throttle.Failures("10042").ShouldBe(0);
+        throttle.TrackedKeys.ShouldBe(0);
+    }
+
+    [Fact]
+    public void Keys_nobody_asks_about_again_are_dropped_after_the_window()
+    {
+        var throttle = Throttle();
+        for (var i = 0; i < 50; i++)
+        {
+            Fail(throttle, "guess-" + i);
+        }
+
+        _time.Advance(TimeSpan.FromMinutes(15));
+        Fail(throttle, "10042");
+
+        throttle.TrackedKeys.ShouldBe(1);
     }
 }

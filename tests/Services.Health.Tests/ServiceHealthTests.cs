@@ -1,6 +1,8 @@
 using System.Net;
+using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Shared.Testing;
 
 namespace Services.Health.Tests;
@@ -36,6 +38,31 @@ public sealed class ServiceHealthTests(PostgresFixture postgres) : IClassFixture
         "portal" => Probe<Portal.Api.ApiMarker>(service, connectionString),
         _ => throw new ArgumentOutOfRangeException(nameof(service), service, null),
     };
+
+    private static Type[] ExceptionHandlers<TMarker>(string database, string connectionString) where TMarker : class
+    {
+        using var factory = Factory<TMarker>(database, connectionString);
+        using var scope = factory.Services.CreateScope();
+        return [.. factory.Services.GetServices<IExceptionHandler>().Select(h => h.GetType())];
+    }
+
+    [Theory]
+    [MemberData(nameof(Services))]
+    public async Task Every_service_has_the_error_handling_that_hides_exception_messages(string service)
+    {
+        var connectionString = await postgres.CreateDatabaseAsync();
+
+        var handlers = service switch
+        {
+            "bcintegration" => ExceptionHandlers<BcIntegration.Api.ApiMarker>(service, connectionString),
+            "access" => ExceptionHandlers<Access.Api.ApiMarker>(service, connectionString),
+            "notifications" => ExceptionHandlers<Notifications.Api.ApiMarker>(service, connectionString),
+            "workforce" => ExceptionHandlers<Workforce.Api.ApiMarker>(service, connectionString),
+            _ => ExceptionHandlers<Portal.Api.ApiMarker>(service, connectionString),
+        };
+
+        handlers.ShouldHaveSingleItem().Name.ShouldBe(service == "portal" ? "ApiExceptionHandler" : "SafeExceptionHandler");
+    }
 
     [Theory]
     [MemberData(nameof(Services))]

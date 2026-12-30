@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Shared.Infrastructure.Messaging;
 
@@ -15,6 +16,18 @@ public sealed partial class OutboxDispatcher<TContext>(
     ILogger<OutboxDispatcher<TContext>> logger) where TContext : DbContext
 {
     private const int BatchSize = 100;
+    private static readonly TimeSpan BacklogAge = TimeSpan.FromMinutes(5);
+
+    /// <summary>Warns if messages have been waiting for longer than a few minutes: the other services are then out of date.</summary>
+    public async Task ReportBacklogAsync(CancellationToken cancellationToken = default)
+    {
+        var waiting = db.Set<OutboxMessage>().Where(m => m.ProcessedAt == null);
+        var oldest = await waiting.OrderBy(m => m.OccurredAt).Select(m => (DateTimeOffset?)m.OccurredAt).FirstOrDefaultAsync(cancellationToken);
+        if (oldest is { } since && time.GetUtcNow() - since >= BacklogAge)
+        {
+            LogBacklog(await waiting.CountAsync(cancellationToken), (int)(time.GetUtcNow() - since).TotalMinutes);
+        }
+    }
 
     /// <returns>Number of messages sent successfully.</returns>
     public async Task<int> DispatchPendingAsync(CancellationToken cancellationToken = default)
@@ -42,7 +55,7 @@ public sealed partial class OutboxDispatcher<TContext>(
 #pragma warning restore CA1031
             {
                 entry.Attempts++;
-                LogSendFailed(entry.MessageType, entry.Id, entry.CorrelationId, entry.Attempts, ex.GetType().Name);
+                LogSendFailed(entry.MessageType, entry.Id, entry.CorrelationId, entry.Attempts, ExceptionDetails.Describe(ex));
             }
 
             await db.SaveChangesAsync(cancellationToken);
@@ -50,6 +63,9 @@ public sealed partial class OutboxDispatcher<TContext>(
 
         return sent;
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Outbox backlog: {Count} messages waiting, the oldest for {Minutes} minutes")]
+    private partial void LogBacklog(int count, int minutes);
 
     [LoggerMessage(Level = LogLevel.Debug, Message = "Sent {MessageType} {MessageId} (correlation {CorrelationId})")]
     private partial void LogSent(string messageType, Guid messageId, Guid correlationId);

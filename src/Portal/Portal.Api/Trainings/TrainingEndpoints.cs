@@ -96,7 +96,7 @@ public static class TrainingEndpoints
             {
                 var roles = ManagesAll(user, access)
                     ? (await db.PersonRoles.AsNoTracking().ToListAsync(ct)).SelectMany(r => r.Roles).Distinct(StringComparer.Ordinal)
-                    : await RolesOfAsync(Me(user), db, ct);
+                    : await RolesOfAsync(user.EmployeeIdOrEmpty(), db, ct);
                 return Answer.Ok(roles.Where(r => !TrainingRules.EveryoneRoles.Contains(r)).Order(StringComparer.CurrentCultureIgnoreCase).ToList());
             })
             .RequireAuthorization(create);
@@ -130,7 +130,7 @@ public static class TrainingEndpoints
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
                 }
 
-                var roles = await RolesOfAsync(Me(user), db, ct);
+                var roles = await RolesOfAsync(user.EmployeeIdOrEmpty(), db, ct);
                 var all = ManagesAll(user, access);
                 var courses = (await db.TrainingCourses.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct)).Where(c => all || roles.Contains(c.OwnerRole)).ToList();
                 return Answer.Ok(await ToDtosAsync(courses, db, service.Today, ct));
@@ -139,16 +139,16 @@ public static class TrainingEndpoints
 
         app.MapGet("/api/trainings/manage", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
-                var roles = await RolesOfAsync(Me(user), db, ct);
+                var roles = await RolesOfAsync(user.EmployeeIdOrEmpty(), db, ct);
                 var all = ManagesAll(user, access);
                 var courses = (await db.TrainingCourses.AsNoTracking().OrderBy(c => c.Name).ToListAsync(ct)).Where(c => all || roles.Contains(c.OwnerRole)).ToList();
                 return Answer.Ok(await ToDtosAsync(courses, db, service.Today, ct));
             })
             .RequireAuthorization(create);
 
-        app.MapPost("/api/trainings", async (SaveTrainingRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/trainings", async (SaveTrainingRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var perRun = request.QuestionsPerRun ?? 0;
                 var threshold = request.PassThreshold ?? 0;
                 var problems = Problems(request, perRun, threshold, 0).ToList();
@@ -173,7 +173,7 @@ public static class TrainingEndpoints
                 };
                 db.TrainingCourses.Add(row);
                 await db.SaveChangesAsync(ct);
-                return Answer.Created((await ToDtosAsync([row], db, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct))[0]);
+                return Answer.Created((await ToDtosAsync([row], db, calendar.Today, ct))[0]);
             })
             .RequireAuthorization(create);
 
@@ -185,7 +185,7 @@ public static class TrainingEndpoints
                 var threshold = request.PassThreshold ?? row.PassThreshold;
                 var problems = Problems(request with { OwnerRole = request.OwnerRole ?? row.OwnerRole, Name = request.Name ?? row.Name, RefreshMonths = request.RefreshMonths ?? row.RefreshMonths, DueDays = request.DueDays ?? row.DueDays }, perRun, threshold, active).ToList();
                 var ownerRole = (request.OwnerRole ?? row.OwnerRole).Trim();
-                if (problems.Count == 0 && ownerRole != row.OwnerRole && !await CanUseRoleAsync(ownerRole, Me(user), ManagesAll(user, access), db, ct))
+                if (problems.Count == 0 && ownerRole != row.OwnerRole && !await CanUseRoleAsync(ownerRole, user.EmployeeIdOrEmpty(), ManagesAll(user, access), db, ct))
                 {
                     problems.Add(new("ownerRole", "Diese Rolle hast du nicht. Bitte eine deiner Rollen wählen."));
                 }
@@ -290,7 +290,7 @@ public static class TrainingEndpoints
         app.MapGet("/api/trainings/{id:guid}/document", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, ITrainingDocumentStorage storage, CancellationToken ct) =>
             {
                 var row = await db.TrainingCourses.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id, ct);
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 if (row?.DocumentId is not { } documentId || !(await MaintainsAsync(row, user, access, db, ct) || await db.TrainingAssignments.AnyAsync(a => a.CourseId == id && a.EmployeeId == me, ct)))
                 {
                     throw ApiException.NotFound("Die Unterlage wurde nicht gefunden.");
@@ -298,9 +298,7 @@ public static class TrainingEndpoints
 
                 var stream = storage.Open(documentId) ?? throw ApiException.NotFound("Die Unterlage wurde nicht gefunden.");
                 // never interpreted by the browser: shown as a PDF in the tab, nothing else
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 var name = row.DocumentName ?? "schulung.pdf";
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("inline") { FileNameStar = name, FileName = name }.ToString();
                 return Results.Stream(stream, "application/pdf");
@@ -324,7 +322,7 @@ public static class TrainingEndpoints
                 await MaintainedAsync(id, user, access, db, ct);
                 var kind = Check(request);
                 var now = clock.GetUtcNow();
-                var row = new TrainingQuestionRecord { CourseId = id, Text = request.Text!.Trim(), Kind = kind, IsActive = request.IsActive ?? true, CreatedAt = now, ChangedAt = now, ChangedBy = Me(user) };
+                var row = new TrainingQuestionRecord { CourseId = id, Text = request.Text!.Trim(), Kind = kind, IsActive = request.IsActive ?? true, CreatedAt = now, ChangedAt = now, ChangedBy = user.EmployeeIdOrEmpty() };
                 row.Options = Options(row.Id, request.Options!);
                 db.TrainingQuestions.Add(row);
                 await db.SaveChangesAsync(ct);
@@ -347,7 +345,7 @@ public static class TrainingEndpoints
                 row.Kind = kind;
                 row.IsActive = active;
                 row.ChangedAt = clock.GetUtcNow();
-                row.ChangedBy = Me(user);
+                row.ChangedBy = user.EmployeeIdOrEmpty();
                 db.TrainingOptions.RemoveRange(row.Options);
                 row.Options = Options(row.Id, request.Options!);
                 await db.SaveChangesAsync(ct);
@@ -365,7 +363,7 @@ public static class TrainingEndpoints
                     await EnsureCanTakeOutAsync(db, course, ct);
                     row.IsActive = false;
                     row.ChangedAt = clock.GetUtcNow();
-                    row.ChangedBy = Me(user);
+                    row.ChangedBy = user.EmployeeIdOrEmpty();
                     await db.SaveChangesAsync(ct);
                 }
 
@@ -403,7 +401,7 @@ public static class TrainingEndpoints
                     throw ApiException.Validation("storeIds", "Dieser Filiale ist keine Person als Hauptfiliale zugeordnet.");
                 }
 
-                var created = await service.AssignAsync(course, ids, QuizAssignmentReason.Manual, Me(user), ct);
+                var created = await service.AssignAsync(course, ids, QuizAssignmentReason.Manual, user.EmployeeIdOrEmpty(), ct);
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok(new TrainingAssignResultDto(created.Count, ids.Count - created.Count));
             })
@@ -422,28 +420,26 @@ public static class TrainingEndpoints
                 await MaintainedAsync(id, user, access, db, ct);
                 var signature = await db.TrainingSignatures.AsNoTracking().Where(s => s.CourseId == id && s.AssignmentId == assignmentId).OrderByDescending(s => s.SignedAt).FirstOrDefaultAsync(ct)
                     ?? throw ApiException.NotFound("Es gibt keine Unterschrift.");
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.File(signature.Png, "image/png");
             })
             .RequireAuthorization(create);
 
         // The proof as a file: who did the training and when (opens in Excel; cells that look like formulas are defused).
-        app.MapGet("/api/trainings/{id:guid}/participants.csv", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, TrainingService service, CancellationToken ct) =>
+        app.MapGet("/api/trainings/{id:guid}/participants.csv", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, TrainingService service, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var course = await ReadableAsync(id, user, access, db, ct);
                 var rows = await ParticipantsAsync(course, db, service.Today, ct);
                 var text = new StringBuilder("Name;Personalnummer;Zugewiesen am;Fällig am;Stand;Gelesen am;Unterschrieben am;Erledigt am;Ergebnis\r\n");
                 foreach (var p in rows)
                 {
-                    text.Append(string.Join(';', Cell(p.Name), Cell(p.PersonnelNumber), Cell(Day(p.AssignedAt)), Cell(p.DueOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)), Cell(StateText(p.State)), Cell(Day(p.ReadAt)), Cell(Day(p.SignedAt)), Cell(Day(p.CompletedAt)),
+                    text.Append(string.Join(';', Cell(p.Name), Cell(p.PersonnelNumber), Cell(Day(calendar, p.AssignedAt)), Cell(p.DueOn.ToString("dd.MM.yyyy", CultureInfo.InvariantCulture)), Cell(StateText(p.State)), Cell(Day(calendar, p.ReadAt)), Cell(Day(calendar, p.SignedAt)), Cell(Day(calendar, p.CompletedAt)),
                         Cell(p.LastAsked is { } asked ? $"{p.LastCorrect}/{asked}" : string.Empty))).Append("\r\n");
                 }
 
                 var fileName = $"{FileSafe(course.Name)}-nachweis.csv";
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = fileName, FileName = fileName }.ToString();
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.File([.. new UTF8Encoding(true).GetPreamble(), .. Encoding.UTF8.GetBytes(text.ToString())], "text/csv; charset=utf-8");
             })
             .RequireAuthorization();
@@ -454,7 +450,7 @@ public static class TrainingEndpoints
     {
         app.MapGet("/api/trainings/me", async (ClaimsPrincipal user, PortalDbContext db, TrainingService service, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var today = service.Today;
                 var assignments = await db.TrainingAssignments.AsNoTracking().Where(a => a.EmployeeId == me).ToListAsync(ct);
                 var courseIds = assignments.Select(a => a.CourseId).Distinct().ToList();
@@ -538,7 +534,7 @@ public static class TrainingEndpoints
                 }
 
                 // rotation: what the person saw most recently is out, what they saw long ago (or never) counts more
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var before = (await db.TrainingRuns.AsNoTracking().Where(r => r.EmployeeId == me && r.CourseId == course.Id && r.SubmittedAt != null).OrderByDescending(r => r.StartedAt).Select(r => r.Snapshot).ToListAsync(ct))
                     .Select(s => JsonSerializer.Deserialize<List<TrainingSnapshotQuestion>>(s, Json)!.Select(q => q.QuestionId).ToHashSet()).ToList();
                 var candidates = pool.Select(q =>
@@ -646,8 +642,6 @@ public static class TrainingEndpoints
     }
 
     // ------------------------------------------------------------------ helpers
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     private static bool Creates(ClaimsPrincipal user, ReportAccess access) => access.ReachOf(user, PortalPrivileges.TrainingCreate) is not null;
 
     private static bool ManagesAll(ClaimsPrincipal user, ReportAccess access) => access.ReachOf(user, PortalPrivileges.TrainingManageAll) is not null;
@@ -661,7 +655,7 @@ public static class TrainingEndpoints
 
     /// <summary>The team of a training: the people with the responsible role who may create trainings, and the administration.</summary>
     private static async Task<bool> MaintainsAsync(TrainingCourseRecord course, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct) =>
-        Creates(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(Me(user), db, ct)).Contains(course.OwnerRole));
+        Creates(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(user.EmployeeIdOrEmpty(), db, ct)).Contains(course.OwnerRole));
 
     private static bool CanReadResults(ClaimsPrincipal user, ReportAccess access) => access.ReachOf(user, PortalPrivileges.TrainingReadResults) is not null;
 
@@ -669,7 +663,7 @@ public static class TrainingEndpoints
     private static async Task<TrainingCourseRecord> ReadableAsync(Guid id, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, CancellationToken ct)
     {
         var row = await db.TrainingCourses.FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
-        if (await MaintainsAsync(row, user, access, db, ct) || (CanReadResults(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(Me(user), db, ct)).Contains(row.OwnerRole))))
+        if (await MaintainsAsync(row, user, access, db, ct) || (CanReadResults(user, access) && (ManagesAll(user, access) || (await RolesOfAsync(user.EmployeeIdOrEmpty(), db, ct)).Contains(row.OwnerRole))))
         {
             return row;
         }
@@ -770,7 +764,7 @@ public static class TrainingEndpoints
         _ => "offen",
     };
 
-    private static string Day(DateTimeOffset? moment) => moment is { } m ? m.ToLocalTime().ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : string.Empty;
+    private static string Day(PortalCalendar calendar, DateTimeOffset? moment) => moment is { } m ? calendar.ToLocal(m).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture) : string.Empty;
 
     /// <summary>One cell of the CSV: quoted when needed, and a text that Excel would run as a formula gets a quote in front.</summary>
     private static string Cell(string? value)
@@ -796,7 +790,7 @@ public static class TrainingEndpoints
 
     private static async Task<(TrainingAssignmentRecord Assignment, TrainingCourseRecord Course)> OwnOpenAsync(Guid id, ClaimsPrincipal user, PortalDbContext db, CancellationToken ct)
     {
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         var assignment = await db.TrainingAssignments.FirstOrDefaultAsync(a => a.Id == id && a.EmployeeId == me, ct) ?? throw ApiException.NotFound();
         var course = await db.TrainingCourses.AsNoTracking().FirstAsync(c => c.Id == assignment.CourseId, ct);
         if (assignment.State != QuizAssignmentState.Open || !course.IsActive)
@@ -809,7 +803,7 @@ public static class TrainingEndpoints
 
     private static async Task<(TrainingRunRecord Run, string CourseName)> OwnRunAsync(Guid id, ClaimsPrincipal user, PortalDbContext db, CancellationToken ct)
     {
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         var run = await db.TrainingRuns.FirstOrDefaultAsync(r => r.Id == id && r.EmployeeId == me, ct) ?? throw ApiException.NotFound();
         var name = await db.TrainingCourses.AsNoTracking().Where(c => c.Id == run.CourseId).Select(c => c.Name).FirstAsync(ct);
         return (run, name);

@@ -10,10 +10,11 @@ public class SessionServiceTests
     private readonly FakeTimeProvider _time = new(new DateTimeOffset(2028, 2, 29, 23, 0, 0, TimeSpan.Zero));
     private readonly FakeRefreshTokens _tokens = new();
     private readonly List<Person> _people = new World().People;
+    private readonly FakeAudit _audit = new();
     private bool _formerMayLogin;
 
     private SessionService Service() => new(_tokens, new FakeDirectory(_people) { FormerEmployeesMayLogin = _formerMayLogin }, _time, new LoginOptions { RefreshTokenLifetime = TimeSpan.FromDays(7) },
-        TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"), _audit);
 
     [Fact]
     public async Task Issued_token_is_stored_only_as_hash()
@@ -46,8 +47,24 @@ public class SessionServiceTests
         var reuse = await Service().RefreshAsync(first, CancellationToken.None);
 
         reuse.Status.ShouldBe(RefreshStatus.Rejected);
+        _audit.Events.ShouldBe([$"reused {Erika}"]);
         (await Service().RefreshAsync(second, CancellationToken.None)).Status.ShouldBe(RefreshStatus.Rejected);
         _tokens.Rows.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task Of_two_parallel_refreshes_with_the_same_token_only_one_wins_and_all_sessions_end()
+    {
+        var first = await Service().StartAsync(Erika, CancellationToken.None);
+        _tokens.LookupGate = new TaskCompletionSource();
+
+        var one = Service().RefreshAsync(first, CancellationToken.None);
+        var two = Service().RefreshAsync(first, CancellationToken.None);
+        _tokens.LookupGate.SetResult();
+        var results = await Task.WhenAll(one, two);
+
+        results.Count(r => r.Status == RefreshStatus.Refreshed).ShouldBe(1);
+        _tokens.Rows.ShouldBeEmpty(); // a token used twice ends every session, the winner's new one included
     }
 
     [Theory]

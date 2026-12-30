@@ -15,7 +15,7 @@ public static class WorkingTimeEndpoints
     public static WebApplication MapWorkingTimeEndpoints(this WebApplication app)
     {
         app.MapGet("/api/me/working-time", async (ClaimsPrincipal user, WorkingTimeService service, CancellationToken ct) =>
-                Endpoints.Me(user) is not { } me ? Results.Forbid() : await View(service, me, ct))
+                user.EmployeeId() is not { } me ? Results.Forbid() : await View(service, me, ct))
             .RequireAuthorization(AppPolicies.Privilege(WorkingTimePrivileges.ReadOwn));
 
         app.MapGet("/api/employees/{employeeId:guid}/working-time", async (Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, WorkingTimeService service, CancellationToken ct) =>
@@ -30,7 +30,7 @@ public static class WorkingTimeEndpoints
         app.MapPost("/api/employees/{employeeId:guid}/working-time/payout-at-exit", async (
                 Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, WorkingTimeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
+                if (user.EmployeeId() is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
                 {
                     return Results.Forbid();
                 }
@@ -43,7 +43,7 @@ public static class WorkingTimeEndpoints
         app.MapPost("/api/employees/{employeeId:guid}/working-time/month-closes", async (
                 Guid employeeId, CloseMonthRequest request, ClaimsPrincipal user, IAuthorizationService auth, WorkingTimeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
+                if (user.EmployeeId() is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
                 {
                     return Results.Forbid();
                 }
@@ -64,7 +64,7 @@ public static class WorkingTimeEndpoints
 
         app.MapPut("/api/working-time-rules", async (SetWorkingTimeRulesRequest request, ClaimsPrincipal user, WorkingTimeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor)
+                if (user.EmployeeId() is not { } actor)
                 {
                     return Results.Forbid();
                 }
@@ -82,7 +82,7 @@ public static class WorkingTimeEndpoints
         app.MapPut("/api/working-time-thresholds/{relationshipId:guid}", async (
                 Guid relationshipId, SetThresholdRequest request, ClaimsPrincipal user, WorkingTimeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor)
+                if (user.EmployeeId() is not { } actor)
                 {
                     return Results.Forbid();
                 }
@@ -97,7 +97,7 @@ public static class WorkingTimeEndpoints
         app.MapPost($"/api/employees/{{employeeId:guid}}/working-time/{path}", async (
                 Guid employeeId, BookHoursRequest request, ClaimsPrincipal user, IAuthorizationService auth, WorkingTimeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
+                if (user.EmployeeId() is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), WorkingTimePrivileges.Book))
                 {
                     return Results.Forbid();
                 }

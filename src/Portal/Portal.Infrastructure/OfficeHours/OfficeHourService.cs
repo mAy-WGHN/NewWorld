@@ -9,6 +9,7 @@ using Portal.Core.Logbook;
 using Portal.Core.OfficeHours;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.OfficeHours;
 
@@ -121,85 +122,65 @@ public sealed class OfficeHourService(PortalDbContext db, LogbookOptions options
 /// person who asked and the one who confirmed the day before (from 08:00 local time), and deletes old requests (90 days after the appointment).
 /// Logs counts and the type of an error only.
 /// </summary>
-public sealed partial class OfficeHourBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<OfficeHourBackgroundService> logger) : BackgroundService
+public sealed partial class OfficeHourBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<OfficeHourBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.office-hours";
     private static readonly TimeSpan TeamNotice = TimeSpan.FromHours(48);
     private static readonly TimeSpan Retention = TimeSpan.FromDays(90);
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Office hours";
 
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
+    protected override TimeSpan Period => Interval;
+
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        try
+        var db = services.GetRequiredService<PortalDbContext>();
+        var service = services.GetRequiredService<OfficeHourService>();
+        var notifier = services.GetRequiredService<OfficeHourNotifier>();
+        var now = Time.GetUtcNow();
+        var local = TimeZoneInfo.ConvertTime(now, service.Zone);
+        var sent = 0;
+
+        // unanswered requests: the team is told at the latest 48 hours before
+        var due = await db.OfficeHourRequests.Where(r => r.Status == OfficeHourRequestStatus.Requested && r.TeamReminderSentAt == null && r.SlotStart > now && r.SlotStart - TeamNotice <= now).ToListAsync(cancellationToken);
+        foreach (var request in due)
         {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
+            var department = await db.OfficeHourDepartments.FirstAsync(d => d.Id == request.DepartmentId, cancellationToken);
+            var topic = await db.OfficeHourTopics.FirstAsync(t => t.Id == request.TopicId, cancellationToken);
+            var present = await service.PresentAsync(department, topic, service.LocalDate(request.SlotStart), cancellationToken);
+            if (notifier.Send(OfficeHourNotifier.Unanswered, $"{request.Id}", present, request.Id, "/office-hours/team"))
             {
-                return;
+                request.TeamReminderSentAt = now;
+                sent++;
             }
+        }
 
-            await using var scope = scopes.CreateAsyncScope();
-            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
-            var service = scope.ServiceProvider.GetRequiredService<OfficeHourService>();
-            var notifier = scope.ServiceProvider.GetRequiredService<OfficeHourNotifier>();
-            var now = time.GetUtcNow();
-            var local = TimeZoneInfo.ConvertTime(now, service.Zone);
-            var sent = 0;
-
-            // unanswered requests: the team is told at the latest 48 hours before
-            var due = await db.OfficeHourRequests.Where(r => r.Status == OfficeHourRequestStatus.Requested && r.TeamReminderSentAt == null && r.SlotStart > now && r.SlotStart - TeamNotice <= now).ToListAsync(cancellationToken);
-            foreach (var request in due)
+        // the day before (from 08:00 local time): the person who asked and the one who confirmed
+        if (TimeOnly.FromDateTime(local.DateTime) >= new TimeOnly(8, 0))
+        {
+            var tomorrow = DateOnly.FromDateTime(local.DateTime).AddDays(1);
+            var confirmed = await db.OfficeHourRequests.Where(r => r.Status == OfficeHourRequestStatus.Confirmed && r.DayReminderSentAt == null && r.SlotStart > now && r.SlotStart <= now.AddDays(2)).ToListAsync(cancellationToken);
+            foreach (var request in confirmed.Where(r => service.LocalDate(r.SlotStart) <= tomorrow))
             {
-                var department = await db.OfficeHourDepartments.FirstAsync(d => d.Id == request.DepartmentId, cancellationToken);
-                var topic = await db.OfficeHourTopics.FirstAsync(t => t.Id == request.TopicId, cancellationToken);
-                var present = await service.PresentAsync(department, topic, service.LocalDate(request.SlotStart), cancellationToken);
-                if (notifier.Send(OfficeHourNotifier.Unanswered, $"{request.Id}", present, request.Id, "/office-hours/team"))
+                if (notifier.Send(OfficeHourNotifier.DayBefore, $"{request.Id}", [request.RequesterId, request.ConfirmedBy ?? Guid.Empty], request.Id, "/office-hours"))
                 {
-                    request.TeamReminderSentAt = now;
+                    request.DayReminderSentAt = now;
                     sent++;
                 }
             }
-
-            // the day before (from 08:00 local time): the person who asked and the one who confirmed
-            if (TimeOnly.FromDateTime(local.DateTime) >= new TimeOnly(8, 0))
-            {
-                var tomorrow = DateOnly.FromDateTime(local.DateTime).AddDays(1);
-                var confirmed = await db.OfficeHourRequests.Where(r => r.Status == OfficeHourRequestStatus.Confirmed && r.DayReminderSentAt == null && r.SlotStart > now && r.SlotStart <= now.AddDays(2)).ToListAsync(cancellationToken);
-                foreach (var request in confirmed.Where(r => service.LocalDate(r.SlotStart) <= tomorrow))
-                {
-                    if (notifier.Send(OfficeHourNotifier.DayBefore, $"{request.Id}", [request.RequesterId, request.ConfirmedBy ?? Guid.Empty], request.Id, "/office-hours"))
-                    {
-                        request.DayReminderSentAt = now;
-                        sent++;
-                    }
-                }
-            }
-
-            var old = await db.OfficeHourRequests.Where(r => r.SlotEnd < now - Retention).ExecuteDeleteAsync(cancellationToken);
-            await db.SaveChangesAsync(cancellationToken);
-            if (sent > 0 || old > 0)
-            {
-                LogRound(sent, old);
-            }
         }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+
+        var old = await db.OfficeHourRequests.Where(r => r.SlotEnd < now - Retention).ExecuteDeleteAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
+        if (sent > 0 || old > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRound(sent, old);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Office hours: {Sent} notifications sent, {Deleted} old requests deleted")]
     private partial void LogRound(int sent, int deleted);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Office hours failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

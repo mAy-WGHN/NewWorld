@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Shared.Infrastructure.Persistence;
 using Workforce.Core.Certificates;
 using Workforce.Infrastructure.Absences;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Workforce.Infrastructure.Certificates;
 
@@ -14,49 +15,30 @@ namespace Workforce.Infrastructure.Certificates;
 /// Logs counts and the type of an error only, never content.
 /// </summary>
 public sealed partial class CertificateMaintenanceService(
-    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<CertificateMaintenanceService> logger) : BackgroundService
+    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<CertificateMaintenanceService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "workforce.certificate-maintenance";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override string Work => "Certificate maintenance";
+
+    protected override TimeSpan Period => Interval;
+
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
+        var service = services.GetRequiredService<CertificateService>();
+        var uow = services.GetRequiredService<WorkforceUnitOfWork>();
+        var reminders = await uow.RunAsync(() => service.SendRemindersAsync(cancellationToken), _ => true, cancellationToken);
+        var purged = await uow.RunAsync(() => service.PurgeExpiredAsync(cancellationToken), _ => true, cancellationToken);
+        var (rotated, remaining) = await service.RotateKeysAsync(cancellationToken);
+        if (rotated > 0 || remaining > 0)
         {
-            await RunOnceAsync(stoppingToken);
+            LogRotation(rotated, remaining);
         }
-    }
 
-    /// <summary>One round: reminders, then retention. Errors are logged and do not stop the service.</summary>
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                LogSkipped();
-                return;
-            }
-
-            await using var scope = scopes.CreateAsyncScope();
-            var service = scope.ServiceProvider.GetRequiredService<CertificateService>();
-            var uow = scope.ServiceProvider.GetRequiredService<WorkforceUnitOfWork>();
-            var reminders = await uow.RunAsync(() => service.SendRemindersAsync(cancellationToken), _ => true, cancellationToken);
-            var purged = await uow.RunAsync(() => service.PurgeExpiredAsync(cancellationToken), _ => true, cancellationToken);
-            var (rotated, remaining) = await service.RotateKeysAsync(cancellationToken);
-            if (rotated > 0 || remaining > 0)
-            {
-                LogRotation(rotated, remaining);
-            }
-
-            LogRound(reminders, purged);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogFailed(ex.GetType().Name);
-        }
+        LogRound(reminders, purged);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Certificates: {Reminders} reminders created, {Purged} files deleted")]
@@ -64,10 +46,4 @@ public sealed partial class CertificateMaintenanceService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Certificate key rotation: {Rotated} files encrypted anew, {Remaining} still under an older key (remove the older keys when this is 0)")]
     private partial void LogRotation(int rotated, int remaining);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Certificate maintenance: another instance is running it, round skipped")]
-    private partial void LogSkipped();
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Certificate maintenance failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

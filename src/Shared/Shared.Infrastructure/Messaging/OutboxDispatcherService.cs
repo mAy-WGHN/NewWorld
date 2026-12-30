@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Shared.Infrastructure.Messaging;
 
@@ -12,7 +13,9 @@ public sealed partial class OutboxDispatcherService<TContext>(
     MessagingOptions options,
     ILogger<OutboxDispatcherService<TContext>> logger) : BackgroundService where TContext : DbContext
 {
+    private static readonly TimeSpan BacklogCheckInterval = TimeSpan.FromMinutes(1);
     private DateTimeOffset _nextCleanup = DateTimeOffset.MinValue;
+    private DateTimeOffset _nextBacklogCheck = DateTimeOffset.MinValue;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -26,7 +29,7 @@ public sealed partial class OutboxDispatcherService<TContext>(
             catch (Exception ex) when (ex is not OperationCanceledException)
 #pragma warning restore CA1031
             {
-                LogIterationFailed(ex.GetType().Name);
+                LogIterationFailed(ExceptionDetails.Describe(ex));
             }
 
             await Task.Delay(options.PollInterval, time, stoppingToken).ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
@@ -36,7 +39,13 @@ public sealed partial class OutboxDispatcherService<TContext>(
     internal async Task RunOnceAsync(CancellationToken cancellationToken)
     {
         await using var scope = scopes.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<OutboxDispatcher<TContext>>().DispatchPendingAsync(cancellationToken);
+        var dispatcher = scope.ServiceProvider.GetRequiredService<OutboxDispatcher<TContext>>();
+        await dispatcher.DispatchPendingAsync(cancellationToken);
+        if (time.GetUtcNow() >= _nextBacklogCheck)
+        {
+            await dispatcher.ReportBacklogAsync(cancellationToken);
+            _nextBacklogCheck = time.GetUtcNow() + BacklogCheckInterval;
+        }
 
         if (time.GetUtcNow() >= _nextCleanup)
         {

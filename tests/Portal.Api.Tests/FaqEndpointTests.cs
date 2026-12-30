@@ -241,6 +241,8 @@ public sealed class FaqEndpointTests(PostgresFixture postgres) : IClassFixture<P
         using var view = await api.SendAsync(HttpMethod.Get, $"/api/faqs/images/{token}", person: null);
         view.StatusCode.ShouldBe(HttpStatusCode.OK);
         view.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
+        view.Headers.GetValues("X-Content-Type-Options").ShouldContain("nosniff");
+        view.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("sandbox");
         (await view.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
         Directory.GetFiles(api.ImageFolder).Select(Path.GetFileName).ShouldBe([$"{token}.png"]); // only under the random id
     }

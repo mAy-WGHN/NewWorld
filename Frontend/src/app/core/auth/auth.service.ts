@@ -60,6 +60,11 @@ export class AuthService {
     return this.accessToken();
   }
 
+  /** Whether a refresh token is still there: after a failed refresh it says that the session is not over, only not renewed. */
+  get canRefresh(): boolean {
+    return this.readRefreshToken() !== null;
+  }
+
   /** Takes a new access token (e.g. the one that carries the second factor); the refresh token stays as it is. */
   acceptAccessToken(token: string): void {
     this.accessToken.set(token);

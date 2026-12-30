@@ -40,6 +40,7 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddScoped<Logbook.LogbookStructureStore>();
         services.AddScoped<Logbook.LogbookTemplateStore>();
         services.AddSingleton(configuration.GetSection(Portal.Core.Logbook.LogbookOptions.ConfigurationSection).Get<Portal.Core.Logbook.LogbookOptions>() ?? new Portal.Core.Logbook.LogbookOptions());
+        services.AddSingleton<Portal.Core.PortalCalendar>();
         services.AddScoped<Logbook.LogbookReportService>();
         services.AddScoped<Logbook.LogbookReviewService>();
         services.AddScoped<Logbook.LogbookNotifier>();
@@ -122,6 +123,7 @@ public static class InfrastructureServiceCollectionExtensions
             MessageSource.Subscription(MessagingNames.For(typeof(EmployeeLeft)), "portal"));
         services.AddMessageHandler<PortalDbContext, StoreChanged, StoreChangedHandler>(
             MessageSource.Subscription(MessagingNames.For(typeof(StoreChanged)), "portal"));
+        services.AddPersonDataErasers();
         services.AddMessageHandler<PortalDbContext, EmployeeDataErasureRequested, EmployeeDataErasureRequestedHandler>(
             MessageSource.Subscription(MessagingNames.For(typeof(EmployeeDataErasureRequested)), "portal"));
         services.AddMessageHandler<PortalDbContext, EmployeeAvailabilityChanged, EmployeeAvailabilityChangedHandler>(

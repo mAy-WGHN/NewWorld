@@ -70,7 +70,7 @@ public static class StoreCheckEndpoints
 
     public static WebApplication MapStoreCheckEndpoints(this WebApplication app)
     {
-        app.MapGet("/api/store-checks/form", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-checks/form", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.StoreCheckSubmit);
                 if (reach is null && access.ReachOf(user, PortalPrivileges.StoreCheckRead) is null)
@@ -91,7 +91,7 @@ public static class StoreCheckEndpoints
 
                 var list = await stores.OrderBy(s => s.StoreNumber).Select(s => new StoreCheckStoreDto(s.StoreId, s.StoreNumber, s.Name)).ToListAsync(ct);
                 var template = await CurrentTemplateAsync(db, ct);
-                return Answer.Ok(new StoreCheckFormDto(Today(options, clock), list, template.Sections, StoreCheckCatalog.Figures));
+                return Answer.Ok(new StoreCheckFormDto(calendar.Today, list, template.Sections, StoreCheckCatalog.Figures));
             })
             .RequireAuthorization();
 
@@ -119,7 +119,7 @@ public static class StoreCheckEndpoints
             })
             .RequireAuthorization();
 
-        app.MapPost("/api/store-checks", async (CreateStoreCheckRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/store-checks", async (CreateStoreCheckRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var type = StoreCheckRules.ParseType(request.Type);
                 var validator = new Validator();
@@ -128,7 +128,7 @@ public static class StoreCheckEndpoints
                     validator.Add("storeId", Validator.Required);
                 }
 
-                CheckTypeAndDate(validator, type, request.VisitDate, Today(options, clock));
+                CheckTypeAndDate(validator, type, request.VisitDate, calendar.Today);
                 var reach = access.ReachOf(user, PortalPrivileges.StoreCheckSubmit) ?? throw Forbidden("create");
                 validator.ThrowIfInvalid();
 
@@ -144,7 +144,7 @@ public static class StoreCheckEndpoints
                 }
 
                 var template = await CurrentTemplateAsync(db, ct);
-                var check = new StoreCheckRecord { StoreId = storeId, TemplateVersion = template.Version, Type = type, VisitDate = request.VisitDate!.Value, AuditorId = Me(user), CreatedAt = clock.GetUtcNow() };
+                var check = new StoreCheckRecord { StoreId = storeId, TemplateVersion = template.Version, Type = type, VisitDate = request.VisitDate!.Value, AuditorId = user.EmployeeIdOrEmpty(), CreatedAt = clock.GetUtcNow() };
                 db.StoreChecks.Add(check);
                 await db.SaveChangesAsync(ct);
                 return Answer.Created(await ToDtoAsync(check, user, access, db, ct));
@@ -155,13 +155,13 @@ public static class StoreCheckEndpoints
                 Answer.Ok(await ToDtoAsync(await FindAsync(id, user, access, db, ct), user, access, db, ct)))
             .RequireAuthorization();
 
-        app.MapPut("/api/store-checks/{id:guid}", async (Guid id, SaveStoreCheckRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapPut("/api/store-checks/{id:guid}", async (Guid id, SaveStoreCheckRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var check = await FindDraftAsync(id, user, access, db, ct);
                 EnsureVersion(check, request.Version);
                 var type = StoreCheckRules.ParseType(request.Type);
                 var validator = new Validator();
-                CheckTypeAndDate(validator, type, request.VisitDate, Today(options, clock));
+                CheckTypeAndDate(validator, type, request.VisitDate, calendar.Today);
                 var template = (await TemplatesAsync(db, [check.TemplateVersion], ct))[check.TemplateVersion];
                 foreach (var problem in request.Content is null ? [new("content", Validator.Required)] : StoreCheckRules.Validate(request.Content, template))
                 {
@@ -239,7 +239,7 @@ public static class StoreCheckEndpoints
                 }
 
                 validator.ThrowIfInvalid();
-                var record = new StoreCheckTemplateRecord { Version = current.Version + 1, SectionsJson = JsonSerializer.Serialize(sections, ContentJson), CreatedAt = clock.GetUtcNow(), CreatedBy = Me(user) };
+                var record = new StoreCheckTemplateRecord { Version = current.Version + 1, SectionsJson = JsonSerializer.Serialize(sections, ContentJson), CreatedAt = clock.GetUtcNow(), CreatedBy = user.EmployeeIdOrEmpty() };
                 db.StoreCheckTemplates.Add(record);
                 try
                 {
@@ -259,7 +259,7 @@ public static class StoreCheckEndpoints
 
     private static void MapStatistics(WebApplication app)
     {
-        app.MapGet("/api/store-checks/statistics", async (DateOnly? from, DateOnly? to, Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-checks/statistics", async (DateOnly? from, DateOnly? to, Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.StoreCheckReadStatistics) ?? throw Forbidden("read");
                 if (storeId is { } one && !reach.Unrestricted && !reach.StoreIds.Contains(one))
@@ -267,7 +267,7 @@ public static class StoreCheckEndpoints
                     throw Forbidden("read");
                 }
 
-                var (since, until) = StoreCheckStatistics.Range(from, to, Today(options, clock));
+                var (since, until) = StoreCheckStatistics.Range(from, to, calendar.Today);
                 if (since > until)
                 {
                     throw ApiException.Validation("from", "Der Zeitraum beginnt nach seinem Ende.");
@@ -340,7 +340,7 @@ public static class StoreCheckEndpoints
                 var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
                 var extension = FaqImageFormat.DetectExtension(header.AsSpan(0, read)) ?? throw ApiException.Validation("file", "Nur PNG-, JPEG- oder WebP-Bilder sind erlaubt.");
                 stream.Position = 0;
-                var photo = new StoreCheckPhotoRecord { CheckId = check.Id, ItemKey = itemKey, Extension = extension, UploadedBy = Me(user), UploadedAt = clock.GetUtcNow() };
+                var photo = new StoreCheckPhotoRecord { CheckId = check.Id, ItemKey = itemKey, Extension = extension, UploadedBy = user.EmployeeIdOrEmpty(), UploadedAt = clock.GetUtcNow() };
                 await storage.SaveAsync(photo.Id, extension, stream, ct);
                 db.StoreCheckPhotos.Add(photo);
                 await db.SaveChangesAsync(ct);
@@ -353,9 +353,7 @@ public static class StoreCheckEndpoints
                 await FindAsync(id, user, access, db, ct);
                 var photo = await db.StoreCheckPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == photoId && p.CheckId == id, ct) ?? throw ApiException.NotFound();
                 var stream = storage.Open(photo.Id, photo.Extension) ?? throw ApiException.NotFound();
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.Stream(stream, FaqImageFormat.ContentType(photo.Extension));
             })
             .RequireAuthorization();
@@ -429,7 +427,7 @@ public static class StoreCheckEndpoints
             return null;
         }
 
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         var ownAll = submit is { Unrestricted: true };
         var readAll = read is { Unrestricted: true };
         var ownStores = submit?.StoreIds.ToArray() ?? [];
@@ -459,7 +457,7 @@ public static class StoreCheckEndpoints
     }
 
     private static bool IsOwn(StoreCheckRecord check, ClaimsPrincipal user, ReportAccess access) =>
-        check.AuditorId == Me(user)
+        check.AuditorId == user.EmployeeIdOrEmpty()
         && access.ReachOf(user, PortalPrivileges.StoreCheckSubmit) is { } reach
         && (reach.Unrestricted || reach.StoreIds.Contains(check.StoreId));
 
@@ -523,10 +521,6 @@ public static class StoreCheckEndpoints
     private static StoreCheckContent Read(StoreCheckRecord check) => JsonSerializer.Deserialize<StoreCheckContent>(check.ContentJson, ContentJson) ?? new();
 
     private static string Status(StoreCheckRecord check) => check.CompletedAt is null ? "draft" : "completed";
-
-    private static DateOnly Today(LogbookOptions options, TimeProvider clock) => ChangeCountRules.DayOf(clock.GetUtcNow(), options.Zone);
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static ApiException Forbidden(string action) => new(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message(action));
 }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Workforce.Contracts;
 using Workforce.Core.Absences;
 using Workforce.Core.Certificates;
+using Microsoft.Extensions.Logging;
 
 namespace Workforce.Infrastructure.Certificates;
 
@@ -37,7 +38,7 @@ public sealed class CertificateReminderSettingsRecord
 /// Files to delete once the unit of work has been saved. Deleting before would lose the file if the save failed; deleting never would
 /// leave files behind. What this misses (a crash in between) the orphan sweep of the maintenance service removes.
 /// </summary>
-public sealed class CertificateFileCleanup(ICertificateFileStorage storage)
+public sealed partial class CertificateFileCleanup(ICertificateFileStorage storage, ILogger<CertificateFileCleanup> logger)
 {
     private readonly List<Guid> _pending = [];
 
@@ -55,15 +56,16 @@ public sealed class CertificateFileCleanup(ICertificateFileStorage storage)
             {
                 await storage.DeleteAsync(storageId, cancellationToken);
             }
-            catch (IOException)
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // left for the orphan sweep; nothing to log that is not already an operational concern
-            }
-            catch (UnauthorizedAccessException)
-            {
+                // left for the orphan sweep; logged because a health document that stays on disk has to be noticed
+                LogNotDeleted(storageId, ex.GetType().Name);
             }
         }
     }
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Certificate file {StorageId} could not be deleted ({ErrorType})")]
+    private partial void LogNotDeleted(Guid storageId, string errorType);
 }
 
 /// <summary>

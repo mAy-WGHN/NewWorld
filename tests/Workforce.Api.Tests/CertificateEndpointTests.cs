@@ -319,6 +319,53 @@ public sealed class CertificateEndpointTests(PostgresFixture postgres) : IClassF
     }
 
     [Fact]
+    public async Task Two_decisions_at_the_same_time_cannot_both_count()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await ReportedAsync(api);
+        var document = await api.UploadOkAsync(Own(absence.Id), Erika, Pdf, "2026-10-23", "2026-10-25");
+        var url = $"{Docs(absence.Id)}/{document.Id}";
+        await using var held = await HeldLock.AcquireAsync(api.ConnectionString, BitConverter.ToInt64(Erika.ToByteArray(), 0));
+
+        var verify = api.SendAsync(HttpMethod.Post, $"{url}/verify", Hanna);
+        await held.WaitForQueueAsync(1);
+        var reject = api.SendAsync(HttpMethod.Post, $"{url}/reject", Hanna, new { reason = "Unreadable" });
+        await held.WaitForQueueAsync(2);
+        var withdraw = api.SendAsync(HttpMethod.Delete, url, Erika);
+        await held.WaitForQueueAsync(3);
+        await held.ReleaseAsync();
+
+        using var verified = await verify;
+        using var rejected = await reject;
+        using var withdrawn = await withdraw;
+        verified.StatusCode.ShouldBe(HttpStatusCode.OK);
+        rejected.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        withdrawn.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.GetAsync<List<AbsenceDto>>("/api/me/absences", Erika)).Single().CertificateStatus.ShouldBe("Verified");
+    }
+
+    [Fact]
+    public async Task An_eAU_confirmation_that_overlaps_a_paper_upload_does_not_count()
+    {
+        await using var api = await StartAsync(postgres);
+        var absence = await ReportedAsync(api);
+        (await api.SendAsync(HttpMethod.Put, $"/api/me/absences/{absence.Id}/electronic-certificate", Erika, new { electronic = true })).EnsureSuccessStatusCode();
+        await using var held = await HeldLock.AcquireAsync(api.ConnectionString, BitConverter.ToInt64(Erika.ToByteArray(), 0));
+
+        var upload = api.UploadCertificateAsync(Own(absence.Id), Erika, Pdf, "2026-10-23", "2026-10-25");
+        await held.WaitForQueueAsync(1);
+        var confirm = api.SendAsync(HttpMethod.Post, $"/api/absences/{absence.Id}/electronic-certificate/verify", Hanna);
+        await held.WaitForQueueAsync(2);
+        await held.ReleaseAsync();
+
+        using var uploaded = await upload;
+        using var confirmed = await confirm;
+        uploaded.IsSuccessStatusCode.ShouldBeTrue();
+        confirmed.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.GetAsync<List<AbsenceDto>>("/api/me/absences", Erika)).Single().CertificateStatus.ShouldBe("Submitted");
+    }
+
+    [Fact]
     public async Task HR_rejects_with_a_reason_the_file_stays_and_the_person_is_asked_to_upload_again()
     {
         await using var api = await StartAsync(postgres);

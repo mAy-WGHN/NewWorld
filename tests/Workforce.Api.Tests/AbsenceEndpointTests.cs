@@ -354,6 +354,27 @@ public sealed class AbsenceEndpointTests(PostgresFixture postgres) : IClassFixtu
     }
 
     [Fact]
+    public async Task An_approval_that_overlaps_a_withdrawal_does_not_bring_the_vacation_back()
+    {
+        await using var api = await StartAsync(postgres);
+        await api.SetEntitlementAsync(Erika, 2026, 10);
+        var request = await api.PostAbsenceAsync("/api/me/absences/vacation", Erika, new RequestVacationRequest(new DateOnly(2026, 11, 2), new DateOnly(2026, 11, 3)));
+        await using var held = await HeldLock.AcquireAsync(api.ConnectionString, BitConverter.ToInt64(Erika.ToByteArray(), 0));
+
+        var withdraw = api.SendAsync(HttpMethod.Post, $"/api/me/absences/{request.Id}/withdraw", Erika);
+        await held.WaitForQueueAsync(1);
+        var approve = api.SendAsync(HttpMethod.Post, $"/api/absences/{request.Id}/approve", Max);
+        await held.WaitForQueueAsync(2);
+        await held.ReleaseAsync();
+
+        using var withdrawn = await withdraw;
+        using var approved = await approve;
+        withdrawn.StatusCode.ShouldBe(HttpStatusCode.OK);
+        approved.StatusCode.ShouldBe(HttpStatusCode.Conflict);
+        (await api.GetAsync<List<AbsenceDto>>("/api/me/absences", Erika)).Single().Status.ShouldBe("Withdrawn");
+    }
+
+    [Fact]
     public async Task Someone_elses_absence_cannot_be_withdrawn_and_looks_missing()
     {
         await using var api = await StartAsync(postgres);

@@ -24,7 +24,10 @@ public interface IPeopleDirectory
 /// <summary>Absences and approvals of the service. Changes are saved by the caller (one unit of work with the outbox).</summary>
 public interface IAbsenceStore
 {
-    /// <summary>Serialises changes per person (two parallel requests must not both pass the overlap or balance check).</summary>
+    /// <summary>
+    /// Serialises changes per person (two parallel requests must not both pass the overlap or balance check). Absences of the person that were
+    /// read before are up to date afterwards, so check the state of an absence only after the lock.
+    /// </summary>
     Task LockEmployeeAsync(Guid employeeId, CancellationToken cancellationToken);
 
     Task<IReadOnlyList<Absence>> ForEmployeeAsync(Guid employeeId, CancellationToken cancellationToken);

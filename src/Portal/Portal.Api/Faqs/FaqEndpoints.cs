@@ -219,9 +219,7 @@ public static class FaqEndpoints
                 var stream = storage.Open(attachment.Id, attachment.Extension) ?? throw ApiException.NotFound(AttachmentNotFound);
                 var contentType = FaqAttachmentFormat.ContentType(attachment.Extension);
                 // Never interpreted by the browser; images and PDF open in the tab, Office documents are downloaded.
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 var inline = FaqAttachmentFormat.IsImage(attachment.Extension) || attachment.Extension == "pdf";
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue(inline ? "inline" : "attachment") { FileNameStar = attachment.FileName, FileName = attachment.FileName }.ToString();
                 return Results.Stream(stream, contentType);
@@ -269,10 +267,11 @@ public static class FaqEndpoints
             .RequireAuthorization(AppPolicies.Privilege(PortalPrivileges.FaqCreate));
 
         // Public: the random id is the only access control.
-        app.MapGet("/api/faqs/images/{id:guid}", async (Guid id, PortalDbContext db, IFaqImageStorage storage, CancellationToken ct) =>
+        app.MapGet("/api/faqs/images/{id:guid}", async (Guid id, PortalDbContext db, IFaqImageStorage storage, HttpContext http, CancellationToken ct) =>
             {
                 var image = await db.FaqImages.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct) ?? throw ApiException.NotFound(ImageNotFound);
                 var stream = storage.Open(image.Id, image.Extension) ?? throw ApiException.NotFound(ImageNotFound);
+                http.Response.Harden();
                 return Results.Stream(stream, FaqImageFormat.ContentType(image.Extension));
             })
             .AllowAnonymous();

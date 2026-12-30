@@ -56,7 +56,7 @@ public static class LogbookStructureEndpoints
 
         app.MapGet("/api/logbook/me", async (ClaimsPrincipal user, LogbookStructureStore store, PortalDbContext db, CancellationToken ct) =>
             {
-                if (!Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var me))
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }

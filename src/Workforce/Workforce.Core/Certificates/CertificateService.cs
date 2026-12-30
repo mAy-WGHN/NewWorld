@@ -54,6 +54,7 @@ public sealed class CertificateService(
             return CertificateResult.Fail(AbsenceError.NotFound);
         }
 
+        await absences.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
         if (absence is not { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported })
         {
             return CertificateResult.Fail(AbsenceError.InvalidState);
@@ -82,7 +83,6 @@ public sealed class CertificateService(
             return CertificateResult.Fail(AbsenceError.UnsupportedFileType);
         }
 
-        await absences.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
         var existing = await certificates.ForAbsenceAsync(absenceId, cancellationToken);
         if (existing.Count(d => d.State != CertificateDocumentState.Rejected) >= limits.MaxDocumentsPerAbsence)
         {
@@ -133,7 +133,7 @@ public sealed class CertificateService(
     /// <summary>HR confirms that a valid certificate was uploaded. Nobody reviews a document about themselves.</summary>
     public async Task<CertificateResult> VerifyAsync(Guid documentId, Guid reviewerId, CancellationToken cancellationToken)
     {
-        if (await certificates.GetAsync(documentId, cancellationToken) is not { } document)
+        if (await LockedDocumentAsync(documentId, cancellationToken) is not { } document)
         {
             return CertificateResult.Fail(AbsenceError.NotFound);
         }
@@ -168,7 +168,7 @@ public sealed class CertificateService(
             return CertificateResult.Fail(AbsenceError.InvalidState);
         }
 
-        if (await certificates.GetAsync(documentId, cancellationToken) is not { } document)
+        if (await LockedDocumentAsync(documentId, cancellationToken) is not { } document)
         {
             return CertificateResult.Fail(AbsenceError.NotFound);
         }
@@ -241,10 +241,24 @@ public sealed class CertificateService(
             return (AbsenceError.NotFound, null);
         }
 
+        await absences.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
+
         // Unlike an uploaded file, the eAU is only looked up in DATEV: HR may confirm their own (a sick head of HR has nobody else).
         return absence is { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported, ElectronicCertificate: true, CertificateStatus: CertificateStatus.ElectronicPending }
             ? (AbsenceError.None, absence)
             : (AbsenceError.InvalidState, null);
+    }
+
+    /// <summary>The document as it is once the lock of its person is held, so that parallel decisions cannot overwrite each other.</summary>
+    private async Task<CertificateDocument?> LockedDocumentAsync(Guid documentId, CancellationToken cancellationToken)
+    {
+        if (await certificates.GetAsync(documentId, cancellationToken) is not { } document)
+        {
+            return null;
+        }
+
+        await absences.LockEmployeeAsync(document.EmployeeId, cancellationToken);
+        return await certificates.GetAsync(documentId, cancellationToken);
     }
 
     // ------------------------------------------------------------------ deleting
@@ -257,7 +271,7 @@ public sealed class CertificateService(
     /// </summary>
     public async Task<CertificateResult> DeleteAsync(Guid documentId, Guid actorId, bool actorMayDelete, CancellationToken cancellationToken)
     {
-        if (await certificates.GetAsync(documentId, cancellationToken) is not { } document || (document.UploadedBy != actorId && !actorMayDelete))
+        if (await LockedDocumentAsync(documentId, cancellationToken) is not { } document || (document.UploadedBy != actorId && !actorMayDelete))
         {
             return CertificateResult.Fail(AbsenceError.NotFound);
         }

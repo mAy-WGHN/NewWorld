@@ -30,7 +30,7 @@ Beim Ladenschluss führt ein Wizard die Person Schritt für Schritt durch die Au
 
 1. Person öffnet „Ladenschluss“, wählt die Filiale (Hauptfiliale voreingestellt) und startet oder setzt den heutigen Lauf fort. Hat die Filiale keine Module, geht es nicht (Hinweis).
 2. Der Wizard zeigt die Module in Reihenfolge mit Fortschritt. Häkchen werden sofort gespeichert; Abbrechen und Fortsetzen (auch durch eine andere Person) ist möglich.
-3. „Abschließen“ prüft im Dienst: alle Punkte gehakt, alle eingebetteten Module erledigt. Danach ist der Lauf schreibgeschützt; ein zweiter Lauf am selben Tag entsteht nicht.
+3. „Abschließen“ prüft im Dienst: alle Punkte gehakt, alle eingebetteten Module erledigt. Danach ist der Lauf schreibgeschützt; ein zweiter Lauf am selben Tag entsteht nicht. Die eingebetteten Zählungen (Wechselgeld, Losbestand, Geldzählung) nimmt nur der **heutige** Lauf an (`409`), weil sie auf den heutigen Tag gebucht werden; Häkchen, Unterschrift und Abschluss bleiben bei einem älteren Lauf möglich, damit ein Ladenschluss nach Mitternacht fertig werden kann.
 
 ## Eingebettete Module
 

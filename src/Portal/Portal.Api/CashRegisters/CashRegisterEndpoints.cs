@@ -120,7 +120,7 @@ public static class CashRegisterEndpoints
             {
                 var row = await FindAsync(db, id, access.ReachOf(user, PortalPrivileges.CashRegisterRecord), "update", ct);
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var form = await TakeFormAsync(db, request.PhotoId, request.SealedBy, me, now, ct);
                 row.SetSealed(true, now, me, form.PhotoId, form.SealedBy); // also when it is sealed already: a renewed seal is a step of its own
                 db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Sealed, now, me, form));
@@ -137,8 +137,8 @@ public static class CashRegisterEndpoints
                 if (row.IsSealed)
                 {
                     var now = clock.GetUtcNow();
-                    row.SetSealed(false, now, Me(user));
-                    db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Unsealed, now, Me(user)));
+                    row.SetSealed(false, now, user.EmployeeIdOrEmpty());
+                    db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Unsealed, now, user.EmployeeIdOrEmpty()));
                     await db.SaveChangesAsync(ct);
                 }
 
@@ -209,7 +209,7 @@ public static class CashRegisterEndpoints
                 }
 
                 validator.ThrowIfInvalid();
-                return Answer.Ok(ToDto(await service.SaveSettingsAsync(new CashRegisterReminderSettings(request.Enabled!.Value, time), Me(user), ct)));
+                return Answer.Ok(ToDto(await service.SaveSettingsAsync(new CashRegisterReminderSettings(request.Enabled!.Value, time), user.EmployeeIdOrEmpty(), ct)));
             })
             .RequireAuthorization(manage);
 
@@ -241,7 +241,7 @@ public static class CashRegisterEndpoints
                     ?? throw ApiException.Validation("file", "Nur PNG-, JPEG- oder WebP-Bilder sind erlaubt.");
                 stream.Position = 0;
 
-                var photo = new CashRegisterPhotoRecord { Extension = extension, UploadedBy = Me(user), UploadedAt = clock.GetUtcNow() };
+                var photo = new CashRegisterPhotoRecord { Extension = extension, UploadedBy = user.EmployeeIdOrEmpty(), UploadedAt = clock.GetUtcNow() };
                 await storage.SaveAsync(photo.Id, extension, stream, ct);
                 db.CashRegisterPhotos.Add(photo);
                 await db.SaveChangesAsync(ct);
@@ -249,7 +249,7 @@ public static class CashRegisterEndpoints
             })
             .RequireAuthorization(record);
 
-        app.MapGet("/api/cash-registers/photos/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, ICashRegisterPhotoStorage storage, CancellationToken ct) =>
+        app.MapGet("/api/cash-registers/photos/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, ICashRegisterPhotoStorage storage, HttpContext http, CancellationToken ct) =>
             {
                 var photo = await db.CashRegisterPhotos.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound();
                 var storeId = await db.CashRegisterEvents.AsNoTracking().Where(e => e.PhotoId == id).Select(e => (Guid?)e.StoreId).FirstOrDefaultAsync(ct);
@@ -261,12 +261,13 @@ public static class CashRegisterEndpoints
                         throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
                     }
                 }
-                else if (photo.UploadedBy != Me(user))
+                else if (photo.UploadedBy != user.EmployeeIdOrEmpty())
                 {
                     throw ApiException.NotFound(); // not used yet: private to who uploaded it
                 }
 
                 var stream = storage.Open(photo.Id, photo.Extension) ?? throw ApiException.NotFound();
+                http.Response.HardenPrivate();
                 return Results.Stream(stream, FaqImageFormat.ContentType(photo.Extension));
             })
             .RequireAuthorization();
@@ -286,7 +287,7 @@ public static class CashRegisterEndpoints
             return own;
         }
 
-        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), Me(user));
+        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), user.EmployeeIdOrEmpty());
         if (own is null && district.Count == 0)
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
@@ -294,9 +295,6 @@ public static class CashRegisterEndpoints
 
         return PrivilegeReach.Stores((own?.StoreIds ?? new HashSet<Guid>()).Concat(district), own?.EmployeeIds ?? new HashSet<Guid>());
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
 
     /// <summary>What a seal needs from its form, checked: the photo (uploaded by this person, not used yet) and the person who attached the seal (known).</summary>
     private readonly record struct SealForm(Guid PhotoId, Guid SealedBy);

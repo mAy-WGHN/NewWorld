@@ -1,3 +1,5 @@
+using Portal.Infrastructure.Files;
+using Portal.Core;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.EntityFrameworkCore;
@@ -10,35 +12,20 @@ using Portal.Core.Trainings;
 using Portal.Infrastructure.Quiz;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.Trainings;
 
 /// <summary>PDF files as files in one folder (<c>Portal:Trainings:DocumentPath</c>, outside the application folder), named by the random id.</summary>
 public sealed class FileSystemTrainingDocumentStorage(string root) : ITrainingDocumentStorage
 {
-    private string PathFor(Guid id) => Path.Combine(root, $"{id}.pdf");
+    private readonly FileFolder _folder = new(root);
 
-    public async Task SaveAsync(Guid id, Stream content, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(root);
-        await using var target = File.Create(PathFor(id));
-        await content.CopyToAsync(target, cancellationToken);
-    }
+    public Task SaveAsync(Guid id, Stream content, CancellationToken cancellationToken) => _folder.SaveAsync(id, "pdf", content, cancellationToken);
 
-    public Stream? Open(Guid id)
-    {
-        var path = PathFor(id);
-        return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
-    }
+    public Stream? Open(Guid id) => _folder.Open(id, "pdf");
 
-    public void Delete(Guid id)
-    {
-        var path = PathFor(id);
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
-    }
+    public void Delete(Guid id) => _folder.Delete(id, "pdf");
 }
 
 /// <summary>
@@ -75,11 +62,11 @@ public sealed class TrainingNotifier(Outbox<PortalDbContext> outbox, TimeProvide
 /// (<see cref="QuizPlanning"/>). The automatic part follows the start date of the quiz settings (<c>AssignFrom</c>), so that the go-live does not assign a training to
 /// everybody who is already there; the interval of the repetition belongs to each training. A person has one open assignment per training.
 /// </summary>
-public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifier, TimeProvider clock)
+public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifier, TimeProvider clock, PortalCalendar calendar)
 {
     private static readonly TimeOnly EarliestTime = new(8, 0);
 
-    public DateOnly Today => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+    public DateOnly Today => calendar.Today;
 
     /// <summary>Assigns the training to the people (not to those who have left, are unknown or already have it open). Returns the new assignments.</summary>
     public async Task<IReadOnlyList<TrainingAssignmentRecord>> AssignAsync(TrainingCourseRecord course, IEnumerable<Guid> employeeIds, QuizAssignmentReason reason, Guid? actor, CancellationToken cancellationToken)
@@ -132,7 +119,7 @@ public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifie
                 var planned = QuizPlanning.Plan(
                     new QuizPlanPerson(
                         person.EmployeeId, person.EntryDate, person.ExitDate, own.Any(a => a.State == QuizAssignmentState.Open), own.Count > 0,
-                        lastPassed == default ? null : DateOnly.FromDateTime(lastPassed.ToLocalTime().DateTime)),
+                        lastPassed == default ? null : calendar.DayOf(lastPassed)),
                     plan, today);
                 if (planned is null)
                 {
@@ -157,7 +144,7 @@ public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifie
     /// <summary>Reminders like the quiz: 7 days before the due date, on the day, then every 3 days (five at most), never before 08:00 local time, one per round.</summary>
     public async Task<int> RunRemindersAsync(CancellationToken cancellationToken)
     {
-        var local = clock.GetLocalNow();
+        var local = calendar.Now;
         if (TimeOnly.FromDateTime(local.DateTime) < EarliestTime)
         {
             return 0;
@@ -185,7 +172,7 @@ public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifie
             }
 
             var sent = sentBefore[assignment.Id].ToList();
-            var created = DateOnly.FromDateTime(assignment.CreatedAt.ToLocalTime().DateTime);
+            var created = calendar.DayOf(assignment.CreatedAt);
             var index = Enumerable.Range(0, offsets.Count).Where(i => assignment.DueOn.AddDays(offsets[i]) is var day && day <= today && day >= created && !sent.Any(r => r.Key >= i))
                 .Select(i => (int?)i).LastOrDefault();
             if (index is { } due && notifier.ReminderTo(assignment.EmployeeId, assignment.Id, due))
@@ -205,48 +192,28 @@ public sealed class TrainingService(PortalDbContext db, TrainingNotifier notifie
 }
 
 /// <summary>Every hour (one round per instance at a time) creates the automatic assignments of the trainings and sends their reminders. Logs counts and the type of an error only.</summary>
-public sealed partial class TrainingBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<TrainingBackgroundService> logger) : BackgroundService
+public sealed partial class TrainingBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<TrainingBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.training-assignments";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Training assignments";
 
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var service = scope.ServiceProvider.GetRequiredService<TrainingService>();
-            var created = await service.RunAutomaticAsync(cancellationToken);
-            var reminded = await service.RunRemindersAsync(cancellationToken);
-            if (created.Count > 0 || reminded > 0)
-            {
-                LogRound(created.Count, reminded);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<TrainingService>();
+        var created = await service.RunAutomaticAsync(cancellationToken);
+        var reminded = await service.RunRemindersAsync(cancellationToken);
+        if (created.Count > 0 || reminded > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRound(created.Count, reminded);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Trainings: {Created} assignments created, {Reminded} reminders sent")]
     private partial void LogRound(int created, int reminded);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Training assignments failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

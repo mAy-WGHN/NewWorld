@@ -1,6 +1,7 @@
 using Azure.Messaging.ServiceBus;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Shared.Infrastructure.Messaging;
 
@@ -41,7 +42,7 @@ public sealed partial class ServiceBusConsumerHost(
             processor.ProcessMessageAsync += args => ProcessAsync(dispatcher, args);
             processor.ProcessErrorAsync += args =>
             {
-                LogReceiveError(source.ToString(), args.ErrorSource.ToString(), args.Exception.GetType().Name);
+                LogReceiveError(source.ToString(), args.ErrorSource.ToString(), ExceptionDetails.Describe(args.Exception));
                 return Task.CompletedTask;
             };
             _processors.Add(processor);

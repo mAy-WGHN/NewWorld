@@ -47,18 +47,36 @@ public sealed class EfRefreshTokenStore(AccessDbContext db) : IRefreshTokenStore
 {
     public async Task AddAsync(RefreshTokenEntry entry, CancellationToken cancellationToken)
     {
-        db.RefreshTokens.Add(new RefreshTokenRecord { Id = entry.Id, EmployeeId = entry.EmployeeId, TokenHash = entry.TokenHash, ExpiresAt = entry.ExpiresAt, Used = entry.Used });
+        db.RefreshTokens.Add(ToRecord(entry));
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private static RefreshTokenRecord ToRecord(RefreshTokenEntry entry) =>
+        new() { Id = entry.Id, EmployeeId = entry.EmployeeId, TokenHash = entry.TokenHash, ExpiresAt = entry.ExpiresAt, Used = entry.Used };
 
     public async Task<RefreshTokenEntry?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken) =>
         await db.RefreshTokens.AsNoTracking().FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken) is { } r
             ? new RefreshTokenEntry(r.Id, r.EmployeeId, r.TokenHash, r.ExpiresAt, r.Used)
             : null;
 
-    /// <summary>Atomic: of two parallel refreshes with the same token only one wins (the other sees <c>Used</c> and revokes everything).</summary>
-    public async Task MarkUsedAsync(Guid id, CancellationToken cancellationToken) =>
-        await db.RefreshTokens.Where(t => t.Id == id).ExecuteUpdateAsync(s => s.SetProperty(t => t.Used, true), cancellationToken);
+    /// <summary>
+    /// The conditional update locks the row until the successor is committed: a parallel refresh waits, updates nothing and then
+    /// revokes all sessions, the successor included.
+    /// </summary>
+    public async Task<bool> TryRotateAsync(Guid usedId, RefreshTokenEntry successor, CancellationToken cancellationToken)
+    {
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var marked = await db.RefreshTokens.Where(t => t.Id == usedId && !t.Used)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Used, true), cancellationToken);
+        if (marked == 0)
+        {
+            return false;
+        }
+
+        await AddAsync(successor, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return true;
+    }
 
     public async Task RevokeAllAsync(Guid employeeId, CancellationToken cancellationToken) =>
         await db.RefreshTokens.Where(t => t.EmployeeId == employeeId).ExecuteDeleteAsync(cancellationToken);

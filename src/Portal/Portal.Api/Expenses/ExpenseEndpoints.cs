@@ -59,23 +59,23 @@ public static class ExpenseEndpoints
         var manage = AppPolicies.Privilege(PortalPrivileges.ExpenseManageLists);
         var read = AppPolicies.Privilege(PortalPrivileges.ExpenseReadStatistics);
 
-        app.MapGet("/api/expenses/form", async (PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/expenses/form", async (PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var active = await db.ExpenseOptions.AsNoTracking().Where(o => o.IsActive).ToListAsync(ct);
-                return Answer.Ok(new ExpenseFormDto(Today(options, clock), Options(active, ExpenseOptionKind.Category), Options(active, ExpenseOptionKind.Currency)));
+                return Answer.Ok(new ExpenseFormDto(calendar.Today, Options(active, ExpenseOptionKind.Category), Options(active, ExpenseOptionKind.Currency)));
             })
             .RequireAuthorization(submit);
 
-        app.MapGet("/api/expenses", async (string? month, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/expenses", async (string? month, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var first = ParseMonth(month, options, clock);
-                return Answer.Ok(await MonthAsync(first, Me(user), db, ct));
+                var first = ParseMonth(month, calendar);
+                return Answer.Ok(await MonthAsync(first, user.EmployeeIdOrEmpty(), db, ct));
             })
             .RequireAuthorization(submit);
 
-        app.MapPost("/api/expenses", async (CreateExpenseRequest request, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/expenses", async (CreateExpenseRequest request, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var problems = ExpenseRules.Validate(request.Date, Today(options, clock), request.Description, request.CategoryId, request.Amount, request.CurrencyId)
+                var problems = ExpenseRules.Validate(request.Date, calendar.Today, request.Description, request.CategoryId, request.Amount, request.CurrencyId)
                     .Select(p => new ApiError(p.Field, p.Message)).ToList();
                 if (problems.Count > 0)
                 {
@@ -90,7 +90,7 @@ public static class ExpenseEndpoints
 
                 var entry = new ExpenseEntryRecord
                 {
-                    EmployeeId = Me(user),
+                    EmployeeId = user.EmployeeIdOrEmpty(),
                     Date = request.Date!.Value,
                     Description = request.Description!.Trim(),
                     CategoryId = category.Id,
@@ -107,7 +107,7 @@ public static class ExpenseEndpoints
         // Only the own entries; somebody else's entry is "not found", never "forbidden".
         app.MapDelete("/api/expenses/{id:guid}", async (Guid id, ClaimsPrincipal user, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var entry = await db.ExpenseEntries.FirstOrDefaultAsync(e => e.Id == id && e.EmployeeId == me, ct) ?? throw ApiException.NotFound();
                 db.ExpenseEntries.Remove(entry);
                 await db.SaveChangesAsync(ct);
@@ -115,26 +115,26 @@ public static class ExpenseEndpoints
             })
             .RequireAuthorization(submit);
 
-        app.MapGet("/api/expenses/report", async (string? month, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/expenses/report", async (string? month, ClaimsPrincipal user, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var first = ParseMonth(month, options, clock);
-                var me = Me(user);
+                var first = ParseMonth(month, calendar);
+                var me = user.EmployeeIdOrEmpty();
                 var statement = await MonthAsync(first, me, db, ct);
                 var person = await db.People.AsNoTracking().Where(p => p.EmployeeId == me).Select(p => new { p.Name, p.PersonnelNumber }).FirstOrDefaultAsync(ct);
                 var order = (await db.ExpenseOptions.AsNoTracking().Where(o => o.Kind == ExpenseOptionKind.Currency).OrderBy(o => o.SortOrder).ThenBy(o => o.Name).ToListAsync(ct)).Select(o => o.Name).ToList();
                 var lines = statement.Items.Select(i => new ExpenseLine(i.Id, i.Date, i.Description, i.Category, i.Amount, i.Currency)).ToList();
-                var bytes = ExpenseReport.Build(first, person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, clock.GetUtcNow(), lines, order);
+                var bytes = ExpenseReport.Build(first, person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, calendar.Now, lines, order);
                 var fileName = $"spesenabrechnung-{ExpenseRules.FormatMonth(first)}.pdf";
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = fileName, FileName = fileName }.ToString();
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.File(bytes, "application/pdf");
             })
             .RequireAuthorization(submit);
 
         // ------------------------------------------------------------------ the statistic (Statistik > Spesen, for the finance and payroll accounting)
-        app.MapGet("/api/expenses/statistics", async (string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/expenses/statistics", async (string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var first = ParseMonth(month, options, clock);
+                var first = ParseMonth(month, calendar);
                 var next = first.AddMonths(1);
                 var rows = await db.ExpenseEntries.AsNoTracking().Where(e => e.Date >= first && e.Date < next).ToListAsync(ct);
                 var ids = rows.Select(e => e.EmployeeId).Distinct().ToList();
@@ -155,20 +155,20 @@ public static class ExpenseEndpoints
             })
             .RequireAuthorization(read);
 
-        app.MapGet("/api/expenses/statistics/{employeeId:guid}/report", async (Guid employeeId, string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/expenses/statistics/{employeeId:guid}/report", async (Guid employeeId, string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var first = ParseMonth(month, options, clock);
+                var first = ParseMonth(month, calendar);
                 var s = await StatementAsync(employeeId, first, db, ct);
-                var bytes = ExpenseReport.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CurrencyOrder, s.CostCenter);
+                var bytes = ExpenseReport.Build(first, s.Name, s.PersonnelNumber, calendar.Now, s.Lines, s.CurrencyOrder, s.CostCenter);
                 return File(http, bytes, "application/pdf", $"spesenabrechnung-{FileKey(s.PersonnelNumber)}-{ExpenseRules.FormatMonth(first)}.pdf");
             })
             .RequireAuthorization(read);
 
-        app.MapGet("/api/expenses/statistics/{employeeId:guid}/export", async (Guid employeeId, string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, CancellationToken ct) =>
+        app.MapGet("/api/expenses/statistics/{employeeId:guid}/export", async (Guid employeeId, string? month, PortalDbContext db, LogbookOptions options, TimeProvider clock, HttpContext http, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var first = ParseMonth(month, options, clock);
+                var first = ParseMonth(month, calendar);
                 var s = await StatementAsync(employeeId, first, db, ct);
-                var bytes = ExpenseWorkbook.Build(first, s.Name, s.PersonnelNumber, clock.GetUtcNow(), s.Lines, s.CategoryOrder, s.CurrencyOrder, s.CostCenter);
+                var bytes = ExpenseWorkbook.Build(first, s.Name, s.PersonnelNumber, calendar.Now, s.Lines, s.CategoryOrder, s.CurrencyOrder, s.CostCenter);
                 return File(http, bytes, SimpleXlsx.ContentType, $"spesenabrechnung-{FileKey(s.PersonnelNumber)}-{ExpenseRules.FormatMonth(first)}.xlsx");
             })
             .RequireAuthorization(read);
@@ -272,7 +272,7 @@ public static class ExpenseEndpoints
     private static IResult File(HttpContext http, byte[] bytes, string contentType, string fileName)
     {
         http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = fileName, FileName = fileName }.ToString();
-        http.Response.Headers.CacheControl = "private, no-store";
+        http.Response.HardenPrivate();
         return Results.File(bytes, contentType);
     }
 
@@ -307,12 +307,8 @@ public static class ExpenseEndpoints
         return new Statement(person?.Name ?? string.Empty, person?.PersonnelNumber ?? string.Empty, [.. rows.Select(e => Line(e, options))], categories, CurrencyOrder(options.Values), await db.ExpenseCostCenters.AsNoTracking().Where(c => c.EmployeeId == employeeId).Select(c => c.CostCenter).FirstOrDefaultAsync(ct));
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
-    private static DateOnly Today(LogbookOptions options, TimeProvider clock) => ChangeCountRules.DayOf(clock.GetUtcNow(), options.Zone);
-
-    private static DateOnly ParseMonth(string? month, LogbookOptions options, TimeProvider clock) =>
-        ExpenseRules.ParseMonth(month, Today(options, clock)) ?? throw ApiException.Validation("month", "Bitte einen Monat im Format JJJJ-MM angeben, der schon begonnen hat.");
+    private static DateOnly ParseMonth(string? month, PortalCalendar calendar) =>
+        ExpenseRules.ParseMonth(month, calendar.Today) ?? throw ApiException.Validation("month", "Bitte einen Monat im Format JJJJ-MM angeben, der schon begonnen hat.");
 
     private static IReadOnlyList<ExpenseOptionDto> Options(IEnumerable<ExpenseOptionRecord> all, ExpenseOptionKind kind) =>
         [.. all.Where(o => o.Kind == kind).OrderBy(o => o.SortOrder).ThenBy(o => o.Name, StringComparer.CurrentCultureIgnoreCase).Select(o => new ExpenseOptionDto(o.Id, o.Name, o.IsActive, o.SortOrder))];

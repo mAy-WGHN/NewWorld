@@ -56,7 +56,7 @@ public static class LogbookReviewEndpoints
                 // Without a week the current one, unless the open ones of all weeks are asked for.
                 var openOnly = open == true;
                 var weekFilter = week ?? (openOnly ? null : service.CurrentWeek);
-                var items = await service.ListAsync(Me(user), new LogbookReviewFilter(weekFilter, storeId, regionId, parsed, openOnly), ct);
+                var items = await service.ListAsync(user.EmployeeIdOrEmpty(), new LogbookReviewFilter(weekFilter, storeId, regionId, parsed, openOnly), ct);
                 var stores = await db.Stores.AsNoTracking().Where(s => items.Select(i => i.Report.StoreId).Contains(s.StoreId)).ToDictionaryAsync(s => s.StoreId, ct);
                 return Answer.Ok(items.Select(i => new LogbookReviewItemDto(
                     i.Report.Id, i.Report.StoreId, stores.GetValueOrDefault(i.Report.StoreId)?.StoreNumber ?? string.Empty, stores.GetValueOrDefault(i.Report.StoreId)?.Name ?? "(unbekannt)",
@@ -69,7 +69,7 @@ public static class LogbookReviewEndpoints
         app.MapGet("/api/logbook/evaluation/escalations", async (
                 int year, ClaimsPrincipal user, IPermissionCache cache, LogbookReviewService service, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var structure = await service.StructureAsync(ct);
                 var stores = LogbookReach.Of(structure, me).StoreIds.ToArray();
                 if (stores.Length == 0)
@@ -178,12 +178,10 @@ public static class LogbookReviewEndpoints
         return app;
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     /// <summary>What the person is to the report: the level of a leader for its store (only with the review privilege) and whether they write for the store.</summary>
     private static async Task<LogbookViewer?> ViewerAsync(Guid reportId, ClaimsPrincipal user, IPermissionCache cache, LogbookReviewService service, CancellationToken ct)
     {
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         if (await service.StoreOfAsync(reportId, ct) is not { } storeId)
         {
             return null;

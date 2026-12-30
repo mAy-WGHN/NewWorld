@@ -36,7 +36,7 @@ public sealed class AbsenceService(
         CalendarFor(await people.GetAsync(employeeId, cancellationToken));
 
     /// <summary>Today's date in the local time zone (not UTC): the day changes at local midnight, also on summer/winter time days.</summary>
-    public DateOnly TodayLocal => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), options.Zone).DateTime);
+    public DateOnly TodayLocal => options.Today(time);
 
     // ------------------------------------------------------------------ sickness
 
@@ -119,6 +119,7 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.NotFound);
         }
 
+        await store.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
         if (absence is not { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported }
             || electronic && absence.CertificateStatus is Certificates.CertificateStatus.Submitted or Certificates.CertificateStatus.Verified)
         {
@@ -146,6 +147,7 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.NotFound);
         }
 
+        await store.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
         if (absence is not { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported, To: null })
         {
             return AbsenceResult.Fail(AbsenceError.InvalidState);
@@ -156,7 +158,6 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.InvalidPeriod);
         }
 
-        await store.LockEmployeeAsync(absence.EmployeeId, cancellationToken);
         var now = time.GetUtcNow();
         var correlationId = Guid.CreateVersion7(now);
         absence.To = to;
@@ -173,6 +174,7 @@ public sealed class AbsenceService(
     /// </summary>
     public async Task<AbsenceError> ChangeSickNotePeriodAsync(Absence sick, DateOnly from, DateOnly? to, CancellationToken cancellationToken)
     {
+        await store.LockEmployeeAsync(sick.EmployeeId, cancellationToken);
         if (sick is not { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported })
         {
             return AbsenceError.InvalidState;
@@ -193,7 +195,6 @@ public sealed class AbsenceService(
             return AbsenceError.AfterExit;
         }
 
-        await store.LockEmployeeAsync(sick.EmployeeId, cancellationToken);
         var existing = await store.ForEmployeeAsync(sick.EmployeeId, cancellationToken);
         var range = new DateRange(from, to);
         if (existing.Any(a => a.Id != sick.Id && a is { Type: AbsenceType.Sickness, Status: AbsenceStatus.Reported } && a.Range.Overlaps(range)))
@@ -306,13 +307,13 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.NotFound);
         }
 
+        await store.LockEmployeeAsync(vacation.EmployeeId, cancellationToken);
         if (vacation is not { Type: AbsenceType.Vacation, Status: AbsenceStatus.Requested, ApprovalRequestId: { } approvalId }
             || await store.GetApprovalAsync(approvalId, cancellationToken) is not { } approval)
         {
             return AbsenceResult.Fail(AbsenceError.InvalidState);
         }
 
-        await store.LockEmployeeAsync(vacation.EmployeeId, cancellationToken);
         var now = time.GetUtcNow();
         try
         {
@@ -353,6 +354,7 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.NotFound);
         }
 
+        await store.LockEmployeeAsync(vacation.EmployeeId, cancellationToken);
         if (vacation is not { Type: AbsenceType.Vacation, Status: AbsenceStatus.Requested or AbsenceStatus.Approved })
         {
             return AbsenceResult.Fail(AbsenceError.InvalidState);
@@ -369,7 +371,6 @@ public sealed class AbsenceService(
             return AbsenceResult.Fail(AbsenceError.AlreadyStarted);
         }
 
-        await store.LockEmployeeAsync(vacation.EmployeeId, cancellationToken);
         var now = time.GetUtcNow();
         var correlationId = Guid.CreateVersion7(now);
         await CloseApprovalAsync(vacation, cancellationToken);

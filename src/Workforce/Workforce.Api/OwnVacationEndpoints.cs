@@ -29,7 +29,7 @@ public static class OwnVacationEndpoints
 
     private static async Task<IResult> ForMe(ClaimsPrincipal user, WorkforceDbContext db, Func<string, Task<OwnVacationResult>> call, CancellationToken ct)
     {
-        if (Endpoints.Me(user) is not { } me)
+        if (user.EmployeeId() is not { } me)
         {
             return Results.Forbid();
         }

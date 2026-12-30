@@ -30,7 +30,7 @@ public sealed class WorkingTimeService(
     private const decimal MaxHoursPerMonth = 744; // 31 days of 24 hours
 
     /// <summary>Today's date in the local time zone: the day changes at local midnight, also on summer/winter time days.</summary>
-    public DateOnly TodayLocal => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), options.Zone).DateTime);
+    public DateOnly TodayLocal => options.Today(time);
 
     // ------------------------------------------------------------------ view
 

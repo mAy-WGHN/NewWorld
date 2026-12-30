@@ -1,3 +1,4 @@
+using Portal.Infrastructure.Files;
 using Portal.Core.StoreChecks;
 
 namespace Portal.Infrastructure.StoreChecks;
@@ -67,29 +68,4 @@ public interface IStoreCheckPhotoStorage
     void Delete(Guid id, string extension);
 }
 
-public sealed class FileSystemStoreCheckPhotoStorage(string root) : IStoreCheckPhotoStorage
-{
-    private string PathFor(Guid id, string extension) => Path.Combine(root, $"{id}.{extension}");
-
-    public async Task SaveAsync(Guid id, string extension, Stream content, CancellationToken cancellationToken)
-    {
-        Directory.CreateDirectory(root);
-        await using var target = File.Create(PathFor(id, extension));
-        await content.CopyToAsync(target, cancellationToken);
-    }
-
-    public Stream? Open(Guid id, string extension)
-    {
-        var path = PathFor(id, extension);
-        return File.Exists(path) ? new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
-    }
-
-    public void Delete(Guid id, string extension)
-    {
-        var path = PathFor(id, extension);
-        if (File.Exists(path))
-        {
-            File.Delete(path);
-        }
-    }
-}
+public sealed class FileSystemStoreCheckPhotoStorage(string root) : FileFolder(root), IStoreCheckPhotoStorage;

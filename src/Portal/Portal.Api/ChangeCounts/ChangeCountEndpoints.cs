@@ -47,9 +47,9 @@ public static class ChangeCountEndpoints
     public static WebApplication MapChangeCountEndpoints(this WebApplication app)
     {
         // The stores a person may count for, with today's state.
-        app.MapGet("/api/change-counts/form", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/change-counts/form", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var today = ChangeCountRules.DayOf(clock.GetUtcNow(), options.Zone);
+                var today = calendar.Today;
                 var stores = await SubmitStoresAsync(user, access, db, ct);
                 return Answer.Ok(new ChangeCountFormDto(today, await StoreStatesAsync(stores, today, db, ct)));
             })
@@ -77,13 +77,13 @@ public static class ChangeCountEndpoints
                 }
 
                 var rolls = request.Rolls!.ToDictionary(r => r.Key, r => r.Value!.Value, StringComparer.Ordinal);
-                var result = await service.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", Me(user), rolls, request.OtherAmount!.Value, ct);
+                var result = await service.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", user.EmployeeIdOrEmpty(), rolls, request.OtherAmount!.Value, ct);
                 return Answer.Created(new ChangeCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization();
 
         // The history: the counts of the stores in reach, newest first, with the differences to the last count of an earlier day.
-        app.MapGet("/api/change-counts", async (Guid? storeId, DateOnly? from, DateOnly? to, int? take, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, LogbookOptions options, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/change-counts", async (Guid? storeId, DateOnly? from, DateOnly? to, int? take, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, LogbookOptions options, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var scope = await ReadReachAsync(user, access, structures, ct);
                 if (storeId is { } one && !scope.Unrestricted && !scope.StoreIds.Contains(one))
@@ -91,7 +91,7 @@ public static class ChangeCountEndpoints
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
                 }
 
-                var today = ChangeCountRules.DayOf(clock.GetUtcNow(), options.Zone);
+                var today = calendar.Today;
                 var stores = await StoresInReachAsync(scope, db, ct, includeClosed: true);
                 var byStore = stores.ToDictionary(s => s.StoreId);
                 var since = from ?? today.AddDays(-30);
@@ -140,7 +140,7 @@ public static class ChangeCountEndpoints
         }
 
         var stores = await StoresInReachAsync(scoped, db, ct, includeClosed);
-        if (own is not null && await db.People.AsNoTracking().Where(p => p.EmployeeId == Me(user)).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct) is { } home && stores.All(s => s.StoreId != home))
+        if (own is not null && await db.People.AsNoTracking().Where(p => p.EmployeeId == user.EmployeeIdOrEmpty()).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct) is { } home && stores.All(s => s.StoreId != home))
         {
             var store = await db.Stores.AsNoTracking().FirstOrDefaultAsync(s => s.StoreId == home && (includeClosed || s.IsActive), ct);
             if (store is not null)
@@ -152,8 +152,6 @@ public static class ChangeCountEndpoints
 
         return stores;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static async Task<IReadOnlyList<ChangeCountStoreDto>> StoreStatesAsync(IReadOnlyList<Portal.Infrastructure.Messaging.StoreRecord> stores, DateOnly today, PortalDbContext db, CancellationToken ct)
     {
@@ -191,7 +189,7 @@ public static class ChangeCountEndpoints
             return own;
         }
 
-        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), Me(user));
+        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), user.EmployeeIdOrEmpty());
         if (own is null && district.Count == 0)
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));

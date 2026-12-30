@@ -3,10 +3,12 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Workforce.Api;
 using Workforce.Infrastructure;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddSafeExceptionHandling();
 builder.Services.AddWorkforceInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSharedAuthorization(options =>
 {
@@ -50,6 +52,8 @@ if (await app.Services.MigrateWorkforceDatabaseAsync(app.Environment, args))
     return;
 }
 
+app.UseAccessDeniedLogging();
+app.UseSafeExceptionHandling();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();

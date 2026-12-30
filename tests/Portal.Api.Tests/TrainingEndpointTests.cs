@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Hosting;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -88,6 +89,20 @@ public sealed class TrainingEndpointTests(PostgresFixture postgres) : IClassFixt
         (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{hr}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.OK);
         (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{audit}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.Forbidden); // not her role
         (await api.SendAsync(HttpMethod.Get, $"/api/trainings/{Guid.NewGuid()}/participants.csv", Erika)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task The_hourly_round_reminds_once_a_week_before_the_due_date()
+    {
+        var api = await StartedAsync();
+        await AssignedAsync(api);
+        var round = api.Services.GetServices<IHostedService>().OfType<TrainingBackgroundService>().Single();
+        api.Services.GetRequiredService<FakeTimeProvider>().Advance(TimeSpan.FromDays(7) - TimeSpan.FromHours(1)); // 14 days due: a week left
+
+        await round.RunOnceAsync(CancellationToken.None);
+        await round.RunOnceAsync(CancellationToken.None);
+
+        (await NotificationsAsync(api, "portal.training-reminder.employee")).ShouldHaveSingleItem().RecipientEmployeeIds.ShouldBe([Erika]);
     }
 
     private static object Course(string name = "Gesundheitsbelehrung", string role = "Personalabteilung", int perRun = 0, int threshold = 0, int dueDays = 14, int refresh = 0, bool onHire = true) =>

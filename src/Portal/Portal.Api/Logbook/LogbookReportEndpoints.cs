@@ -64,7 +64,7 @@ public static class LogbookReportEndpoints
                     throw ApiException.Validation("answers", Validator.Required);
                 }
 
-                var result = await service.SaveAsync(storeId, week, request.Answers.ToDictionary(a => a.Key, a => ToAnswer(a.Value)), Me(user), ct);
+                var result = await service.SaveAsync(storeId, week, request.Answers.ToDictionary(a => a.Key, a => ToAnswer(a.Value)), user.EmployeeIdOrEmpty(), ct);
                 return await AnswerAsync(result, db, ct);
             })
             .RequireAuthorization(write);
@@ -73,7 +73,7 @@ public static class LogbookReportEndpoints
                 Guid storeId, DateOnly week, ClaimsPrincipal user, IPermissionCache cache, LogbookReportService service, PortalDbContext db, CancellationToken ct) =>
             {
                 await EnsureStoreAsync(storeId, user, cache, db, ct);
-                return await AnswerAsync(await service.SubmitAsync(storeId, week, Me(user), ct), db, ct);
+                return await AnswerAsync(await service.SubmitAsync(storeId, week, user.EmployeeIdOrEmpty(), ct), db, ct);
             })
             .RequireAuthorization(write);
 
@@ -90,12 +90,7 @@ public static class LogbookReportEndpoints
         return app;
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
-    private static PrivilegeReach? WriteReach(ClaimsPrincipal user, IPermissionCache cache) =>
-        Me(user) is var me && me != Guid.Empty && cache.TryGet(me, out var snapshot) && snapshot is not null && snapshot.Privileges.TryGetValue(PortalPrivileges.LogbookWrite, out var reach)
-            ? reach
-            : null;
+    private static PrivilegeReach? WriteReach(ClaimsPrincipal user, IPermissionCache cache) => cache.ReachOf(user.EmployeeIdOrEmpty(), PortalPrivileges.LogbookWrite);
 
     /// <summary>The store must be in the reach of the write privilege (403), and exist (404).</summary>
     private static async Task EnsureStoreAsync(Guid storeId, ClaimsPrincipal user, IPermissionCache cache, PortalDbContext db, CancellationToken ct)

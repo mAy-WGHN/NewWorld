@@ -22,6 +22,9 @@ public static partial class InternalEndpoints
     {
         var group = app.MapGroup("/internal");
 
+        // "BC unavailable" must be distinguishable from "BC says no": the callers fall back to their last known state.
+        group.AddEndpointFilter<BcUnavailableFilter>();
+
         // Publishes EmployeeDataErasureRequested to all services with copies and stops further copies of the person.
         group.MapPost("/employees/{employeeId:guid}/erasure", async (Guid employeeId, EmployeeErasure erasure, CancellationToken cancellationToken) =>
                 await erasure.RequestAsync(employeeId, cancellationToken) ? Results.Accepted() : Results.NotFound())
@@ -35,16 +38,8 @@ public static partial class InternalEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidRequest");
                 }
 
-                try
-                {
-                    var check = await verifier.VerifyAsync(request.PersonnelNumber, request.Pin, cancellationToken);
-                    return Results.Ok(new VerifyPinResponse(check.Authenticated, check.EmployeeName));
-                }
-                catch (Exception ex) when (ex is BcTransientFailureException or BcTechnicalFailureException)
-                {
-                    // "BC unavailable" must be distinguishable from "BC says no": the caller falls back to its last known state.
-                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "BcUnavailable");
-                }
+                var check = await verifier.VerifyAsync(request.PersonnelNumber, request.Pin, cancellationToken);
+                return Results.Ok(new VerifyPinResponse(check.Authenticated, check.EmployeeName));
             })
             .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.PinVerify));
 
@@ -58,18 +53,11 @@ public static partial class InternalEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidRequest");
                 }
 
-                try
-                {
-                    var last = first.AddMonths(1).AddDays(-1);
-                    var entries = await source.GetTimeEntriesAsync(personnelNumber, first, last, cancellationToken);
-                    return entries is null
-                        ? Results.NotFound()
-                        : Results.Ok(new TimeEntriesResponse(personnelNumber, first.ToString("yyyy-MM", CultureInfo.InvariantCulture), entries));
-                }
-                catch (Exception ex) when (ex is BcTransientFailureException or BcTechnicalFailureException)
-                {
-                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "BcUnavailable");
-                }
+                var last = first.AddMonths(1).AddDays(-1);
+                var entries = await source.GetTimeEntriesAsync(personnelNumber, first, last, cancellationToken);
+                return entries is null
+                    ? Results.NotFound()
+                    : Results.Ok(new TimeEntriesResponse(personnelNumber, first.ToString("yyyy-MM", CultureInfo.InvariantCulture), entries));
             })
             .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.TimeEntriesRead));
 
@@ -87,15 +75,8 @@ public static partial class InternalEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidRequest");
                 }
 
-                try
-                {
-                    var accounts = await source.GetAccountsAsync(personnelNumber, cancellationToken);
-                    return accounts is null ? Results.NotFound() : Results.Ok(new VacationAccountsResponse(personnelNumber, accounts));
-                }
-                catch (Exception ex) when (ex is BcTransientFailureException or BcTechnicalFailureException)
-                {
-                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "BcUnavailable");
-                }
+                var accounts = await source.GetAccountsAsync(personnelNumber, cancellationToken);
+                return accounts is null ? Results.NotFound() : Results.Ok(new VacationAccountsResponse(personnelNumber, accounts));
             })
             .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationRead));
 
@@ -108,15 +89,8 @@ public static partial class InternalEndpoints
                     return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidRequest");
                 }
 
-                try
-                {
-                    var requests = await source.GetRequestsAsync(personnelNumber, new DateOnly(yearNumber, 1, 1), new DateOnly(yearNumber, 12, 31), cancellationToken);
-                    return requests is null ? Results.NotFound() : Results.Ok(new VacationRequestsResponse(personnelNumber, yearNumber, requests));
-                }
-                catch (Exception ex) when (ex is BcTransientFailureException or BcTechnicalFailureException)
-                {
-                    return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "BcUnavailable");
-                }
+                var requests = await source.GetRequestsAsync(personnelNumber, new DateOnly(yearNumber, 1, 1), new DateOnly(yearNumber, 12, 31), cancellationToken);
+                return requests is null ? Results.NotFound() : Results.Ok(new VacationRequestsResponse(personnelNumber, yearNumber, requests));
             })
             .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationRead));
 
@@ -207,14 +181,7 @@ public static partial class InternalEndpoints
             return Invalid();
         }
 
-        try
-        {
-            return await call();
-        }
-        catch (Exception ex) when (ex is BcTransientFailureException or BcTechnicalFailureException)
-        {
-            return Results.Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "BcUnavailable");
-        }
+        return await call();
     }
 }
 

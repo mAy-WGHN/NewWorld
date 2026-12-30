@@ -67,7 +67,7 @@ public static class UnavailabilityEndpoints
         // Optionally limited to a period (from and/or to; periods that touch it are returned whole); without both everything, as before.
         app.MapGet("/api/me/unavailabilities", async (DateOnly? from, DateOnly? to, ClaimsPrincipal user, UnavailabilityService service, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -85,7 +85,7 @@ public static class UnavailabilityEndpoints
         app.MapGet("/api/employees/{employeeId:guid}/unavailabilities", async (Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, UnavailabilityService service, CancellationToken ct) =>
             {
                 var resource = new EmployeeResource(employeeId);
-                var full = Endpoints.Me(user) == employeeId || await Endpoints.Allows(auth, user, resource, AbsencePrivileges.ReadReason);
+                var full = user.EmployeeId() == employeeId || await Endpoints.Allows(auth, user, resource, AbsencePrivileges.ReadReason);
                 if (!full && !await Endpoints.Allows(auth, user, resource, AbsencePrivileges.ReadAvailability))
                 {
                     return Results.Forbid();
@@ -139,7 +139,7 @@ public static class UnavailabilityEndpoints
         app.MapPost("/api/employees/{employeeId:guid}/unavailabilities", async (
                 Guid employeeId, AddUnavailabilityRequest request, ClaimsPrincipal user, IAuthorizationService auth, UnavailabilityService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), UnavailabilityPrivileges.Create))
+                if (user.EmployeeId() is not { } actor || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), UnavailabilityPrivileges.Create))
                 {
                     return Results.Forbid();
                 }

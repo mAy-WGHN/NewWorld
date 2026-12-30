@@ -1,39 +1,31 @@
+using Shared.Infrastructure.Persistence;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Notifications.Infrastructure.Delivery;
 
 public sealed partial class NotificationCleanupService(
-    IServiceScopeFactory scopes, TimeProvider time, NotificationOptions options, ILogger<NotificationCleanupService> logger) : BackgroundService
+    IServiceScopeFactory scopes, TimeProvider time, NotificationOptions options, ILogger<NotificationCleanupService> logger) : PeriodicService(scopes, time, logger)
 {
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    protected override string Work => "Retention run";
+
+    protected override TimeSpan Period => options.CleanupInterval;
+
+    protected override bool RunsAtStart => true;
+
+    protected override LogLevel FailureLevel => LogLevel.Warning;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
-        using var timer = new PeriodicTimer(options.CleanupInterval, time);
-        do
+        var removed = await services.GetRequiredService<NotificationCleaner>().CleanAsync(cancellationToken);
+        if (removed > 0)
         {
-            try
-            {
-                await using var scope = scopes.CreateAsyncScope();
-                var removed = await scope.ServiceProvider.GetRequiredService<NotificationCleaner>().CleanAsync(stoppingToken);
-                if (removed > 0)
-                {
-                    LogRemoved(removed);
-                }
-            }
-#pragma warning disable CA1031 // the next run starts from the same state
-            catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-            {
-                LogFailed(ex.GetType().Name);
-            }
+            LogRemoved(removed);
         }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Retention removed {Count} rows")]
     private partial void LogRemoved(int count);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Retention run failed: {ExceptionType}")]
-    private partial void LogFailed(string exceptionType);
 }

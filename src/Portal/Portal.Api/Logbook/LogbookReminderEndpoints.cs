@@ -41,7 +41,7 @@ public static class LogbookReminderEndpoints
         app.MapGet("/api/logbook/missing", async (DateOnly? week, ClaimsPrincipal user, LogbookReminderService service, LogbookReportService reports, PortalDbContext db, CancellationToken ct) =>
             {
                 var day = week ?? reports.CurrentWeek;
-                var missing = await service.MissingAsync(Me(user), day, ct);
+                var missing = await service.MissingAsync(user.EmployeeIdOrEmpty(), day, ct);
                 var ids = missing.Select(m => m.StoreId).ToList();
                 var stores = await db.Stores.AsNoTracking().Where(s => ids.Contains(s.StoreId)).ToDictionaryAsync(s => s.StoreId, ct);
                 return Answer.Ok(new LogbookMissingDto(
@@ -63,12 +63,12 @@ public static class LogbookReminderEndpoints
 
                 // Only a leader of the store may remind; a store outside the reach is "not found".
                 var structure = await service.StructureAsync(ct);
-                if (LogbookReach.LevelFor(structure, Me(user), storeId) == LogbookLevel.None)
+                if (LogbookReach.LevelFor(structure, user.EmployeeIdOrEmpty(), storeId) == LogbookLevel.None)
                 {
                     throw ApiException.NotFound();
                 }
 
-                var result = await service.RemindAsync(storeId, request.Week ?? reports.CurrentWeek, Me(user), ct);
+                var result = await service.RemindAsync(storeId, request.Week ?? reports.CurrentWeek, user.EmployeeIdOrEmpty(), ct);
                 return result.Failure switch
                 {
                     LogbookReminderFailure.None => Answer.Ok(new LogbookReminderDto(result.Reminder!.Id, result.Reminder.StoreId, Format(result.Reminder.Week), result.Reminder.SentAt)),
@@ -88,14 +88,12 @@ public static class LogbookReminderEndpoints
         app.MapPut("/api/logbook/reminder-settings", async (SetLogbookReminderSettingsRequest request, ClaimsPrincipal user, LogbookReminderService service, CancellationToken ct) =>
             {
                 var settings = Parse(request);
-                return Answer.Ok(ToDto(await service.SaveSettingsAsync(settings, Me(user), ct)));
+                return Answer.Ok(ToDto(await service.SaveSettingsAsync(settings, user.EmployeeIdOrEmpty(), ct)));
             })
             .RequireAuthorization(manage);
 
         return app;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static string Format(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 

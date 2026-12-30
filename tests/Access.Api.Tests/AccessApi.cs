@@ -55,6 +55,8 @@ public sealed class AccessApi : WebApplicationFactory<ApiMarker>
         return api;
     }
 
+    public string ConnectionString => _connectionString;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");

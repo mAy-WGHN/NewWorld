@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Shared.Infrastructure.Persistence;
 using Workforce.Core.WorkingTime;
 using Workforce.Infrastructure.Absences;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Workforce.Infrastructure.WorkingTime;
 
@@ -14,50 +15,25 @@ namespace Workforce.Infrastructure.WorkingTime;
 /// error only, never content.
 /// </summary>
 public sealed partial class WorkingTimeMaintenanceService(
-    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<WorkingTimeMaintenanceService> logger) : BackgroundService
+    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<WorkingTimeMaintenanceService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "workforce.working-time-maintenance";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Working time maintenance";
 
-    /// <summary>One round. Errors are logged and do not stop the service.</summary>
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                LogSkipped();
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var service = scope.ServiceProvider.GetRequiredService<WorkingTimeService>();
-            var uow = scope.ServiceProvider.GetRequiredService<WorkforceUnitOfWork>();
-            var reminders = await uow.RunAsync(() => service.RemindPayoutAfterExitAsync(cancellationToken), _ => true, cancellationToken);
-            LogRound(reminders);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
-        {
-            LogFailed(ex.GetType().Name);
-        }
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var service = services.GetRequiredService<WorkingTimeService>();
+        var uow = services.GetRequiredService<WorkforceUnitOfWork>();
+        var reminders = await uow.RunAsync(() => service.RemindPayoutAfterExitAsync(cancellationToken), _ => true, cancellationToken);
+        LogRound(reminders);
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Working time: {Reminders} payout reminders created")]
     private partial void LogRound(int reminders);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Working time maintenance: another instance is running it, round skipped")]
-    private partial void LogSkipped();
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Working time maintenance failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

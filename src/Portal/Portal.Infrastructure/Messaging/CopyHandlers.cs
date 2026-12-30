@@ -1,6 +1,5 @@
 using BcIntegration.Contracts;
 using Microsoft.EntityFrameworkCore;
-using Portal.Infrastructure.Reports;
 using Shared.Authorization;
 using Shared.Infrastructure.Messaging;
 using Workforce.Contracts;
@@ -108,67 +107,20 @@ public sealed class StoreChangedHandler(PortalDbContext db) : IMessageHandler<St
     }
 }
 
-/// <summary>Deletes the copy of the person and their permission copy.</summary>
-public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, PermissionsChangedHandler permissions, Portal.Infrastructure.ItChecks.IItCheckImageStorage itImageStorage) : IMessageHandler<EmployeeDataErasureRequested>
+/// <summary>Has every feature remove what it keeps about the person, then deletes the copy of the person, their roles and their permission copy.</summary>
+public sealed class EmployeeDataErasureRequestedHandler(PortalDbContext db, PermissionsChangedHandler permissions, IEnumerable<IPersonDataEraser> erasers) : IMessageHandler<EmployeeDataErasureRequested>
 {
     public async Task HandleAsync(EmployeeDataErasureRequested message, CancellationToken cancellationToken)
     {
-        await db.People.Where(p => p.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.MainStoreCopies.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.ReportRecipients.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.LogbookDistrictLeaders.Where(l => l.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.LogbookRegionLeaders.Where(l => l.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // runs (with their questions and answers, by cascade) and obligations of the quiz are class 2 and go with the person (decision 51)
-        await db.QuizRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.QuizAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.QuizFailureShares.Where(s => s.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.Checklists.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken); // the points go with the list
-        await db.PersonRoles.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // requests of the office hours (note and callback number are class 2) go with the person; as a topic person or in time off they disappear, too
-        await db.OfficeHourRequests.Where(r => r.RequesterId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.OfficeHourTopicPersons.Where(p => p.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.OfficeHourAway.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // which posts of the courier the person has seen goes with the person; the posts themselves stay
-        await db.NewsReads.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // assignments and runs of the trainings (answers are class 2) go with the person; the trainings and their questions stay
-        // the IT check: confirmations, screenshots (files too) and reminder marks of the person (class 2)
-        var itImages = await db.ItCheckImages.Where(i => i.UploadedBy == message.EmployeeId).ToListAsync(cancellationToken);
-        db.ItCheckImages.RemoveRange(itImages);
-        await db.ItChecks.Where(c => c.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.ItCheckReminders.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // the Filialcheck stays (it belongs to the store); the auditor and the people who uploaded photos are no longer named
-        await db.StoreChecks.Where(c => c.AuditorId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.AuditorId, Guid.Empty), cancellationToken);
-        await db.StoreCheckPhotos.Where(c => c.UploadedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.UploadedBy, Guid.Empty), cancellationToken);
-        await db.StoreCheckTemplates.Where(t => t.CreatedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.CreatedBy, Guid.Empty), cancellationToken);
-        // the counts of the change money stay (they belong to the store); the person who counted is no longer named
-        await db.ChangeCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
-        await db.LotteryStocks.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
-        await db.MoneyCounts.Where(c => c.CountedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CountedBy, Guid.Empty), cancellationToken);
-        // the expense statement belongs to the person: all their entries are deleted
-        await db.ExpenseEntries.Where(e => e.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.ExpenseCostCenters.Where(e => e.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        // the closing runs stay (they belong to the store); the person who started, ticked or completed is no longer named
-        await db.ClosingRuns.Where(r => r.StartedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.StartedBy, Guid.Empty), cancellationToken);
-        await db.ClosingRuns.Where(r => r.CompletedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(r => r.CompletedBy, Guid.Empty), cancellationToken);
-        await db.ClosingRunSignatures.Where(s => s.SignedBy == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.ClosingRunChecks.Where(c => c.CheckedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(c => c.CheckedBy, Guid.Empty), cancellationToken);
-        // digital keys: the key stays (it belongs to the store) but nobody holds it any more; open handovers with the person are void; the person is no longer named in the steps
-        await db.StoreKeys.Where(k => k.HolderId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(k => k.HolderId, (Guid?)null).SetProperty(k => k.HolderSince, (DateTimeOffset?)null), cancellationToken);
-        await db.StoreKeyTransfers.Where(t => t.Status == Portal.Core.StoreKeys.StoreKeyTransferStatus.Pending && (t.FromId == message.EmployeeId || t.ToId == message.EmployeeId))
-            .ExecuteUpdateAsync(s => s.SetProperty(t => t.Status, Portal.Core.StoreKeys.StoreKeyTransferStatus.Cancelled), cancellationToken);
-        await db.StoreKeyTransfers.Where(t => t.FromId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.FromId, (Guid?)Guid.Empty), cancellationToken);
-        await db.StoreKeyTransfers.Where(t => t.ToId == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.ToId, Guid.Empty), cancellationToken);
-        await db.StoreKeyTransfers.Where(t => t.RequestedBy == message.EmployeeId).ExecuteUpdateAsync(s => s.SetProperty(t => t.RequestedBy, Guid.Empty), cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
-        foreach (var image in itImages)
+        foreach (var eraser in erasers)
         {
-            itImageStorage.Delete(image.Id, image.Extension);
+            await eraser.EraseAsync(message.EmployeeId, cancellationToken);
         }
 
-        await db.TrainingRuns.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.TrainingSignatures.Where(s => s.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.TrainingAssignments.Where(a => a.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
-        await db.ChecklistGroupMembers.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.People.Where(p => p.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.MainStoreCopies.Where(m => m.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.PersonRoles.Where(r => r.EmployeeId == message.EmployeeId).ExecuteDeleteAsync(cancellationToken);
+        await db.SaveChangesAsync(cancellationToken);
         await permissions.EraseAsync(message.EmployeeId, cancellationToken);
     }
 }

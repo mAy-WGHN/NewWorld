@@ -94,7 +94,7 @@ public sealed class ChangeCountRulesTests
     {
         var zone = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
 
-        ChangeCountRules.DayOf(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture), zone).ShouldBe(new DateOnly(year, month, day));
+        PortalCalendar.DayOf(DateTimeOffset.Parse(utc, System.Globalization.CultureInfo.InvariantCulture), zone).ShouldBe(new DateOnly(year, month, day));
     }
 
     [Theory]

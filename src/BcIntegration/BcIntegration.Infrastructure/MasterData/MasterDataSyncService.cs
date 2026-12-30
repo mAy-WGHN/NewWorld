@@ -5,6 +5,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace BcIntegration.Infrastructure.MasterData;
 
@@ -17,33 +18,25 @@ public sealed partial class MasterDataSyncService(
     IDistributedLock locks,
     TimeProvider time,
     IOptions<MasterDataSyncOptions> options,
-    ILogger<MasterDataSyncService> logger) : BackgroundService
+    ILogger<MasterDataSyncService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     internal const string LockName = "bcintegration.master-data-sync";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(options.Value.Interval, time);
-        do
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-        while (await timer.WaitForNextTickAsync(stoppingToken));
-    }
+    protected override string Work => "Master data sync";
 
-    internal async Task RunOnceAsync(CancellationToken cancellationToken)
+    protected override TimeSpan Period => options.Value.Interval;
+
+    protected override string? Lock => LockName;
+
+    protected override bool RunsAtStart => true;
+
+    protected override LogLevel FailureLevel => LogLevel.Warning;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         try
         {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                LogSkipped();
-                return;
-            }
-
-            await using var scope = scopes.CreateAsyncScope();
-            var result = await scope.ServiceProvider.GetRequiredService<MasterDataSynchronizer>().SyncAsync(cancellationToken);
+            var result = await services.GetRequiredService<MasterDataSynchronizer>().SyncAsync(cancellationToken);
             LogCompleted(result.StoresChanged, result.EmployeesChanged, result.Hired, result.Left);
         }
         catch (BcTransientFailureException ex)
@@ -54,19 +47,10 @@ public sealed partial class MasterDataSyncService(
         {
             LogFailed("technical", ex.Reason);
         }
-#pragma warning disable CA1031 // the poller must survive; the next run starts from the last watermark
-        catch (Exception ex) when (ex is not OperationCanceledException)
-#pragma warning restore CA1031
-        {
-            LogFailed("unexpected", ex.GetType().Name);
-        }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Master data sync: {Stores} stores, {Employees} employees changed, {Hired} hired, {Left} left")]
     private partial void LogCompleted(int stores, int employees, int hired, int left);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Master data sync: another instance is running it, round skipped")]
-    private partial void LogSkipped();
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Master data sync failed ({Kind}): {Reason}")]
     private partial void LogFailed(string kind, string reason);

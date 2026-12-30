@@ -49,7 +49,7 @@ public static class ExpenseWorkbook
             ("Personalnummer", personnelNumber),
             ("Zeitraum", $"{Day(month)} – {Day(last)}"),
             .. (string.IsNullOrWhiteSpace(costCenter) ? Array.Empty<(string, string)>() : [("Kostenstelle", costCenter)]),
-            ("Erstellt am", generatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + " Uhr"),
+            ("Erstellt am", generatedAt.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture) + " Uhr"),
         ];
         for (var i = 0; i < head.Length; i++)
         {

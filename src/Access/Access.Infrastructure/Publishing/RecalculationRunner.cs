@@ -27,12 +27,29 @@ public sealed class RecalculationRunner(
     /// Runs <paramref name="change"/> (optional) and the recalculation in one transaction; joins an ambient transaction
     /// (e.g. the inbox transaction of a message handler) if there is one.
     /// </summary>
-    public async Task<RecalculationResult> RunAsync(Func<CancellationToken, Task>? change, CancellationToken cancellationToken)
+    public async Task<RecalculationResult> RunAsync(Func<CancellationToken, Task>? change, CancellationToken cancellationToken) =>
+        (await RunCoreAsync(null, change, cancellationToken))!;
+
+    /// <summary>
+    /// As <see cref="RunAsync"/>, but <paramref name="allowed"/> is asked first, under the lock: two changes that would each be fine alone cannot
+    /// both pass on the state before the other. <c>false</c> means nothing was changed.
+    /// </summary>
+    public async Task<bool> RunGuardedAsync(
+        Func<CancellationToken, Task<bool>> allowed, Func<CancellationToken, Task> change, CancellationToken cancellationToken) =>
+        await RunCoreAsync(allowed, change, cancellationToken) is not null;
+
+    private async Task<RecalculationResult?> RunCoreAsync(
+        Func<CancellationToken, Task<bool>>? allowed, Func<CancellationToken, Task>? change, CancellationToken cancellationToken)
     {
         var own = db.Database.CurrentTransaction is null ? await db.Database.BeginTransactionAsync(cancellationToken) : null;
         try
         {
             await db.Database.ExecuteSqlRawAsync($"SELECT pg_advisory_xact_lock({AdvisoryLockKey})", cancellationToken);
+            if (allowed is not null && !await allowed(cancellationToken))
+            {
+                return null;
+            }
+
             if (change is not null)
             {
                 await change(cancellationToken);

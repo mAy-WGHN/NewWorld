@@ -45,7 +45,11 @@ public interface IRefreshTokenStore
 
     Task<RefreshTokenEntry?> FindByHashAsync(string tokenHash, CancellationToken cancellationToken);
 
-    Task MarkUsedAsync(Guid id, CancellationToken cancellationToken);
+    /// <summary>
+    /// Marks the token as used and stores its successor in one step. <c>false</c> (and nothing stored) if the token was used or
+    /// revoked in the meantime: of two parallel refreshes only one gets a successor.
+    /// </summary>
+    Task<bool> TryRotateAsync(Guid usedId, RefreshTokenEntry successor, CancellationToken cancellationToken);
 
     Task RevokeAllAsync(Guid employeeId, CancellationToken cancellationToken);
 }

@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Portal.Core.Logbook;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.Logbook;
 
@@ -76,7 +77,7 @@ public sealed partial class LogbookDemoSeedService(
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            LogFailed(ex.GetType().Name);
+            LogFailed(ExceptionDetails.Describe(ex));
             return false;
         }
     }

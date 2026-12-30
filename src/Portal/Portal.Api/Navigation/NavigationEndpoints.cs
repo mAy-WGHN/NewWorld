@@ -42,7 +42,7 @@ public static partial class NavigationEndpoints
                 var existing = await db.HiddenAreas.ToListAsync(ct);
                 db.HiddenAreas.RemoveRange(existing.Where(e => !paths.Contains(e.Path)));
                 var now = clock.GetUtcNow();
-                var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : (Guid?)null;
+                var me = user.EmployeeId();
                 db.HiddenAreas.AddRange(paths.Where(p => existing.All(e => e.Path != p)).Select(p => new HiddenAreaRecord { Path = p, HiddenAt = now, HiddenBy = me }));
                 await db.SaveChangesAsync(ct);
                 return Answer.Ok(paths.Order(StringComparer.Ordinal).ToList());

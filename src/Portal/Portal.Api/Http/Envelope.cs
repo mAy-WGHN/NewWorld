@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Authorization.Policy;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.RateLimiting;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Api.Http;
 
@@ -88,7 +89,7 @@ public sealed class Validator
     }
 }
 
-/// <summary>Turns exceptions into the error envelope. Unexpected errors are logged without content (type and path only).</summary>
+/// <summary>Turns exceptions into the error envelope. Unexpected errors are logged without content (types, stack and route only).</summary>
 public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> logger, IHostEnvironment environment) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(HttpContext httpContext, Exception exception, CancellationToken cancellationToken)
@@ -98,11 +99,12 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
             ApiException api => (api.StatusCode, new ErrorResponse(api.Message, api.Errors)),
             BadHttpRequestException or JsonException => (StatusCodes.Status422UnprocessableEntity, new ErrorResponse("Validierung fehlgeschlagen.", [new ApiError("", "Der Request-Body fehlt oder ist ungültig.")])),
             InvalidDataException => (StatusCodes.Status422UnprocessableEntity, new ErrorResponse("Validierung fehlgeschlagen.", [new ApiError("file", "Die Datei ist zu groß.")])),
+            _ when DatabaseConflicts.IsConflict(exception) => (StatusCodes.Status409Conflict, new ErrorResponse("Der Eintrag wurde gleichzeitig angelegt oder geändert. Bitte neu laden.", [])),
             _ => (StatusCodes.Status500InternalServerError, new ErrorResponse(environment.IsDevelopment() ? exception.GetType().Name : "Es ist ein interner Fehler aufgetreten.", [])),
         };
         if (status == StatusCodes.Status500InternalServerError)
         {
-            LogUnexpected(logger, exception.GetType().Name, httpContext.Request.Method, httpContext.Request.Path);
+            LogUnexpected(logger, httpContext.Request.Method, SafeExceptionHandler.Route(httpContext), ExceptionDetails.Describe(exception));
         }
 
         httpContext.Response.StatusCode = status;
@@ -110,8 +112,8 @@ public sealed partial class ApiExceptionHandler(ILogger<ApiExceptionHandler> log
         return true;
     }
 
-    [LoggerMessage(Level = LogLevel.Error, Message = "Unexpected {ExceptionType} at {Method} {Path}")]
-    private static partial void LogUnexpected(ILogger logger, string exceptionType, string method, string path);
+    [LoggerMessage(Level = LogLevel.Error, Message = "Unexpected error at {Method} {Route}: {Details}")]
+    private static partial void LogUnexpected(ILogger logger, string method, string route, string details);
 }
 
 /// <summary>401 only for "not signed in"; 403 with a fixed text per action. Both in the error envelope.</summary>

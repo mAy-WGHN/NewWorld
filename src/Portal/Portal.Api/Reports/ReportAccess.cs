@@ -13,13 +13,7 @@ namespace Portal.Api.Reports;
 /// </summary>
 public sealed class ReportAccess(IPermissionCache cache, PortalDbContext db)
 {
-    public PrivilegeReach? ReachOf(ClaimsPrincipal user, string privilege) =>
-        Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id)
-        && cache.TryGet(id, out var snapshot)
-        && snapshot is not null
-        && snapshot.Privileges.TryGetValue(privilege, out var reach)
-            ? reach
-            : null;
+    public PrivilegeReach? ReachOf(ClaimsPrincipal user, string privilege) => cache.ReachOf(user.EmployeeIdOrEmpty(), privilege);
 
     /// <summary>The reports the privilege reaches. Without any reach nothing (fail closed).</summary>
     public IQueryable<ReportRecord> Visible(ClaimsPrincipal user, string privilege)

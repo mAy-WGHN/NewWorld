@@ -52,7 +52,7 @@ public static class QuizRunEndpoints
 
         app.MapPost("/api/quiz/runs", async (StartQuizRunRequest request, ClaimsPrincipal user, PortalDbContext db, IQuizRandom random, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 if (request.AssignmentId is null)
                 {
                     throw ApiException.Validation("assignmentId", Validator.Required);
@@ -124,7 +124,7 @@ public static class QuizRunEndpoints
             })
             .RequireAuthorization(take);
 
-        app.MapPost("/api/quiz/runs/{id:guid}/submit", async (Guid id, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/runs/{id:guid}/submit", async (Guid id, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var run = await OwnRunAsync(db, id, user, track: true, ct);
                 EnsureOpen(run);
@@ -137,7 +137,7 @@ public static class QuizRunEndpoints
                 }
 
                 run.SubmittedAt = clock.GetUtcNow();
-                await ApplyFollowUpAsync(db, run, assignment, clock, ct);
+                await ApplyFollowUpAsync(db, run, assignment, clock, calendar, ct);
                 notifier.RunSubmitted(run, assignment);
                 await NotifyFailedSegmentsAsync(db, notifier, run, run.EmployeeId, ct);
                 await db.SaveChangesAsync(ct);
@@ -157,8 +157,6 @@ public static class QuizRunEndpoints
         return app;
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     private static void EnsureOpen(QuizRunRecord run)
     {
         if (run.SubmittedAt is not null)
@@ -169,7 +167,7 @@ public static class QuizRunEndpoints
 
     private static async Task<QuizRunRecord> OwnRunAsync(PortalDbContext db, Guid id, ClaimsPrincipal user, bool track, CancellationToken ct)
     {
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         var query = db.QuizRuns.Include(r => r.Segments).Include(r => r.Questions).ThenInclude(q => q.Options).AsSplitQuery();
         if (!track)
         {
@@ -241,7 +239,7 @@ public static class QuizRunEndpoints
     /// What a submitted run means for the obligation: all passed = done; one failed segment = only that one again; two or more = everything again, each time
     /// with the repetition deadline counted from today. Still open segments (appeals, step 4) decide nothing yet.
     /// </summary>
-    internal static async Task ApplyFollowUpAsync(PortalDbContext db, QuizRunRecord run, QuizAssignmentRecord assignment, TimeProvider clock, CancellationToken ct, bool recalculation = false)
+    internal static async Task ApplyFollowUpAsync(PortalDbContext db, QuizRunRecord run, QuizAssignmentRecord assignment, TimeProvider clock, PortalCalendar calendar, CancellationToken ct, bool recalculation = false)
     {
         if (assignment.State == QuizAssignmentState.Passed)
         {
@@ -262,7 +260,7 @@ public static class QuizRunEndpoints
                 assignment.ScopeSegmentIds = [.. followUp.SegmentIds];
                 if (!recalculation || scopeChanged)
                 {
-                    assignment.DueOn = DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(settings.RetryDays); // a decision that changes nothing keeps the deadline
+                    assignment.DueOn = calendar.Today.AddDays(settings.RetryDays); // a decision that changes nothing keeps the deadline
                 }
 
                 break;

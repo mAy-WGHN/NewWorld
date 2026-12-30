@@ -39,21 +39,21 @@ public static class LogbookEvaluationEndpoints
     {
         app.MapGet("/api/logbook/evaluation", async (
                 int? year, ClaimsPrincipal user, IPermissionCache cache, LogbookStructureStore structures, LogbookEvaluationService service, LogbookReportService reports,
-                PortalDbContext db, TimeProvider time, LogbookOptions options, CancellationToken ct) =>
+                PortalDbContext db, TimeProvider time, LogbookOptions options, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var now = time.GetUtcNow();
-                var thisYear = TimeZoneInfo.ConvertTime(now, options.Zone).Year;
+                var thisYear = calendar.ToLocal(now).Year;
                 var chosen = year ?? thisYear;
                 if (chosen < FirstYear || chosen > thisYear)
                 {
                     throw ApiException.Validation("year", $"Das Jahr muss zwischen {FirstYear} und {thisYear} liegen.");
                 }
 
-                var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
+                var me = user.EmployeeIdOrEmpty();
                 var structure = await structures.LoadAsync(ct);
                 var leader = LogbookReach.Of(structure, me);
                 var stores = new HashSet<Guid>(leader.StoreIds);
-                if (me != Guid.Empty && cache.TryGet(me, out var snapshot) && snapshot is not null && snapshot.Privileges.TryGetValue(PortalPrivileges.LogbookWrite, out var write))
+                if (cache.ReachOf(me, PortalPrivileges.LogbookWrite) is { } write)
                 {
                     stores.UnionWith(write.Unrestricted ? structure.Stores.Select(s => s.StoreId) : write.StoreIds.Where(s => structure.Stores.Any(a => a.StoreId == s)));
                 }

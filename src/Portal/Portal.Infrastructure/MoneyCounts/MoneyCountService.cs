@@ -1,3 +1,4 @@
+using Portal.Core;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.ChangeCounts;
@@ -28,13 +29,13 @@ public sealed class MoneyCountRecord
 }
 
 /// <summary>Submitting a money count count and reading it back; counts older than <see cref="MoneyCountRules.RetentionDays"/> are deleted when a new one comes in.</summary>
-public sealed class MoneyCountService(PortalDbContext db, LogbookOptions options, TimeProvider time)
+public sealed class MoneyCountService(PortalDbContext db, TimeProvider time, PortalCalendar calendar)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
 
     public sealed record Submitted(MoneyCountRecord Count, bool Correction);
 
-    public DateOnly Today() => ChangeCountRules.DayOf(time.GetUtcNow(), options.Zone);
+    public DateOnly Today() => calendar.Today;
 
     /// <summary>Counts one cash register of the store (decision 66); a second count of the same register on the same day is the correction.</summary>
     public async Task<Submitted> SubmitAsync(Guid storeId, Guid registerId, Guid by, IReadOnlyDictionary<string, decimal> values, CancellationToken cancellationToken)

@@ -94,15 +94,15 @@ public static class QuizAssignmentEndpoints
             .RequireAuthorization(manage);
 
         // The stores that can be assigned as a whole: those in the reach of the right.
-        app.MapGet("/api/quiz/stores", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/quiz/stores", async (ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.QuizAssign);
-                return Answer.Ok(await StoreAssignment.ListAsync(db, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), s => reach is not null && (reach.Unrestricted || reach.StoreIds.Contains(s)), ct));
+                return Answer.Ok(await StoreAssignment.ListAsync(db, calendar.Today, s => reach is not null && (reach.Unrestricted || reach.StoreIds.Contains(s)), ct));
             })
             .RequireAuthorization(assign);
 
         // Manual: always the whole quiz, for people in the reach of the right. A person with an open obligation is skipped.
-        app.MapPost("/api/quiz/assignments", async (AssignQuizRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/assignments", async (AssignQuizRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.QuizAssign);
                 var storeIds = (request.StoreIds ?? []).Distinct().ToList();
@@ -112,7 +112,7 @@ public static class QuizAssignmentEndpoints
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("assign"));
                 }
 
-                var members = await StoreAssignment.MembersAsync(db, storeIds, DateOnly.FromDateTime(clock.GetLocalNow().DateTime), ct);
+                var members = await StoreAssignment.MembersAsync(db, storeIds, calendar.Today, ct);
                 var ids = (request.EmployeeIds ?? []).Concat(members).Distinct().ToList();
                 if (ids.Count == 0)
                 {
@@ -135,8 +135,8 @@ public static class QuizAssignmentEndpoints
                 var settings = await db.QuizSettings.AsNoTracking().FirstOrDefaultAsync(ct) ?? new QuizSettingsRecord();
                 var open = await db.QuizAssignments.AsNoTracking().Where(a => ids.Contains(a.EmployeeId) && a.State == QuizAssignmentState.Open).Select(a => a.EmployeeId).ToListAsync(ct);
                 var now = clock.GetUtcNow();
-                var due = DateOnly.FromDateTime(clock.GetLocalNow().DateTime).AddDays(settings.RetryDays);
-                var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : (Guid?)null;
+                var due = calendar.Today.AddDays(settings.RetryDays);
+                var me = user.EmployeeId();
                 var created = ids.Where(i => !open.Contains(i))
                     .Select(i => new QuizAssignmentRecord { EmployeeId = i, Reason = QuizAssignmentReason.Manual, AssignedBy = me, CreatedAt = now, DueOn = due }).ToList();
                 db.QuizAssignments.AddRange(created);
@@ -150,10 +150,10 @@ public static class QuizAssignmentEndpoints
             })
             .RequireAuthorization(assign);
 
-        app.MapGet("/api/quiz/me", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/quiz/me", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-                var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                var me = user.EmployeeIdOrEmpty();
+                var today = calendar.Today;
                 var assignments = await db.QuizAssignments.AsNoTracking().Where(a => a.EmployeeId == me).OrderByDescending(a => a.CreatedAt).ToListAsync(ct);
                 var ids = assignments.Select(a => a.Id).ToList();
                 var runs = await db.QuizRuns.AsNoTracking().Where(r => ids.Contains(r.AssignmentId)).OrderBy(r => r.StartedAt).Select(r => new { r.Id, r.AssignmentId, r.StartedAt, r.SubmittedAt }).ToListAsync(ct);

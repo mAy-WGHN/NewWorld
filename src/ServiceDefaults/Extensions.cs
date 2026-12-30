@@ -24,8 +24,12 @@ public static class Extensions
         builder.ConfigureOpenTelemetry();
         builder.AddDefaultHealthChecks();
         builder.Services.AddServiceDiscovery();
+        builder.Services.AddSingleton<RedactingHttpClientLogger>();
         builder.Services.ConfigureHttpClientDefaults(http =>
         {
+            // The standard logging writes the whole path, including personnel numbers in internal calls.
+            http.RemoveAllLoggers();
+            http.AddLogger<RedactingHttpClientLogger>();
             http.AddStandardResilienceHandler();
             http.AddServiceDiscovery();
         });
@@ -46,9 +50,13 @@ public static class Extensions
                 .AddHttpClientInstrumentation()
                 .AddRuntimeInstrumentation())
             .WithTracing(tracing => tracing
-                .AddAspNetCoreInstrumentation(o => o.Filter = context =>
-                    !context.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal))
-                .AddHttpClientInstrumentation());
+                .AddAspNetCoreInstrumentation(o =>
+                {
+                    o.Filter = context => !context.Request.Path.StartsWithSegments("/health", StringComparison.Ordinal);
+                    o.EnrichWithHttpRequest = (activity, request) => activity.SetTag("url.path", InternalPathRedaction.Redact(request.Path.Value ?? ""));
+                })
+                .AddHttpClientInstrumentation(o =>
+                    o.EnrichWithHttpRequestMessage = (activity, request) => activity.SetTag("url.full", InternalPathRedaction.Redact(request.RequestUri))));
 
         if (!string.IsNullOrWhiteSpace(builder.Configuration["OTEL_EXPORTER_OTLP_ENDPOINT"]))
         {

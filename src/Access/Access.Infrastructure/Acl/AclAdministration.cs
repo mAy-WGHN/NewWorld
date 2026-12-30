@@ -34,9 +34,9 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.InUse);
         }
 
-        var guard = (await Guard(cancellationToken)).CanCreateRole(actor, privileges);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanCreateRole(actor, privileges), ct);
         var id = NewId();
-        return await Apply(guard, id, _ =>
+        return await Apply(Check, id, _ =>
         {
             db.Roles.Add(new RoleRecord { Id = id, Name = name.Trim(), Privileges = [.. privileges] });
             return Task.CompletedTask;
@@ -45,8 +45,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
 
     public async Task<AdminResult> UpdateRoleAsync(Guid actor, Guid roleId, IReadOnlySet<string> privileges, CancellationToken cancellationToken)
     {
-        var guard = (await Guard(cancellationToken)).CanChangeRole(actor, roleId, privileges);
-        return await Apply(guard, roleId, async ct =>
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanChangeRole(actor, roleId, privileges), ct);
+        return await Apply(Check, roleId, async ct =>
         {
             var role = await db.Roles.SingleAsync(r => r.Id == roleId, ct);
             role.Privileges = [.. privileges];
@@ -55,8 +55,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
 
     public async Task<AdminResult> DeleteRoleAsync(Guid actor, Guid roleId, CancellationToken cancellationToken)
     {
-        var guard = (await Guard(cancellationToken)).CanDeleteRole(actor, roleId);
-        return await Apply(guard, roleId, ct => db.Roles.Where(r => r.Id == roleId).ExecuteDeleteAsync(ct), cancellationToken);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanDeleteRole(actor, roleId), ct);
+        return await Apply(Check, roleId, ct => db.Roles.Where(r => r.Id == roleId).ExecuteDeleteAsync(ct), cancellationToken);
     }
 
     public async Task<AdminResult> CreateScopeAsync(Guid actor, string name, IReadOnlySet<Guid> storeIds, CancellationToken cancellationToken)
@@ -71,9 +71,9 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.InUse);
         }
 
-        var guard = (await Guard(cancellationToken)).CanUse(actor, AccessPrivileges.ScopeCreate);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanUse(actor, AccessPrivileges.ScopeCreate), ct);
         var id = NewId();
-        return await Apply(guard, id, _ =>
+        return await Apply(Check, id, _ =>
         {
             db.Scopes.Add(new ScopeRecord { Id = id, Name = name.Trim(), StoreIds = [.. storeIds] });
             return Task.CompletedTask;
@@ -87,8 +87,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = (await Guard(cancellationToken)).CanChangeScope(actor, scopeId, storeIds);
-        return await Apply(guard, scopeId, async ct =>
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanChangeScope(actor, scopeId, storeIds), ct);
+        return await Apply(Check, scopeId, async ct =>
         {
             var scope = await db.Scopes.SingleAsync(s => s.Id == scopeId, ct);
             scope.StoreIds = [.. storeIds];
@@ -102,8 +102,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = (await Guard(cancellationToken)).CanDeleteScope(actor, scopeId);
-        return await Apply(guard, scopeId, ct => db.Scopes.Where(s => s.Id == scopeId).ExecuteDeleteAsync(ct), cancellationToken);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanDeleteScope(actor, scopeId), ct);
+        return await Apply(Check, scopeId, ct => db.Scopes.Where(s => s.Id == scopeId).ExecuteDeleteAsync(ct), cancellationToken);
     }
 
     public async Task<AdminResult> AssignAsync(
@@ -120,9 +120,9 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = NewGuard(data).CanAssign(actor, employeeId, roleId, reach, validTo);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanAssign(actor, employeeId, roleId, reach, validTo), ct);
         var id = NewId();
-        return await Apply(guard, id, _ =>
+        return await Apply(Check, id, _ =>
         {
             db.Assignments.Add(new AssignmentRecord
             {
@@ -142,8 +142,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
 
     public async Task<AdminResult> RemoveAssignmentAsync(Guid actor, Guid assignmentId, CancellationToken cancellationToken)
     {
-        var guard = (await Guard(cancellationToken)).CanRemoveAssignment(actor, assignmentId);
-        return await Apply(guard, assignmentId, ct => db.Assignments.Where(a => a.Id == assignmentId).ExecuteDeleteAsync(ct), cancellationToken);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanRemoveAssignment(actor, assignmentId), ct);
+        return await Apply(Check, assignmentId, ct => db.Assignments.Where(a => a.Id == assignmentId).ExecuteDeleteAsync(ct), cancellationToken);
     }
 
     public async Task<AdminResult> AddResponsibilityAsync(
@@ -160,10 +160,10 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = (await Guard(cancellationToken)).CanSetResponsibility(actor, target);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanSetResponsibility(actor, target), ct);
         var id = NewId();
         var (kind, targetId) = EfAclReader.FromTarget(target);
-        return await Apply(guard, id, _ =>
+        return await Apply(Check, id, _ =>
         {
             db.Responsibilities.Add(new ResponsibilityRecord
             {
@@ -227,8 +227,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = (await Guard(cancellationToken)).CanSetResponsibility(actor, EfAclReader.ToResponsibility(record).Target, AccessPrivileges.ResponsibilityDelete);
-        return await Apply(guard, responsibilityId, ct => db.Responsibilities.Where(r => r.Id == responsibilityId).ExecuteDeleteAsync(ct), cancellationToken);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanSetResponsibility(actor, EfAclReader.ToResponsibility(record).Target, AccessPrivileges.ResponsibilityDelete), ct);
+        return await Apply(Check, responsibilityId, ct => db.Responsibilities.Where(r => r.Id == responsibilityId).ExecuteDeleteAsync(ct), cancellationToken);
     }
 
     /// <summary>
@@ -247,8 +247,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.Invalid);
         }
 
-        var guard = (await Guard(cancellationToken)).CanSetMainStore(actor, employeeId, storeId);
-        return await Apply(guard, null, async ct =>
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanSetMainStore(actor, employeeId, storeId), ct);
+        return await Apply(Check, null, async ct =>
         {
             var row = await db.MainStoreOverrides.FirstOrDefaultAsync(m => m.EmployeeId == employeeId, ct);
             if (storeId is not { } newStore)
@@ -285,8 +285,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.InUse);
         }
 
-        var guard = (await Guard(cancellationToken)).CanUse(actor, AccessPrivileges.CustomPrivilegeCreate);
-        return await Apply(guard, null, _ =>
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanUse(actor, AccessPrivileges.CustomPrivilegeCreate), ct);
+        return await Apply(Check, null, _ =>
         {
             db.Catalog.Add(new CatalogEntryRecord { Key = key, Owner = CustomOwner, Scopable = scopable, Description = Clean(description) });
             return Task.CompletedTask;
@@ -300,8 +300,8 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.NotFound);
         }
 
-        var guard = (await Guard(cancellationToken)).CanUse(actor, AccessPrivileges.CustomPrivilegeDelete);
-        return await Apply(guard, null, ct => db.Catalog.Where(c => c.Key == key).ExecuteDeleteAsync(ct), cancellationToken);
+        Task<GuardResult> Check(CancellationToken ct) => CheckAsync(g => g.CanUse(actor, AccessPrivileges.CustomPrivilegeDelete), ct);
+        return await Apply(Check, null, ct => db.Catalog.Where(c => c.Key == key).ExecuteDeleteAsync(ct), cancellationToken);
     }
 
     /// <summary>
@@ -324,7 +324,7 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
             return AdminResult.Denied(GuardReason.InUse);
         }
 
-        return await Apply(GuardResult.Allowed, null, async ct =>
+        return await Apply(_ => Task.FromResult(GuardResult.Allowed), null, async ct =>
         {
             await db.Catalog.Where(c => c.Owner == appKey).ExecuteDeleteAsync(ct);
             db.Catalog.AddRange(entries.Select(e => new CatalogEntryRecord { Key = e.Key, Owner = appKey, Scopable = e.Scopable, Description = Clean(e.Description) }));
@@ -338,16 +338,16 @@ public sealed class AclAdministration(AccessDbContext db, IAclReader reader, Rec
         return text.Length > 500 ? text[..500] : text;
     }
 
-    private async Task<AdminResult> Apply(GuardResult guard, Guid? id, Func<CancellationToken, Task> change, CancellationToken cancellationToken)
+    private async Task<AdminResult> Apply(
+        Func<CancellationToken, Task<GuardResult>> check, Guid? id, Func<CancellationToken, Task> change, CancellationToken cancellationToken)
     {
-        if (!guard.IsAllowed)
-        {
-            return new AdminResult(guard);
-        }
-
-        await runner.RunAsync(change, cancellationToken);
-        return new AdminResult(GuardResult.Allowed, id);
+        var guard = GuardResult.Allowed;
+        var done = await runner.RunGuardedAsync(async ct => (guard = await check(ct)).IsAllowed, change, cancellationToken);
+        return done ? new AdminResult(GuardResult.Allowed, id) : new AdminResult(guard);
     }
+
+    private async Task<GuardResult> CheckAsync(Func<AclGuard, GuardResult> rule, CancellationToken cancellationToken) =>
+        rule(await Guard(cancellationToken));
 
     private async Task<AclGuard> Guard(CancellationToken cancellationToken) => NewGuard(await reader.LoadAsync(cancellationToken));
 

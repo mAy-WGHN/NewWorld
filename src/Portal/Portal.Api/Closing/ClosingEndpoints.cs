@@ -85,7 +85,7 @@ public static class ClosingEndpoints
                 var stores = await db.Stores.AsNoTracking().Where(s => s.IsActive).OrderBy(s => s.StoreNumber).ToListAsync(ct);
                 var withModules = (await db.ClosingStoreModules.AsNoTracking().Select(s => s.StoreId).Distinct().ToListAsync(ct)).ToHashSet();
                 var runs = await db.ClosingRuns.AsNoTracking().Where(r => r.Day == today).ToDictionaryAsync(r => r.StoreId, r => r.CompletedAt != null, ct);
-                var home = await db.People.AsNoTracking().Where(p => p.EmployeeId == Me(user)).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct);
+                var home = await db.People.AsNoTracking().Where(p => p.EmployeeId == user.EmployeeIdOrEmpty()).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct);
                 return Answer.Ok(new ClosingStoresDto(
                     today, home,
                     [.. stores.Select(s => new ClosingStoreDto(s.StoreId, s.StoreNumber, s.Name, runs.TryGetValue(s.StoreId, out var done) ? (done ? "done" : "open") : "none", withModules.Contains(s.StoreId)))]));
@@ -101,7 +101,7 @@ public static class ClosingEndpoints
                     throw ApiException.Validation("storeId", "Diese Filiale ist geschlossen.");
                 }
 
-                var started = await service.StartAsync(storeId, Me(user), ct)
+                var started = await service.StartAsync(storeId, user.EmployeeIdOrEmpty(), ct)
                     ?? throw ApiException.Conflict("Für diese Filiale sind keine Module für den Ladenschluss eingeblendet.");
                 return Answer.Ok(ToDto(await service.StateAsync(started, ct), store));
             })
@@ -118,7 +118,7 @@ public static class ClosingEndpoints
                     throw ApiException.Validation("checked", Validator.Required);
                 }
 
-                switch (await service.SetCheckedAsync(id, itemId, request.Checked.Value, Me(user), ct))
+                switch (await service.SetCheckedAsync(id, itemId, request.Checked.Value, user.EmployeeIdOrEmpty(), ct))
                 {
                     case ClosingService.TickResult.NoSuchRun or ClosingService.TickResult.NoSuchItem:
                         throw ApiException.NotFound();
@@ -139,6 +139,7 @@ public static class ClosingEndpoints
                     throw ApiException.Conflict("Der Ladenschluss ist schon abgeschlossen.");
                 }
 
+                EnsureToday(state.Run, service);
                 if (!state.Modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && m.EmbeddedKey == ClosingEmbeddedTypes.ChangeCount))
                 {
                     throw ApiException.Conflict("Dieser Ladenschluss enthält keine Wechselgeld-Zählung.");
@@ -152,7 +153,7 @@ public static class ClosingEndpoints
 
                 var store = await db.Stores.AsNoTracking().FirstAsync(s => s.StoreId == state.Run.StoreId, ct);
                 var rolls = request.Rolls!.ToDictionary(r => r.Key, r => r.Value!.Value, StringComparer.Ordinal);
-                var result = await counts.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", Me(user), rolls, request.OtherAmount!.Value, ct);
+                var result = await counts.SubmitAsync(store.StoreId, $"{store.StoreNumber} {store.Name}", user.EmployeeIdOrEmpty(), rolls, request.OtherAmount!.Value, ct);
                 return Answer.Created(new ChangeCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
@@ -166,6 +167,7 @@ public static class ClosingEndpoints
                     throw ApiException.Conflict("Der Ladenschluss ist schon abgeschlossen.");
                 }
 
+                EnsureToday(state.Run, service);
                 if (!state.Modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && m.EmbeddedKey == ClosingEmbeddedTypes.LotteryStock))
                 {
                     throw ApiException.Conflict("Dieser Ladenschluss enthält keinen Losbestand.");
@@ -177,7 +179,7 @@ public static class ClosingEndpoints
                     throw ApiException.Validation([.. problems.Select(p => new ApiError(p.Field, p.Message))]);
                 }
 
-                var result = await stocks.SubmitAsync(state.Run.StoreId, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                var result = await stocks.SubmitAsync(state.Run.StoreId, user.EmployeeIdOrEmpty(), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new LotteryStockSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
@@ -191,6 +193,7 @@ public static class ClosingEndpoints
                     throw ApiException.Conflict("Der Ladenschluss ist schon abgeschlossen.");
                 }
 
+                EnsureToday(state.Run, service);
                 if (!state.Modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && m.EmbeddedKey == ClosingEmbeddedTypes.MoneyCount))
                 {
                     throw ApiException.Conflict("Dieser Ladenschluss enthält keine Geldzählung.");
@@ -203,7 +206,7 @@ public static class ClosingEndpoints
                 }
 
                 var register = await CountableRegisters.EnsureAsync(db, state.Run.StoreId, request.RegisterId, ct);
-                var result = await counts.SubmitAsync(state.Run.StoreId, register.Id, Me(user), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
+                var result = await counts.SubmitAsync(state.Run.StoreId, register.Id, user.EmployeeIdOrEmpty(), request.Values!.ToDictionary(v => v.Key, v => v.Value!.Value, StringComparer.Ordinal), ct);
                 return Answer.Created(new MoneyCountSubmittedDto(result.Count.Id, result.Count.Day, result.Count.CountedAt, result.Correction));
             })
             .RequireAuthorization(run);
@@ -212,7 +215,7 @@ public static class ClosingEndpoints
         app.MapPost("/api/closing/runs/{id:guid}/signature", async (Guid id, SubmitClosingSignatureRequest request, ClaimsPrincipal user, PortalDbContext db, ClosingService service, CancellationToken ct) =>
             {
                 var png = Portal.Core.Trainings.TrainingSignatureRules.TryRead(request.Signature, out var problem) ?? throw ApiException.Validation("signature", problem!);
-                switch (await service.SignAsync(id, png, Me(user), ct))
+                switch (await service.SignAsync(id, png, user.EmployeeIdOrEmpty(), ct))
                 {
                     case ClosingService.SignResult.NoSuchRun:
                         throw ApiException.NotFound();
@@ -230,7 +233,7 @@ public static class ClosingEndpoints
 
         app.MapPost("/api/closing/runs/{id:guid}/complete", async (Guid id, ClaimsPrincipal user, PortalDbContext db, ClosingService service, CancellationToken ct) =>
             {
-                var result = await service.CompleteAsync(id, Me(user), ct) ?? throw ApiException.NotFound();
+                var result = await service.CompleteAsync(id, user.EmployeeIdOrEmpty(), ct) ?? throw ApiException.NotFound();
                 if (result.Open.Count > 0)
                 {
                     throw ApiException.Validation([.. result.Open.Select(o => new ApiError("items", o.Title is null ? $"Noch offen: {o.ModuleName}" : $"Noch offen: {o.ModuleName} – {o.Title}"))]);
@@ -358,7 +361,17 @@ public static class ClosingEndpoints
         return app;
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
+    /// <summary>
+    /// The embedded counts are booked on today, so only today's run takes them. Ticking, signing and completing stay open for an older
+    /// run: a closing may end after midnight.
+    /// </summary>
+    private static void EnsureToday(ClosingRunRecord run, ClosingService service)
+    {
+        if (run.Day != service.Today())
+        {
+            throw ApiException.Conflict("Dieser Ladenschluss ist von einem früheren Tag. Bitte die Filiale neu öffnen.");
+        }
+    }
 
     private static string? Clean(string? text) => string.IsNullOrWhiteSpace(text) ? null : text.Trim();
 

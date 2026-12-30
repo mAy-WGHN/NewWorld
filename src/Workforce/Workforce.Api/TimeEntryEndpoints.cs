@@ -21,7 +21,7 @@ public static class TimeEntryEndpoints
     public static WebApplication MapTimeEntryEndpoints(this WebApplication app)
     {
         app.MapGet("/api/me/time-entries", async (string? month, ClaimsPrincipal user, WorkforceDbContext db, ITimeEntryGateway gateway, CancellationToken ct) =>
-                Endpoints.Me(user) is not { } me ? Results.Forbid() : await Month(db, gateway, me, month, ct))
+                user.EmployeeId() is not { } me ? Results.Forbid() : await Month(db, gateway, me, month, ct))
             .RequireAuthorization(AppPolicies.Privilege(TimeEntryPrivileges.ReadOwn));
 
         app.MapGet("/api/employees/{employeeId:guid}/time-entries", async (
@@ -32,7 +32,7 @@ public static class TimeEntryEndpoints
         // The own paid hours per day, calculated by BC (work, travel, break): the numbers of the monthly check, not of the raw stamps.
         app.MapGet("/api/me/time-month", async (string? month, ClaimsPrincipal user, WorkforceDbContext db, ITimeClockGateway clock, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -130,7 +130,7 @@ public static class TimeEntryEndpoints
 
     private static async Task<IResult> Clock(ClaimsPrincipal user, WorkforceDbContext db, Func<Guid, string, Task<ClockResult>> call, CancellationToken ct)
     {
-        if (Endpoints.Me(user) is not { } me)
+        if (user.EmployeeId() is not { } me)
         {
             return Results.Forbid();
         }

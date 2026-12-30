@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.Logbook;
 
@@ -11,44 +12,25 @@ namespace Portal.Infrastructure.Logbook;
 /// unique per store, week and point, so a repeated round sends nothing twice. Logs counts and the type of an error only, never content.
 /// </summary>
 public sealed partial class LogbookReminderBackgroundService(
-    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<LogbookReminderBackgroundService> logger) : BackgroundService
+    IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<LogbookReminderBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.logbook-reminders";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Logbook reminders";
 
-    /// <summary>One round. Errors are logged and do not stop the service.</summary>
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                LogSkipped();
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var sent = await scope.ServiceProvider.GetRequiredService<LogbookReminderService>().RunAutomaticAsync(cancellationToken);
-            LogRound(sent);
-            var deleted = await scope.ServiceProvider.GetRequiredService<LogbookRetentionService>().RunAsync(cancellationToken);
-            if (deleted > 0)
-            {
-                LogRetention(deleted);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var sent = await services.GetRequiredService<LogbookReminderService>().RunAutomaticAsync(cancellationToken);
+        LogRound(sent);
+        var deleted = await services.GetRequiredService<LogbookRetentionService>().RunAsync(cancellationToken);
+        if (deleted > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRetention(deleted);
         }
     }
 
@@ -57,10 +39,4 @@ public sealed partial class LogbookReminderBackgroundService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Logbook retention: {Count} reports deleted")]
     private partial void LogRetention(int count);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Logbook reminders: another instance is running it, round skipped")]
-    private partial void LogSkipped();
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Logbook reminders failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

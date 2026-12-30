@@ -26,7 +26,7 @@ public static class ExpenseReport
             pdf.Text($"Kostenstelle: {costCenter}", 10, gapAfter: 1);
         }
 
-        pdf.Text($"Erstellt am {generatedAt.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)} Uhr.", 9, gapAfter: 10);
+        pdf.Text($"Erstellt am {generatedAt.ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)} Uhr.", 9, gapAfter: 10);
 
         var totals = ExpenseRules.Totals(lines, currencyOrder);
         pdf.Heading("Zusammenfassung", 13);

@@ -63,8 +63,10 @@ internal sealed class BcTestHost : IAsyncDisposable
             ["Bc:CompanyName"] = CompanyId,
             ["Bc:Resilience:MaxRetries"] = "2",
             ["Bc:Resilience:BaseDelay"] = "00:00:00.010",
-            ["Bc:Resilience:AttemptTimeout"] = "00:00:10", // generous: under load a cold first request can take over a second (the timeout test sets its own)
-            ["Bc:Resilience:TotalTimeout"] = "00:00:20",
+            // Far beyond anything a healthy run needs: under load a cold first request took more than 10 seconds, the retry then showed up
+            // as an extra request in tests that compare the exact requests. Tests about timeouts set their own.
+            ["Bc:Resilience:AttemptTimeout"] = "00:01:00",
+            ["Bc:Resilience:TotalTimeout"] = "00:02:00",
             ["Bc:RateLimit:PermitsPerSecond"] = "100",
         };
         if (connectionString is not null)

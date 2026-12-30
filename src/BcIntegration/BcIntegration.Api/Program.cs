@@ -1,10 +1,12 @@
 using BcIntegration.Api;
 using BcIntegration.Infrastructure;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddSafeExceptionHandling();
 builder.Services.AddBcIntegrationInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSharedAuthorization(options =>
 {
@@ -30,6 +32,8 @@ if (await app.Services.MigrateBcIntegrationDatabaseAsync(app.Environment, args))
     return;
 }
 
+app.UseAccessDeniedLogging();
+app.UseSafeExceptionHandling();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();

@@ -60,7 +60,7 @@ public static class StoreKeyEndpoints
 
         // ---- the Head Office maintains the keys (Verwalten > Filialen; the list comes with GET /api/store-registers)
 
-        app.MapPost("/api/store-keys", async (CreateStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/store-keys", async (CreateStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var validator = new Validator();
                 if (request.StoreId is null)
@@ -74,10 +74,10 @@ public static class StoreKeyEndpoints
                 var store = await Portal.Api.StoreRegisters.StoreRegisterEndpoints.EnsureStoreAsync(request.StoreId!.Value, access.ReachOf(user, PortalPrivileges.StoreRegisterManage), db, ct);
                 var name = request.Name!.Trim();
                 await EnsureUniqueAsync(db, store.StoreId, name, except: null, ct);
-                var holder = request.HolderId is { } holderId ? await EnsurePersonAsync(db, holderId, "holderId", clock, ct) : null;
+                var holder = request.HolderId is { } holderId ? await EnsurePersonAsync(db, holderId, "holderId", calendar, ct) : null;
 
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var key = new StoreKeyRecord { StoreId = store.StoreId, Name = name, CreatedAt = now };
                 db.StoreKeys.Add(key);
                 if (holder is not null)
@@ -86,11 +86,11 @@ public static class StoreKeyEndpoints
                 }
 
                 await SaveAsync(db, ct);
-                return Answer.Created((await ToDtosAsync(db, [key], clock, ct)).Single());
+                return Answer.Created((await ToDtosAsync(db, [key], calendar, ct)).Single());
             })
             .RequireAuthorization(manage);
 
-        app.MapPut("/api/store-keys/{id:guid}", async (Guid id, UpdateStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPut("/api/store-keys/{id:guid}", async (Guid id, UpdateStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var validator = new Validator();
                 if (request.Name is null && request.Active is null)
@@ -108,7 +108,7 @@ public static class StoreKeyEndpoints
                 var key = await db.StoreKeys.FirstOrDefaultAsync(k => k.Id == id, ct) ?? throw ApiException.NotFound();
                 EnsureManageReach(access.ReachOf(user, PortalPrivileges.StoreRegisterManage), key.StoreId, "update");
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
 
                 if (request.Name is not null && request.Name.Trim() != key.Name)
                 {
@@ -127,11 +127,11 @@ public static class StoreKeyEndpoints
                 }
 
                 await SaveAsync(db, ct);
-                return Answer.Ok((await ToDtosAsync(db, [key], clock, ct)).Single());
+                return Answer.Ok((await ToDtosAsync(db, [key], calendar, ct)).Single());
             })
             .RequireAuthorization(manage);
 
-        app.MapPost("/api/store-keys/{id:guid}/assign", async (Guid id, AssignStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/store-keys/{id:guid}/assign", async (Guid id, AssignStoreKeyRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 if (request.EmployeeId is null)
                 {
@@ -145,24 +145,24 @@ public static class StoreKeyEndpoints
                     throw ApiException.Conflict("Dieser Schlüssel ist deaktiviert.");
                 }
 
-                var person = await EnsurePersonAsync(db, request.EmployeeId.Value, "employeeId", clock, ct);
+                var person = await EnsurePersonAsync(db, request.EmployeeId.Value, "employeeId", calendar, ct);
                 if (key.HolderId == person.EmployeeId)
                 {
                     throw ApiException.Conflict("Diese Person hat den Schlüssel schon.");
                 }
 
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 await WithdrawPendingAsync(db, notifier, key.Id, now, me, ct);
                 Assign(db, key, person.EmployeeId, now.AddMicroseconds(1), me);
                 await SaveAsync(db, ct);
-                return Answer.Ok((await ToDtosAsync(db, [key], clock, ct)).Single());
+                return Answer.Ok((await ToDtosAsync(db, [key], calendar, ct)).Single());
             })
             .RequireAuthorization(manage);
 
         // ---- who holds which key (storekey:read), with the history
 
-        app.MapGet("/api/store-keys", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-keys", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.StoreKeyRead);
                 var query = db.StoreKeys.AsNoTracking().AsQueryable();
@@ -181,7 +181,7 @@ public static class StoreKeyEndpoints
                     query = query.Where(k => k.StoreId == only);
                 }
 
-                return Answer.Ok(await ToDtosAsync(db, await query.ToListAsync(ct), clock, ct));
+                return Answer.Ok(await ToDtosAsync(db, await query.ToListAsync(ct), calendar, ct));
             })
             .RequireAuthorization(read);
 
@@ -204,11 +204,11 @@ public static class StoreKeyEndpoints
 
         // ---- everybody: the own keys, handing over, confirming
 
-        app.MapGet("/api/store-keys/mine", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-keys/mine", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var held = await db.StoreKeys.AsNoTracking().Where(k => k.HolderId == me && k.IsActive).ToListAsync(ct);
-                var heldDtos = await ToDtosAsync(db, held, clock, ct);
+                var heldDtos = await ToDtosAsync(db, held, calendar, ct);
 
                 var pending = await db.StoreKeyTransfers.AsNoTracking().Where(t => t.ToId == me && t.Status == StoreKeyTransferStatus.Pending).OrderBy(t => t.RequestedAt).ToListAsync(ct);
                 var keyIds = pending.Select(t => t.KeyId).ToList();
@@ -226,9 +226,9 @@ public static class StoreKeyEndpoints
             .RequireAuthorization(own);
 
         // Everybody of a store sees who holds its keys (the main store of the person; nothing without one). Open handovers stay private to those involved.
-        app.MapGet("/api/store-keys/own-store", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-keys/own-store", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var home = await db.People.AsNoTracking().Where(p => p.EmployeeId == me).Select(p => p.HomeStoreId).FirstOrDefaultAsync(ct);
                 if (home is not { } storeId)
                 {
@@ -236,14 +236,14 @@ public static class StoreKeyEndpoints
                 }
 
                 var keys = await db.StoreKeys.AsNoTracking().Where(k => k.StoreId == storeId && k.IsActive).ToListAsync(ct);
-                var dtos = await ToDtosAsync(db, keys, clock, ct);
+                var dtos = await ToDtosAsync(db, keys, calendar, ct);
                 return Answer.Ok(dtos.Select(k => k with { Pending = null }).ToList());
             })
             .RequireAuthorization(own);
 
         // The people to hand a key to or to assign it to: search by name or personnel number in the copy of the employees (not those who have left; oneself only for the administration assigning a holder: includeMe).
         // For everybody who hands over keys and for the Head Office that assigns holders (either privilege is enough).
-        app.MapGet("/api/store-keys/people", async (string? query, bool? includeMe, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-keys/people", async (string? query, bool? includeMe, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var canManage = access.ReachOf(user, PortalPrivileges.StoreRegisterManage) is not null;
                 if (access.ReachOf(user, PortalPrivileges.StoreKeyHandoverOwn) is null && !canManage)
@@ -257,8 +257,8 @@ public static class StoreKeyEndpoints
                     return Answer.Ok(Array.Empty<StoreKeyPersonSearchDto>());
                 }
 
-                var me = Me(user);
-                var today = Today(clock);
+                var me = user.EmployeeIdOrEmpty();
+                var today = calendar.Today;
                 // every word has to occur in the name or the personnel number, in any order ("Mustermann Erika", "Erika Mustermann", "Mustermann, Erika", "10099")
                 var words = text.Split([' ', ',', ';'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Distinct(StringComparer.OrdinalIgnoreCase).Take(4).ToList();
                 var query2 = db.People.AsNoTracking().Where(p => ((includeMe == true && canManage) || p.EmployeeId != me) && (p.ExitDate == null || p.ExitDate >= today));
@@ -273,14 +273,14 @@ public static class StoreKeyEndpoints
             })
             .RequireAuthorization();
 
-        app.MapPost("/api/store-keys/{id:guid}/handover", async (Guid id, HandOverStoreKeyRequest request, ClaimsPrincipal user, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/store-keys/{id:guid}/handover", async (Guid id, HandOverStoreKeyRequest request, ClaimsPrincipal user, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 if (request.ToEmployeeId is null)
                 {
                     throw ApiException.Validation("toEmployeeId", Validator.Required);
                 }
 
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var key = await db.StoreKeys.FirstOrDefaultAsync(k => k.Id == id, ct) ?? throw ApiException.NotFound();
                 if (key.HolderId != me)
                 {
@@ -297,7 +297,7 @@ public static class StoreKeyEndpoints
                     throw ApiException.Validation("toEmployeeId", "Bitte eine andere Person wählen.");
                 }
 
-                var to = await EnsurePersonAsync(db, request.ToEmployeeId.Value, "toEmployeeId", clock, ct);
+                var to = await EnsurePersonAsync(db, request.ToEmployeeId.Value, "toEmployeeId", calendar, ct);
                 if (await db.StoreKeyTransfers.AsNoTracking().AnyAsync(t => t.KeyId == id && t.Status == StoreKeyTransferStatus.Pending, ct))
                 {
                     throw ApiException.Conflict("Für diesen Schlüssel wartet schon eine Übergabe auf Bestätigung.");
@@ -318,7 +318,7 @@ public static class StoreKeyEndpoints
         // Only the recipient confirms or declines; only the holder who handed over takes it back. Anybody else is not told that the handover exists (404).
         app.MapPost("/api/store-keys/transfers/{id:guid}/accept", async (Guid id, ClaimsPrincipal user, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var transfer = await db.StoreKeyTransfers.FirstOrDefaultAsync(t => t.Id == id && t.ToId == me, ct) ?? throw ApiException.NotFound();
                 EnsurePending(transfer);
                 var key = await db.StoreKeys.FirstAsync(k => k.Id == transfer.KeyId, ct);
@@ -345,7 +345,7 @@ public static class StoreKeyEndpoints
 
         app.MapPost("/api/store-keys/transfers/{id:guid}/decline", async (Guid id, ClaimsPrincipal user, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var transfer = await db.StoreKeyTransfers.FirstOrDefaultAsync(t => t.Id == id && t.ToId == me, ct) ?? throw ApiException.NotFound();
                 EnsurePending(transfer);
                 transfer.Status = StoreKeyTransferStatus.Declined;
@@ -363,7 +363,7 @@ public static class StoreKeyEndpoints
 
         app.MapPost("/api/store-keys/transfers/{id:guid}/cancel", async (Guid id, ClaimsPrincipal user, PortalDbContext db, StoreKeyNotifier notifier, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var transfer = await db.StoreKeyTransfers.FirstOrDefaultAsync(t => t.Id == id && t.FromId == me && t.RequestedBy == me, ct) ?? throw ApiException.NotFound();
                 EnsurePending(transfer);
                 transfer.Status = StoreKeyTransferStatus.Cancelled;
@@ -379,7 +379,7 @@ public static class StoreKeyEndpoints
     }
 
     /// <summary>The keys of the stores in the list of the administration (<c>GET /api/store-registers</c>), with their holders.</summary>
-    internal static async Task<IReadOnlyList<StoreKeyDto>> ForStoresAsync(PortalDbContext db, IReadOnlyCollection<Guid> storeIds, Guid? onlyStore, TimeProvider clock, CancellationToken ct)
+    internal static async Task<IReadOnlyList<StoreKeyDto>> ForStoresAsync(PortalDbContext db, IReadOnlyCollection<Guid> storeIds, Guid? onlyStore, PortalCalendar calendar, CancellationToken ct)
     {
         var ids = storeIds.ToArray();
         var query = db.StoreKeys.AsNoTracking().Where(k => ids.Contains(k.StoreId));
@@ -388,14 +388,10 @@ public static class StoreKeyEndpoints
             query = query.Where(k => k.StoreId == only);
         }
 
-        return await ToDtosAsync(db, await query.ToListAsync(ct), clock, ct);
+        return await ToDtosAsync(db, await query.ToListAsync(ct), calendar, ct);
     }
 
     public sealed record StoreKeyTransferStatusDto(Guid Id, string Status);
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
-    private static DateOnly Today(TimeProvider clock) => DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
 
     private static void EnsurePending(StoreKeyTransferRecord transfer)
     {
@@ -414,10 +410,10 @@ public static class StoreKeyEndpoints
     }
 
     /// <summary>The person must be in the copy of the employees and must not have left (422 on the field).</summary>
-    private static async Task<Portal.Infrastructure.Messaging.PersonRecord> EnsurePersonAsync(PortalDbContext db, Guid employeeId, string field, TimeProvider clock, CancellationToken ct)
+    private static async Task<Portal.Infrastructure.Messaging.PersonRecord> EnsurePersonAsync(PortalDbContext db, Guid employeeId, string field, PortalCalendar calendar, CancellationToken ct)
     {
         var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.EmployeeId == employeeId, ct) ?? throw ApiException.Validation(field, "Diese Person ist nicht bekannt.");
-        return person.ExitDate is { } exit && exit < Today(clock) ? throw ApiException.Validation(field, "Diese Person ist schon ausgeschieden.") : person;
+        return person.ExitDate is { } exit && exit < calendar.Today ? throw ApiException.Validation(field, "Diese Person ist schon ausgeschieden.") : person;
     }
 
     /// <summary>Sets the holder and records it as an assignment of the administration (first holder, correction).</summary>
@@ -480,14 +476,14 @@ public static class StoreKeyEndpoints
         return await db.Stores.AsNoTracking().Where(s => wanted.Contains(s.StoreId)).ToDictionaryAsync(s => s.StoreId, ct);
     }
 
-    private static async Task<IReadOnlyList<StoreKeyDto>> ToDtosAsync(PortalDbContext db, IReadOnlyCollection<StoreKeyRecord> keys, TimeProvider clock, CancellationToken ct)
+    private static async Task<IReadOnlyList<StoreKeyDto>> ToDtosAsync(PortalDbContext db, IReadOnlyCollection<StoreKeyRecord> keys, PortalCalendar calendar, CancellationToken ct)
     {
         var keyIds = keys.Select(k => k.Id).ToList();
         var pending = await db.StoreKeyTransfers.AsNoTracking().Where(t => keyIds.Contains(t.KeyId) && t.Status == StoreKeyTransferStatus.Pending).ToDictionaryAsync(t => t.KeyId, ct);
         var holderIds = keys.Where(k => k.HolderId is not null).Select(k => k.HolderId!.Value).Concat(pending.Values.Select(p => p.ToId)).Distinct().ToList();
         var people = await db.People.AsNoTracking().Where(p => holderIds.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, ct);
         var stores = await StoresAsync(db, keys.Select(k => k.StoreId), ct);
-        var today = Today(clock);
+        var today = calendar.Today;
 
         return [.. keys
             .OrderBy(k => stores[k.StoreId].StoreNumber, StringComparer.Ordinal)

@@ -26,7 +26,7 @@ public static class Endpoints
         // people (organisation data, class 1), so that a frontend can say who is signed in without a call to another service.
         api.MapGet("/me/privileges", async (ClaimsPrincipal user, IAclReader reader, AccessDbContext db, TimeProvider time, AccessOptions options, CancellationToken ct) =>
             {
-                if (Actor(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -75,7 +75,7 @@ public static class Endpoints
         api.MapGet("/role-definitions", async (RoleDefinitionService service, CancellationToken ct) => Results.Ok(await service.ExportAsync(ct)))
             .RequireAuthorization(AppPolicies.Privilege(AccessPrivileges.RoleRead));
         api.MapPost("/role-definitions/import", async (ImportRolesRequest request, bool? apply, ClaimsPrincipal user, RoleDefinitionService service, CancellationToken ct) =>
-                Actor(user) is not { } actor ? Results.Forbid() : Results.Ok(await service.ImportAsync(actor, request.Document, apply == true, request.Selected, ct)))
+                user.EmployeeId() is not { } actor ? Results.Forbid() : Results.Ok(await service.ImportAsync(actor, request.Document, apply == true, request.Selected, ct)))
             .RequireAuthorization(AppPolicies.Privilege(AccessPrivileges.RoleUpdate));
         api.MapDelete("/roles/{roleId:guid}", (Guid roleId, ClaimsPrincipal user, AclAdministration admin, CancellationToken ct) =>
                 Run(user, actor => admin.DeleteRoleAsync(actor, roleId, ct), _ => Results.NoContent()))
@@ -255,7 +255,7 @@ public static class Endpoints
         // All responsibilities with their ids, only those whose target is in the caller's reach (like setting and removing); optional filter by topic
         // and responsible person; ended ones only with includeEnded=true.
         api.MapGet("/responsibilities", async (string? topic, Guid? responsibleEmployeeId, bool? includeEnded, ClaimsPrincipal user, AclAdministration admin, CancellationToken ct) =>
-                Actor(user) is not { } actor
+                user.EmployeeId() is not { } actor
                     ? Results.Forbid()
                     : Results.Ok((await admin.ListResponsibilitiesAsync(actor, topic, responsibleEmployeeId, includeEnded == true, ct))
                         .Select(r => new ResponsibilityDto(r.Id, r.Topic, r.ResponsibleEmployeeId, ToTargetDto(r.Target), r.ValidFrom, r.ValidTo))))
@@ -305,11 +305,8 @@ public static class Endpoints
             .RequireAuthorization(AppPolicies.ServiceRole(AccessRoles.PermissionsRead));
     }
 
-    private static Guid? Actor(ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
-
     private static async Task<IResult> Run(ClaimsPrincipal user, Func<Guid, Task<AdminResult>> action, Func<AdminResult, IResult> onSuccess) =>
-        Actor(user) is not { } actor ? Results.Forbid() : ToResult(await action(actor), onSuccess);
+        user.EmployeeId() is not { } actor ? Results.Forbid() : ToResult(await action(actor), onSuccess);
 
     private static IResult ToResult(AdminResult result, Func<AdminResult, IResult> onSuccess) => result.Guard.Reason switch
     {

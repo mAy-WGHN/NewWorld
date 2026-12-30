@@ -49,10 +49,10 @@ public static class NewsEndpoints
         var write = AppPolicies.Privilege(PortalPrivileges.NewsWrite);
 
         // ---- reading
-        app.MapGet("/api/news", async (string? scope, DateOnly? date, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/news", async (string? scope, DateOnly? date, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var kind = NewsPeriods.Parse(scope) ?? throw ApiException.Validation("scope", "Bitte Tag, Woche oder Monat angeben.");
-                var today = Today(clock, options);
+                var today = calendar.Today;
                 var start = NewsPeriods.Start(kind, date ?? today);
                 var end = NewsPeriods.End(kind, start);
                 if (!NewsPeriods.HasBegun(start, today))
@@ -60,7 +60,7 @@ public static class NewsEndpoints
                     return Answer.Ok(new NewsPeriodDto(kind.ToString().ToLowerInvariant(), start, end, false, []));
                 }
 
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var rows = await db.NewsPosts.AsNoTracking().Where(p => p.Status == NewsStatus.Published && p.Scope == kind && p.PeriodStart == start).ToListAsync(ct);
                 rows = [.. rows.OrderByDescending(p => p.Important).ThenByDescending(p => p.PublishedAt).ThenByDescending(p => p.CreatedAt)];
                 var ids = rows.Select(p => p.Id).ToList();
@@ -74,10 +74,10 @@ public static class NewsEndpoints
             .RequireAuthorization(read);
 
         // The unread posts of the periods that are running now (the marks in the navigation and on the start page).
-        app.MapGet("/api/news/unread", async (ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/news/unread", async (ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
-                var today = Today(clock, options);
+                var me = user.EmployeeIdOrEmpty();
+                var today = calendar.Today;
                 var day = await UnreadAsync(db, me, NewsScope.Day, today, ct);
                 var week = await UnreadAsync(db, me, NewsScope.Week, NewsPeriods.Start(NewsScope.Week, today), ct);
                 var month = await UnreadAsync(db, me, NewsScope.Month, NewsPeriods.Start(NewsScope.Month, today), ct);
@@ -85,11 +85,11 @@ public static class NewsEndpoints
             })
             .RequireAuthorization(read);
 
-        app.MapPost("/api/news/read", async (ReadNewsRequest request, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/news/read", async (ReadNewsRequest request, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var ids = (request.Ids ?? []).Distinct().Take(200).ToList();
-                var today = Today(clock, options);
+                var today = calendar.Today;
                 var shown = await db.NewsPosts.AsNoTracking().Where(p => ids.Contains(p.Id) && p.Status == NewsStatus.Published && p.PeriodStart <= today).Select(p => p.Id).ToListAsync(ct);
                 var known = (await db.NewsReads.AsNoTracking().Where(r => r.EmployeeId == me && shown.Contains(r.PostId)).Select(r => r.PostId).ToListAsync(ct)).ToHashSet();
                 foreach (var id in shown.Where(id => !known.Contains(id)))
@@ -103,10 +103,10 @@ public static class NewsEndpoints
             .RequireAuthorization(read);
 
         // "Verstanden" on an important post: the confirmation that is tracked (seeing the post in the courier is not one).
-        app.MapPost("/api/news/{id:guid}/acknowledge", async (Guid id, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/news/{id:guid}/acknowledge", async (Guid id, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
-                var today = Today(clock, options);
+                var me = user.EmployeeIdOrEmpty();
+                var today = calendar.Today;
                 var post = await db.NewsPosts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id && p.Status == NewsStatus.Published && p.PeriodStart <= today, ct) ?? throw ApiException.NotFound();
                 if (!post.Important)
                 {
@@ -133,9 +133,9 @@ public static class NewsEndpoints
         var statistics = AppPolicies.Privilege(PortalPrivileges.NewsReadStatistics);
 
         // The released important posts, newest first, with how many have confirmed (the people behind the numbers come with the detail, loaded on demand).
-        app.MapGet("/api/news/statistics", async (LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/news/statistics", async (LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var today = Today(clock, options);
+                var today = calendar.Today;
                 var posts = await db.NewsPosts.AsNoTracking().Where(p => p.Important && p.Status == NewsStatus.Published).OrderByDescending(p => p.PublishedAt).Take(100).ToListAsync(ct);
                 var ids = posts.Select(p => p.Id).ToList();
                 var acknowledged = (await db.NewsReads.AsNoTracking().Where(r => ids.Contains(r.PostId) && r.AcknowledgedAt != null).Select(r => new { r.PostId, r.EmployeeId }).ToListAsync(ct))
@@ -155,7 +155,7 @@ public static class NewsEndpoints
             .RequireAuthorization(statistics);
 
         // Who confirmed one post and who has not: everybody who has not left and has started, except the one who released it (and those who confirmed and left since).
-        app.MapGet("/api/news/{id:guid}/acknowledgements", async (Guid id, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/news/{id:guid}/acknowledgements", async (Guid id, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var post = await db.NewsPosts.AsNoTracking().FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound();
                 if (!post.Important)
@@ -168,7 +168,7 @@ public static class NewsEndpoints
                     throw ApiException.Conflict("Der Beitrag ist noch nicht freigegeben.");
                 }
 
-                var today = Today(clock, options);
+                var today = calendar.Today;
                 var reads = await db.NewsReads.AsNoTracking().Where(r => r.PostId == id).ToDictionaryAsync(r => r.EmployeeId, ct);
                 var people = await db.People.AsNoTracking()
                     .Where(p => p.EmployeeId != post.PublishedBy && ((p.ExitDate == null || p.ExitDate >= today) && (p.EntryDate == null || p.EntryDate <= today) || reads.Keys.Contains(p.EmployeeId)))
@@ -190,7 +190,7 @@ public static class NewsEndpoints
         // ---- writing
         app.MapGet("/api/news/mine", async (ClaimsPrincipal user, IPermissionCache cache, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var all = IsManager(me, cache);
                 var rows = await db.NewsPosts.AsNoTracking().Where(p => all || p.CreatedBy == me).OrderByDescending(p => p.UpdatedAt).Take(200).ToListAsync(ct);
                 var names = await NamesAsync(rows, db, ct);
@@ -198,10 +198,10 @@ public static class NewsEndpoints
             })
             .RequireAuthorization(write);
 
-        app.MapPost("/api/news", async (SaveNewsRequest request, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/news", async (SaveNewsRequest request, ClaimsPrincipal user, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
-                var (title, content, scope, start) = Valid(request, null, Today(clock, options));
+                var me = user.EmployeeIdOrEmpty();
+                var (title, content, scope, start) = Valid(request, null, calendar.Today);
                 var now = clock.GetUtcNow();
                 var row = new NewsPostRecord
                 {
@@ -214,10 +214,10 @@ public static class NewsEndpoints
             })
             .RequireAuthorization(write);
 
-        app.MapPut("/api/news/{id:guid}", async (Guid id, SaveNewsRequest request, ClaimsPrincipal user, IPermissionCache cache, LogbookOptions options, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPut("/api/news/{id:guid}", async (Guid id, SaveNewsRequest request, ClaimsPrincipal user, IPermissionCache cache, LogbookOptions options, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var row = await FindEditableAsync(id, user, cache, db, ct);
-                var (title, content, scope, start) = Valid(request, row, Today(clock, options));
+                var (title, content, scope, start) = Valid(request, row, calendar.Today);
                 row.Title = title;
                 row.ContentJson = content;
                 row.Scope = scope;
@@ -229,7 +229,7 @@ public static class NewsEndpoints
             })
             .RequireAuthorization(write);
 
-        app.MapPost("/api/news/{id:guid}/publish", async (Guid id, PublishNewsRequest request, ClaimsPrincipal user, IPermissionCache cache, LogbookOptions options, NewsNotifier notifier, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/news/{id:guid}/publish", async (Guid id, PublishNewsRequest request, ClaimsPrincipal user, IPermissionCache cache, LogbookOptions options, NewsNotifier notifier, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var row = await FindEditableAsync(id, user, cache, db, ct);
                 if (request.Confirmed != true)
@@ -242,7 +242,7 @@ public static class NewsEndpoints
                     throw ApiException.Conflict("Der Beitrag ist schon freigegeben.");
                 }
 
-                var today = Today(clock, options);
+                var today = calendar.Today;
                 if (NewsPeriods.IsOver(row.Scope, row.PeriodStart, today))
                 {
                     throw ApiException.Validation("date", "Der Zeitraum des Beitrags liegt in der Vergangenheit.");
@@ -256,12 +256,12 @@ public static class NewsEndpoints
 
                 var now = clock.GetUtcNow();
                 row.Status = NewsStatus.Published;
-                row.PublishedBy = Me(user);
+                row.PublishedBy = user.EmployeeIdOrEmpty();
                 row.PublishedAt = now;
                 row.UpdatedAt = now;
                 if (notify)
                 {
-                    await notifier.NotifyEveryoneAsync(row.Id, row.Important, today, Me(user), ct);
+                    await notifier.NotifyEveryoneAsync(row.Id, row.Important, today, user.EmployeeIdOrEmpty(), ct);
                 }
 
                 await db.SaveChangesAsync(ct);
@@ -300,17 +300,13 @@ public static class NewsEndpoints
         return app;
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
-    private static DateOnly Today(TimeProvider clock, LogbookOptions options) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), options.Zone).DateTime);
-
     private static bool IsManager(Guid me, IPermissionCache cache) => cache.TryGet(me, out var snapshot) && snapshot is not null && snapshot.Has(PortalPrivileges.NewsManage);
 
     /// <summary>The post if the person may change it (their own, or any with <c>news:manage</c>): unknown = 404, somebody else's = 403.</summary>
     private static async Task<NewsPostRecord> FindEditableAsync(Guid id, ClaimsPrincipal user, IPermissionCache cache, PortalDbContext db, CancellationToken ct)
     {
         var row = await db.NewsPosts.FirstOrDefaultAsync(p => p.Id == id, ct) ?? throw ApiException.NotFound();
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         if (row.CreatedBy != me && !IsManager(me, cache))
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("manage"));

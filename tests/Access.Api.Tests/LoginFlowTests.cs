@@ -176,6 +176,22 @@ public sealed class LoginFlowTests(PostgresFixture postgres) : IClassFixture<Pos
     }
 
     [Fact]
+    public async Task Parallel_refreshes_with_one_token_give_at_most_one_session()
+    {
+        await using var api = await StartApi();
+
+        for (var round = 0; round < 5; round++)
+        {
+            var tokens = await LoggedIn(api);
+            var responses = await Task.WhenAll(Enumerable.Range(0, 8)
+                .Select(_ => api.Http.PostAsJsonAsync("/api/auth/refresh", new RefreshRequest(tokens.RefreshToken))));
+
+            responses.Count(r => r.StatusCode == HttpStatusCode.OK).ShouldBe(1);
+            responses.Count(r => r.StatusCode == HttpStatusCode.Unauthorized).ShouldBe(7);
+        }
+    }
+
+    [Fact]
     public async Task Refresh_is_refused_after_the_person_has_left_and_logout_ends_the_session()
     {
         await using var api = await StartApi();

@@ -1,9 +1,11 @@
+using Portal.Core;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Portal.Core.Quiz;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.Quiz;
 
@@ -11,7 +13,7 @@ namespace Portal.Infrastructure.Quiz;
 /// Assigns the quiz automatically (decision 51): to new people from their entry date and a set time after the last passed quiz (<see cref="QuizPlanning"/>).
 /// One round a day on one instance. A person gets one open assignment at a time.
 /// </summary>
-public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notifier, TimeProvider clock)
+public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar)
 {
     public async Task<QuizSettingsRecord> GetSettingsAsync(CancellationToken cancellationToken) =>
         await db.QuizSettings.FirstOrDefaultAsync(cancellationToken) ?? new QuizSettingsRecord();
@@ -20,7 +22,7 @@ public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notif
     public async Task<IReadOnlyList<QuizAssignmentRecord>> RunAutomaticAsync(CancellationToken cancellationToken)
     {
         var settings = await GetSettingsAsync(cancellationToken);
-        var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+        var today = calendar.Today;
         var plan = new QuizPlanSettings(settings.AssignFrom, settings.RefreshMonths, settings.NewHireDays, settings.RetryDays);
         if (settings.AssignFrom is null && settings.RefreshMonths <= 0)
         {
@@ -40,7 +42,7 @@ public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notif
                 new QuizPlanPerson(
                     person.EmployeeId, person.EntryDate, person.ExitDate,
                     own.Any(a => a.State == QuizAssignmentState.Open), own.Count > 0,
-                    lastPassed == default ? null : DateOnly.FromDateTime(lastPassed.ToLocalTime().DateTime)),
+                    lastPassed == default ? null : calendar.DayOf(lastPassed)),
                 plan, today);
             if (planned is null)
             {
@@ -66,47 +68,27 @@ public sealed class QuizAssignmentService(PortalDbContext db, QuizNotifier notif
 }
 
 /// <summary>Every hour (one round per instance at a time) creates the automatic assignments of the quiz and sends its reminders. Logs counts and the type of an error only.</summary>
-public sealed partial class QuizAssignmentBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<QuizAssignmentBackgroundService> logger) : BackgroundService
+public sealed partial class QuizAssignmentBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<QuizAssignmentBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.quiz-assignments";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Quiz assignments";
 
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var created = await scope.ServiceProvider.GetRequiredService<QuizAssignmentService>().RunAutomaticAsync(cancellationToken);
-            var reminded = await scope.ServiceProvider.GetRequiredService<QuizReminderService>().RunAutomaticAsync(cancellationToken);
-            if (created.Count > 0 || reminded > 0)
-            {
-                LogRound(created.Count, reminded);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var created = await services.GetRequiredService<QuizAssignmentService>().RunAutomaticAsync(cancellationToken);
+        var reminded = await services.GetRequiredService<QuizReminderService>().RunAutomaticAsync(cancellationToken);
+        if (created.Count > 0 || reminded > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRound(created.Count, reminded);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Quiz: {Created} assignments created, {Reminded} reminders sent")]
     private partial void LogRound(int created, int reminded);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Quiz assignments failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

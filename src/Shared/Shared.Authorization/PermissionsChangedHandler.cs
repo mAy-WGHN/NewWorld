@@ -8,10 +8,10 @@ public sealed class PermissionsChangedHandler(IPermissionCache cache, IPermissio
 {
     public async Task HandleAsync(PermissionSnapshot snapshot, CancellationToken cancellationToken = default)
     {
-        if (cache.Apply(snapshot))
-        {
-            await store.SaveAsync(snapshot, cancellationToken);
-        }
+        // The store first, and whatever the cache says: the save may have failed or been rolled back after the cache was already
+        // updated, and the redelivery must still persist the snapshot. Both ignore older versions.
+        await store.SaveAsync(snapshot, cancellationToken);
+        cache.Apply(snapshot);
     }
 
     /// <summary>Data erasure: removes the person from the cache and the database copy.</summary>

@@ -115,7 +115,12 @@ public sealed class Landscape
             return cached;
         }
 
-        // The employee copy in Access arrives through the bus; until then the login says "unknown".
+        // The employee copy in Access arrives through the bus. Every earlier try would count as a failed login and lock the account.
+        await UntilAsync($"employee copy of {personnelNumber} in Access", async () =>
+        {
+            var rows = await QueryAsync("access", $"select personnel_number from access.people where personnel_number = '{personnelNumber}'");
+            return rows.Count > 0 ? rows : null;
+        });
         var token = await UntilAsync($"login of {personnelNumber}", async () =>
         {
             using var client = Client("access-api");
@@ -226,7 +231,14 @@ public sealed class Landscape
         // 2. The services register their privileges with Access (local fake service token).
         await UntilAsync("privilege catalogues registered", async () =>
         {
-            var catalog = await GetAsync<JsonElement>("access-api", "/api/catalog", "10099");
+            // 403 until Access has worked out the administrator's own permissions.
+            using var response = await SendAsync("access-api", HttpMethod.Get, "/api/catalog", "10099");
+            if (response.StatusCode != HttpStatusCode.OK)
+            {
+                return null;
+            }
+
+            var catalog = await response.Content.ReadFromJsonAsync<JsonElement>();
             var keys = catalog.EnumerateArray().Select(c => c.GetProperty("key").GetString()).ToHashSet();
             return keys.Contains("absence:read-own") && keys.Contains("notification:read-own") ? keys : null;
         });

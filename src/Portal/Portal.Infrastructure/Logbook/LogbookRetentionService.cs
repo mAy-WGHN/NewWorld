@@ -1,3 +1,4 @@
+using Portal.Core;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.Logbook;
 
@@ -9,7 +10,7 @@ namespace Portal.Infrastructure.Logbook;
 /// (<see cref="LogbookWeekStatRecord"/>: on time, rating, escalated, answered, done; no content, no text, no person). Reminders of those weeks go as well.
 /// A round deals with a limited number of reports, the next round continues.
 /// </summary>
-public sealed class LogbookRetentionService(PortalDbContext db, LogbookReminderService reminders, TimeProvider time, LogbookOptions options)
+public sealed class LogbookRetentionService(PortalDbContext db, LogbookReminderService reminders, TimeProvider time, LogbookOptions options, PortalCalendar calendar)
 {
     public const int BatchSize = 500;
 
@@ -17,7 +18,7 @@ public sealed class LogbookRetentionService(PortalDbContext db, LogbookReminderS
     public async Task<int> RunAsync(CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, options.Zone).DateTime);
+        var today = calendar.DayOf(now);
         var cutoff = today.AddDays(-options.RetentionDays);
 
         var expired = await db.LogbookReports.Where(r => r.Week < cutoff).OrderBy(r => r.Week).Take(BatchSize).ToListAsync(cancellationToken);

@@ -119,7 +119,7 @@ public static class QuizSegmentEndpoints
                 var segment = await OwnSegmentAsync(key, user, access, db, ct);
                 var kind = Check(request);
                 var now = clock.GetUtcNow();
-                var row = new QuizQuestionRecord { SegmentId = segment.Id, Text = request.Text!.Trim(), Kind = kind, IsActive = request.IsActive ?? true, CreatedAt = now, ChangedAt = now, ChangedBy = Me(user) };
+                var row = new QuizQuestionRecord { SegmentId = segment.Id, Text = request.Text!.Trim(), Kind = kind, IsActive = request.IsActive ?? true, CreatedAt = now, ChangedAt = now, ChangedBy = user.EmployeeIdOrEmpty() };
                 row.Options = Options(row.Id, request.Options!);
                 db.QuizQuestions.Add(row);
                 await db.SaveChangesAsync(ct);
@@ -142,7 +142,7 @@ public static class QuizSegmentEndpoints
                 row.Kind = kind;
                 row.IsActive = active;
                 row.ChangedAt = clock.GetUtcNow();
-                row.ChangedBy = Me(user);
+                row.ChangedBy = user.EmployeeIdOrEmpty();
                 db.QuizOptions.RemoveRange(row.Options);
                 row.Options = Options(row.Id, request.Options!);
                 await db.SaveChangesAsync(ct);
@@ -160,7 +160,7 @@ public static class QuizSegmentEndpoints
                     await EnsureCanTakeOutAsync(db, segment, ct);
                     row.IsActive = false;
                     row.ChangedAt = clock.GetUtcNow();
-                    row.ChangedBy = Me(user);
+                    row.ChangedBy = user.EmployeeIdOrEmpty();
                     await db.SaveChangesAsync(ct);
                 }
 
@@ -217,8 +217,6 @@ public static class QuizSegmentEndpoints
 
     private static List<QuizOptionRecord> Options(Guid questionId, List<QuizOptionRequest> options) =>
         [.. options.Select((o, i) => new QuizOptionRecord { QuestionId = questionId, Text = o.Text!.Trim(), IsCorrect = o.Correct, Position = i })];
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private sealed class Counts
     {

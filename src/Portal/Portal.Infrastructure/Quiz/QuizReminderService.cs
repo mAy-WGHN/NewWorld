@@ -1,3 +1,4 @@
+using Portal.Core;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.Quiz;
 using Portal.Infrastructure.Logbook;
@@ -10,7 +11,7 @@ namespace Portal.Infrastructure.Quiz;
 /// finished after the deadline. Nothing goes out before 08:00 local time. A reminder that fell into the past is skipped, only the latest one is sent. What went out is
 /// kept in <c>quiz_reminders</c>, so nothing is sent twice.
 /// </summary>
-public sealed class QuizReminderService(PortalDbContext db, LogbookStructureStore structures, QuizNotifier notifier, TimeProvider clock)
+public sealed class QuizReminderService(PortalDbContext db, LogbookStructureStore structures, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar)
 {
     /// <summary>Days relative to the due date: 7 before, on the day, then every 3 days; five reminders at most.</summary>
     public static readonly IReadOnlyList<int> ReminderOffsets = [-7, 0, 3, 6, 9];
@@ -19,7 +20,7 @@ public sealed class QuizReminderService(PortalDbContext db, LogbookStructureStor
 
     public async Task<int> RunAutomaticAsync(CancellationToken cancellationToken)
     {
-        var local = clock.GetLocalNow();
+        var local = calendar.Now;
         if (TimeOnly.FromDateTime(local.DateTime) < EarliestTime)
         {
             return 0;
@@ -50,7 +51,7 @@ public sealed class QuizReminderService(PortalDbContext db, LogbookStructureStor
             }
 
             var sent = sentBefore[assignment.Id].ToList();
-            var created = DateOnly.FromDateTime(assignment.CreatedAt.ToLocalTime().DateTime);
+            var created = calendar.DayOf(assignment.CreatedAt);
 
             // the reminder: the latest one that is due and was not skipped over by one that already went out
             var index = Enumerable.Range(0, ReminderOffsets.Count).Where(i =>

@@ -241,6 +241,31 @@ public sealed class ClosingEndpointTests(PostgresFixture postgres) : IClassFixtu
         second.GetProperty("completed").GetBoolean().ShouldBeFalse();
     }
 
+    [Fact]
+    public async Task A_run_of_an_earlier_day_takes_no_counts_but_can_still_be_ticked_and_completed_after_midnight()
+    {
+        var api = await StartedAsync();
+        await CreateModuleAsync(api, Checklist("Licht", "Ausschalten"), StoreA);
+        await CreateModuleAsync(api, CountModule(), StoreA);
+        await CreateModuleAsync(api, new { name = "Losbestand", kind = "Embedded", embeddedKey = "lottery-stock" }, StoreA);
+        await CreateModuleAsync(api, new { name = "Geldzählung", kind = "Embedded", embeddedKey = "money-count" }, StoreA);
+        var run = await StartRunAsync(api, Erika, StoreA);
+        var runId = run.GetProperty("id").GetGuid();
+
+        api.Services.GetRequiredService<FakeTimeProvider>().Advance(TimeSpan.FromHours(10)); // 2026-10-24 00:00 in Berlin
+
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/change-count", Erika, Count(), HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/lottery-stock", Erika, Stock(), HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Post, $"/api/closing/runs/{runId}/money-count", Erika, Notes(), HttpStatusCode.Conflict);
+        await SendAsync(api, HttpMethod.Put, $"/api/closing/runs/{runId}/items/{ItemIds(run).Single()}", Erika, new { @checked = true }, HttpStatusCode.OK);
+
+        using var scope = api.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+        (await db.ChangeCounts.CountAsync()).ShouldBe(0);
+        (await db.LotteryStocks.CountAsync()).ShouldBe(0);
+        (await db.MoneyCounts.CountAsync()).ShouldBe(0);
+    }
+
     // ------------------------------------------------------------------ embedded change money
 
     [Fact]

@@ -22,7 +22,7 @@ public static class TemplateEndpoints
             await service.GetAsync(key, ct) is { } view ? Results.Ok(ToDto(view)) : Results.NotFound());
 
         group.MapPut("/{key}", async (string key, SaveTemplateRequest request, ClaimsPrincipal user, TemplateAdminService service, CancellationToken ct) =>
-            Me(user) is not { } actor
+            user.EmployeeId() is not { } actor
                 ? Results.Forbid()
                 : Problem(await service.SaveAsync(key, ToTexts(request.InApp, request.Push, request.Email), actor, ct)) ?? Results.NoContent());
 
@@ -58,6 +58,4 @@ public static class TemplateEndpoints
         TemplateAdminError.SensitiveTextLocked => Results.Problem(statusCode: StatusCodes.Status409Conflict, title: nameof(TemplateAdminError.SensitiveTextLocked)),
         _ => Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: result.Problem.ToString()),
     };
-
-    private static Guid? Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
 }

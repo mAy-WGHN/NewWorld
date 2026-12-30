@@ -22,5 +22,8 @@ public sealed class WorkforceOptions
 
     public TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(TimeZoneId);
 
+    /// <summary>The local date in <see cref="Zone"/>.</summary>
+    public DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), Zone).DateTime);
+
     public WorkingWeek Week => new(WorkingDays.ToHashSet());
 }

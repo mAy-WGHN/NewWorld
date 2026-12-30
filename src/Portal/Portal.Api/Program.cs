@@ -29,6 +29,7 @@ using Portal.Api.Reports;
 using Portal.Core.Faqs;
 using Portal.Infrastructure;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -86,6 +87,7 @@ if (await app.Services.MigratePortalDatabaseAsync(app.Environment, args))
 }
 
 app.UseConfiguredForwardedHeaders();
+app.UseAccessDeniedLogging();
 app.UseExceptionHandler();
 app.UseCors();
 app.UseRateLimiter();

@@ -87,7 +87,7 @@ public static class PeopleEndpoints
         // Who is signed in: name, number and main store. Everybody sees only themself; no privilege needed, nothing sensitive.
         app.MapGet("/api/me/profile", async (ClaimsPrincipal user, WorkforceDbContext db, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }

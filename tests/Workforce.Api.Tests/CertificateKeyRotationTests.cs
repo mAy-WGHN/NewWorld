@@ -10,6 +10,7 @@ using Workforce.Core.Certificates;
 using Workforce.Infrastructure;
 using Workforce.Infrastructure.Certificates;
 using static Workforce.Api.Tests.WorkforceApi;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Workforce.Api.Tests;
 
@@ -124,7 +125,7 @@ public sealed class CertificateKeyRotationTests(PostgresFixture postgres) : ICla
         // The ring after the key was replaced: new current key, the old one only for reading.
         var rotated = new CertificateFileProtector(2, newKey, Ring(1, oldKey));
         using var scope = api.Services.CreateScope();
-        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), rotated, storage, new CertificateFileCleanup(storage));
+        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), rotated, storage, new CertificateFileCleanup(storage, NullLogger<CertificateFileCleanup>.Instance));
 
         (await store.RotateKeysAsync(10, CancellationToken.None)).ShouldBe((1, 0));
 
@@ -149,7 +150,7 @@ public sealed class CertificateKeyRotationTests(PostgresFixture postgres) : ICla
         var storage = api.Services.GetRequiredService<ICertificateFileStorage>();
         using var scope = api.Services.CreateScope();
         var rotated = new CertificateFileProtector(2, NewKey(), Ring(1, oldKey));
-        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), rotated, storage, new CertificateFileCleanup(storage));
+        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), rotated, storage, new CertificateFileCleanup(storage, NullLogger<CertificateFileCleanup>.Instance));
 
         (await store.RotateKeysAsync(1, CancellationToken.None)).ShouldBe((1, 1));
         (await store.RotateKeysAsync(1, CancellationToken.None)).ShouldBe((1, 0));
@@ -169,7 +170,7 @@ public sealed class CertificateKeyRotationTests(PostgresFixture postgres) : ICla
         await UploadAsync(api, new DateOnly(2026, 10, 23));
         var storage = api.Services.GetRequiredService<ICertificateFileStorage>();
         using var scope = api.Services.CreateScope();
-        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), api.Services.GetRequiredService<CertificateFileProtector>(), storage, new CertificateFileCleanup(storage));
+        var store = new EfCertificateStore(scope.ServiceProvider.GetRequiredService<WorkforceDbContext>(), api.Services.GetRequiredService<CertificateFileProtector>(), storage, new CertificateFileCleanup(storage, NullLogger<CertificateFileCleanup>.Instance));
 
         (await store.RotateKeysAsync(10, CancellationToken.None)).ShouldBe((0, 0));
         await api.Services.GetServices<IHostedService>().OfType<CertificateMaintenanceService>().Single().RunOnceAsync(CancellationToken.None);

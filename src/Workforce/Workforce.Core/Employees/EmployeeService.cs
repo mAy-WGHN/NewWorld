@@ -19,7 +19,7 @@ public sealed class EmployeeService(
 {
     private const int MaxName = 100;
 
-    private DateOnly TodayLocal => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(time.GetUtcNow(), options.Zone).DateTime);
+    private DateOnly TodayLocal => options.Today(time);
 
     // ------------------------------------------------------------------ card
 

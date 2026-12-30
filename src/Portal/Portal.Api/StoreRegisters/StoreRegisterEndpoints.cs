@@ -38,7 +38,7 @@ public static class StoreRegisterEndpoints
     {
         var manage = AppPolicies.Privilege(PortalPrivileges.StoreRegisterManage);
 
-        app.MapGet("/api/store-registers", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/store-registers", async (Guid? storeId, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var reach = access.ReachOf(user, PortalPrivileges.StoreRegisterManage);
                 var stores = await StoresInReachAsync(reach, db, ct);
@@ -54,7 +54,7 @@ public static class StoreRegisterEndpoints
                 return Answer.Ok(new StoreRegisterListDto(
                     [.. stores.Select(s => new StoreRegisterStoreDto(s.StoreId, s.StoreNumber, s.Name))],
                     [.. rows.OrderBy(r => byStore[r.StoreId].StoreNumber, StringComparer.Ordinal).ThenBy(r => r.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => ToDto(r, byStore[r.StoreId]))],
-                    await Portal.Api.StoreKeys.StoreKeyEndpoints.ForStoresAsync(db, ids, storeId, clock, ct)));
+                    await Portal.Api.StoreKeys.StoreKeyEndpoints.ForStoresAsync(db, ids, storeId, calendar, ct)));
             })
             .RequireAuthorization(manage);
 
@@ -84,7 +84,7 @@ public static class StoreRegisterEndpoints
                 }
 
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var row = new CashRegisterRecord { StoreId = store.StoreId, Name = name, Kind = kind!.Value, LastRecordedAt = now, LastRecordedBy = me, CreatedAt = now, StateChangedAt = now, StateChangedBy = me };
                 db.CashRegisters.Add(row);
                 db.CashRegisterEvents.Add(Event(row, CashRegisterEventKind.Recorded, now, me));
@@ -117,7 +117,7 @@ public static class StoreRegisterEndpoints
 
                 var store = await db.Stores.AsNoTracking().SingleAsync(s => s.StoreId == row.StoreId, ct);
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var step = 0;
 
                 if (request.Name is not null && request.Name.Trim() != row.Name)
@@ -152,8 +152,6 @@ public static class StoreRegisterEndpoints
 
         return app;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static StoreRegisterDto ToDto(CashRegisterRecord r, Portal.Infrastructure.Messaging.StoreRecord store) =>
         new(r.Id, r.StoreId, store.StoreNumber, store.Name, r.Name, CashRegisterKinds.Key(r.Kind), r.IsActive);

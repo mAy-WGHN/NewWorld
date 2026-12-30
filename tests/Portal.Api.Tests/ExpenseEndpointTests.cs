@@ -173,6 +173,7 @@ public sealed class ExpenseEndpointTests(PostgresFixture postgres) : IClassFixtu
 
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         response.Content.Headers.ContentType?.MediaType.ShouldBe("application/pdf");
+        response.Headers.GetValues("X-Content-Type-Options").ShouldContain("nosniff");
         response.Content.Headers.ContentDisposition?.FileNameStar.ShouldBe("spesenabrechnung-2026-10.pdf");
         var text = Encoding.ASCII.GetString(await response.Content.ReadAsByteArrayAsync());
         text.ShouldStartWith("%PDF-1.4");

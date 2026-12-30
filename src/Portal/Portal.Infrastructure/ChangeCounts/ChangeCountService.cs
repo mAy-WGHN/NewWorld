@@ -85,7 +85,7 @@ public sealed class ChangeCountNotifier(Outbox<PortalDbContext> outbox, IPermiss
 /// difference in any value tells the district leaders and the audit group. Counts older than <see cref="ChangeCountRules.RetentionDays"/> are deleted
 /// when a new one comes in.
 /// </summary>
-public sealed class ChangeCountService(PortalDbContext db, LogbookStructureStore structures, ChangeCountNotifier notifier, LogbookOptions options, TimeProvider time)
+public sealed class ChangeCountService(PortalDbContext db, LogbookStructureStore structures, ChangeCountNotifier notifier, TimeProvider time, PortalCalendar calendar)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
 
@@ -95,7 +95,7 @@ public sealed class ChangeCountService(PortalDbContext db, LogbookStructureStore
     public async Task<Submitted> SubmitAsync(Guid storeId, string storeLabel, Guid by, IReadOnlyDictionary<string, int> rolls, decimal other, CancellationToken cancellationToken)
     {
         var now = time.GetUtcNow();
-        var day = ChangeCountRules.DayOf(now, options.Zone);
+        var day = calendar.DayOf(now);
 
         var previous = await db.ChangeCounts.AsNoTracking().Where(c => c.StoreId == storeId && c.RegisterId == null && c.Day < day)
             .OrderByDescending(c => c.Day).ThenByDescending(c => c.CountedAt).FirstOrDefaultAsync(cancellationToken);

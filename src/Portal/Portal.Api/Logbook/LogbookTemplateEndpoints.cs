@@ -49,7 +49,7 @@ public static class LogbookTemplateEndpoints
         app.MapPut("/api/logbook/template", async (SetLogbookTemplateRequest request, ClaimsPrincipal user, LogbookTemplateStore store, TimeProvider time, CancellationToken ct) =>
             {
                 var sections = Parse(request);
-                var by = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
+                var by = user.EmployeeIdOrEmpty();
                 try
                 {
                     return Answer.Ok(ToDto(await store.PublishAsync(sections, by, time.GetUtcNow(), ct)));
@@ -66,8 +66,7 @@ public static class LogbookTemplateEndpoints
 
     private static void EnsureMayRead(ClaimsPrincipal user, IPermissionCache cache)
     {
-        if (Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var me)
-            && cache.TryGet(me, out var snapshot) && snapshot is not null
+        if (cache.TryGet(user.EmployeeIdOrEmpty(), out var snapshot) && snapshot is not null
             && Readers.Any(snapshot.Privileges.ContainsKey))
         {
             return;

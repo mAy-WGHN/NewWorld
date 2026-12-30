@@ -175,12 +175,12 @@ public static class ChecklistEndpoints
             .RequireAuthorization(templates);
 
         // ------------------------------------------------------------------ lists
-        app.MapGet("/api/checklist/overview", async (ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/checklist/overview", async (ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var groups = await service.ActiveGroupsAsync(ct);
                 var reach = access.ReachOf(user, PortalPrivileges.ChecklistReadAll);
-                var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                var today = calendar.Today;
                 var people = (await db.People.AsNoTracking().ToListAsync(ct)).Where(p => InReach(reach, p)).ToDictionary(p => p.EmployeeId);
                 var ids = people.Keys.ToList();
                 var lists = await db.Checklists.AsNoTracking().Include(c => c.Items).Where(c => ids.Contains(c.EmployeeId)).ToListAsync(ct);
@@ -193,14 +193,14 @@ public static class ChecklistEndpoints
             })
             .RequireAuthorization(readAll);
 
-        app.MapGet("/api/checklist/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/checklist/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var activeGroups = await service.ActiveGroupsAsync(ct);
                 var list = await db.Checklists.AsNoTracking().Include(c => c.Items).FirstOrDefaultAsync(c => c.Id == id, ct) ?? throw ApiException.NotFound();
                 var person = await db.People.AsNoTracking().FirstOrDefaultAsync(p => p.EmployeeId == list.EmployeeId, ct);
                 EnsureReach(access.ReachOf(user, PortalPrivileges.ChecklistReadAll), person, list.EmployeeId);
-                var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                var today = calendar.Today;
                 var groups = await db.ChecklistGroups.AsNoTracking().ToDictionaryAsync(g => g.Id, g => g.Name, ct);
                 var doneBy = list.Items.Select(i => i.DoneBy ?? Guid.Empty).Where(d => d != Guid.Empty).Distinct().ToList();
                 var names = await db.People.AsNoTracking().Where(p => doneBy.Contains(p.EmployeeId)).ToDictionaryAsync(p => p.EmployeeId, p => p.Name, ct);
@@ -265,10 +265,10 @@ public static class ChecklistEndpoints
             .RequireAuthorization(readAll);
 
         // ------------------------------------------------------------------ my tasks, completing
-        app.MapGet("/api/checklist/my-tasks", async (ClaimsPrincipal user, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/checklist/my-tasks", async (ClaimsPrincipal user, ChecklistService service, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
-                var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                var me = user.EmployeeIdOrEmpty();
+                var today = calendar.Today;
                 var groups = await service.ActiveGroupsAsync(ct);
                 var people = await db.People.AsNoTracking().ToDictionaryAsync(p => p.EmployeeId, ct);
                 var lists = await db.Checklists.AsNoTracking().Include(c => c.Items).ToListAsync(ct);
@@ -289,7 +289,7 @@ public static class ChecklistEndpoints
         app.MapPost("/api/checklist/items/{id:guid}/complete", async (Guid id, CompleteChecklistItemRequest request, ClaimsPrincipal user, ReportAccess access, ChecklistService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
                 var (item, list, person) = await FindItemAsync(id, db, ct);
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var groups = await service.ActiveGroupsAsync(ct);
                 var responsible = service.Responsible(item, person?.HomeStoreId, groups).Contains(me);
                 if (!responsible && !CanReadAll(access.ReachOf(user, PortalPrivileges.ChecklistReadAll), person, list.EmployeeId))
@@ -334,8 +334,6 @@ public static class ChecklistEndpoints
 
         return app;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static string EscapeLike(string text) => text.Replace("\\", "\\\\", StringComparison.Ordinal).Replace("%", "\\%", StringComparison.Ordinal).Replace("_", "\\_", StringComparison.Ordinal);
 

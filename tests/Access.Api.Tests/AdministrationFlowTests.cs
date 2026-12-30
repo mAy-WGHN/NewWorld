@@ -111,6 +111,28 @@ public sealed class AdministrationFlowTests(PostgresFixture postgres) : IClassFi
     }
 
     [Fact]
+    public async Task Two_administrators_cannot_remove_each_other_at_the_same_time()
+    {
+        await using var api = await StartAsync(postgres);
+        var administrator = Guid.Parse("a0000000-0000-0000-0000-000000000001");
+        var erikas = await api.CreateAsync($"/api/people/{Erika}/assignments", new CreateAssignmentRequest(administrator, true, [], false, null, null), As(Admin));
+        var admins = (await api.GetAsync<List<AssignmentDto>>($"/api/people/{Admin}/assignments", As(Admin))).Single(a => a.RoleId == administrator).Id;
+        await using var held = await HeldLock.AcquireAsync(api.ConnectionString, 0x4163636573735243); // the recalculation lock of Access
+
+        var first = api.SendAsync(HttpMethod.Delete, $"/api/assignments/{erikas}", As(Admin));
+        await held.WaitForQueueAsync(1);
+        var second = api.SendAsync(HttpMethod.Delete, $"/api/assignments/{admins}", As(Erika));
+        await held.WaitForQueueAsync(2);
+        await held.ReleaseAsync();
+
+        using var removed = await first;
+        using var refused = await second;
+        removed.StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        refused.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await api.GetAsync<List<AssignmentDto>>($"/api/people/{Admin}/assignments", As(Admin))).ShouldContain(a => a.Id == admins);
+    }
+
+    [Fact]
     public async Task Roles_scopes_and_custom_privileges_can_be_maintained()
     {
         await using var api = await StartAsync(postgres);

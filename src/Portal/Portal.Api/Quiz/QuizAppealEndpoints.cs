@@ -35,9 +35,9 @@ public static class QuizAppealEndpoints
     {
         var take = AppPolicies.Privilege(PortalPrivileges.QuizTake);
 
-        app.MapPost("/api/quiz/runs/{runId:guid}/questions/{questionId:guid}/appeal", async (Guid runId, Guid questionId, AppealQuizQuestionRequest request, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/runs/{runId:guid}/questions/{questionId:guid}/appeal", async (Guid runId, Guid questionId, AppealQuizQuestionRequest request, ClaimsPrincipal user, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
+                var me = user.EmployeeIdOrEmpty();
                 var run = await db.QuizRuns.Include(r => r.Segments).Include(r => r.Questions).ThenInclude(q => q.Options).AsSplitQuery()
                     .FirstOrDefaultAsync(r => r.Id == runId && r.EmployeeId == me, ct) ?? throw ApiException.NotFound();
                 var question = run.Questions.FirstOrDefault(q => q.Id == questionId) ?? throw ApiException.NotFound();
@@ -68,7 +68,7 @@ public static class QuizAppealEndpoints
                 var appeal = new QuizAppealRecord { RunId = run.Id, RunQuestionId = question.Id, SegmentId = question.SegmentId, EmployeeId = me, Reason = request.Reason!.Trim(), CreatedAt = clock.GetUtcNow() };
                 db.QuizAppeals.Add(appeal);
                 question.Grade = QuizGrade.UnderReview;
-                await RecalculateAsync(db, run, clock, ct);
+                await RecalculateAsync(db, run, clock, calendar, ct);
                 var segmentKey = await db.QuizSegments.AsNoTracking().Where(s => s.Id == question.SegmentId).Select(s => s.Key).FirstAsync(ct);
                 notifier.AppealWasMade(segmentKey, appeal.Id, me);
                 await db.SaveChangesAsync(ct);
@@ -87,7 +87,7 @@ public static class QuizAppealEndpoints
             })
             .RequireAuthorization();
 
-        app.MapPost("/api/quiz/segments/{key}/appeals/{id:guid}/decide", async (string key, Guid id, DecideQuizAppealRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, CancellationToken ct) =>
+        app.MapPost("/api/quiz/segments/{key}/appeals/{id:guid}/decide", async (string key, Guid id, DecideQuizAppealRequest request, ClaimsPrincipal user, ReportAccess access, PortalDbContext db, QuizNotifier notifier, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 var segment = await QuizSegmentEndpoints.OwnSegmentAsync(key, user, access, db, ct);
                 var appeal = await db.QuizAppeals.FirstOrDefaultAsync(a => a.Id == id && a.SegmentId == segment.Id, ct) ?? throw ApiException.NotFound();
@@ -113,10 +113,10 @@ public static class QuizAppealEndpoints
                 var accepted = request.Accept == true;
                 appeal.State = accepted ? QuizAppealState.Accepted : QuizAppealState.Rejected;
                 appeal.DecidedAt = clock.GetUtcNow();
-                appeal.DecidedBy = Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var me) ? me : null;
+                appeal.DecidedBy = user.EmployeeId();
                 appeal.DecisionReason = string.IsNullOrWhiteSpace(request.Reason) ? null : request.Reason.Trim();
                 question.Grade = accepted ? QuizGrade.Correct : QuizGrade.Wrong; // recalculated: the results follow the grades
-                await RecalculateAsync(db, run, clock, ct);
+                await RecalculateAsync(db, run, clock, calendar, ct);
                 notifier.AppealWasDecided(appeal.EmployeeId, appeal.Id, appeal.DecidedBy ?? Guid.Empty);
                 await QuizRunEndpoints.NotifyFailedSegmentsAsync(db, notifier, run, appeal.DecidedBy ?? Guid.Empty, ct); // a rejected appeal can make a segment failed for good
                 await db.SaveChangesAsync(ct);
@@ -130,7 +130,7 @@ public static class QuizAppealEndpoints
     }
 
     /// <summary>The consequences for the obligation follow the final result, but only of the latest run (an older run does not undo a later one).</summary>
-    private static async Task RecalculateAsync(PortalDbContext db, QuizRunRecord run, TimeProvider clock, CancellationToken ct)
+    private static async Task RecalculateAsync(PortalDbContext db, QuizRunRecord run, TimeProvider clock, PortalCalendar calendar, CancellationToken ct)
     {
         var latest = await db.QuizRuns.AsNoTracking().Where(r => r.AssignmentId == run.AssignmentId && r.SubmittedAt != null).OrderByDescending(r => r.StartedAt).ThenByDescending(r => r.Id).Select(r => r.Id).FirstAsync(ct);
         if (latest != run.Id)
@@ -139,7 +139,7 @@ public static class QuizAppealEndpoints
         }
 
         var assignment = await db.QuizAssignments.FirstAsync(a => a.Id == run.AssignmentId, ct);
-        await QuizRunEndpoints.ApplyFollowUpAsync(db, run, assignment, clock, ct, recalculation: true);
+        await QuizRunEndpoints.ApplyFollowUpAsync(db, run, assignment, clock, calendar, ct, recalculation: true);
     }
 
     private static async Task<Dictionary<Guid, QuizRunQuestionRecord>> QuestionsAsync(PortalDbContext db, List<QuizAppealRecord> appeals, CancellationToken ct)

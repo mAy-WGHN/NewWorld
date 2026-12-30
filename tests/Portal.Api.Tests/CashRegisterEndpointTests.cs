@@ -1,3 +1,6 @@
+using Portal.Infrastructure;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
 using System.Net;
 using System.Text.Json;
 using Portal.Core;
@@ -26,6 +29,33 @@ public sealed class CashRegisterEndpointTests(PostgresFixture postgres) : IClass
         using var response = await api.SendAsync(HttpMethod.Get, "/api/cash-registers" + query, person);
         response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
         return await DataAsync(response);
+    }
+
+    [Fact]
+    public async Task The_erasure_of_a_person_keeps_registers_and_photos_but_no_longer_names_them()
+    {
+        await using var api = await StartAsync(postgres);
+        var id = (await CreateAsync(api, Hanna, StoreA, "Kasse 1")).GetProperty("id").GetGuid();
+        await SealAsync(api, id);
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<PortalDbContext>();
+            (await db.CashRegisters.SingleAsync()).SealAttachedBy.ShouldBe(Hanna);
+        }
+
+        await api.DeliverAsync(new BcIntegration.Contracts.EmployeeDataErasureRequested(Guid.NewGuid(), Guid.NewGuid(), Start, Hanna));
+
+        using var after = api.Services.CreateScope();
+        var data = after.ServiceProvider.GetRequiredService<PortalDbContext>();
+        var register = await data.CashRegisters.SingleAsync();
+        register.LastRecordedBy.ShouldNotBe(Hanna);
+        register.StateChangedBy.ShouldNotBe(Hanna);
+        register.SealAttachedBy.ShouldBeNull();
+        register.IsSealed.ShouldBeTrue();
+        register.SealPhotoId.ShouldNotBeNull();
+        (await data.CashRegisterEvents.Where(e => e.By == Hanna || e.AttachedBy == Hanna).CountAsync()).ShouldBe(0);
+        (await data.CashRegisterPhotos.Where(p => p.UploadedBy == Hanna).CountAsync()).ShouldBe(0);
+        (await data.CashRegisterPhotos.CountAsync()).ShouldBe(1);
     }
 
     [Fact]

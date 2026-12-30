@@ -34,7 +34,7 @@ public static class CertificateEndpoints
         app.MapPost("/api/me/absences/{absenceId:guid}/certificates", async (
                 Guid absenceId, HttpRequest request, ClaimsPrincipal user, WorkforceDbContext db, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -51,7 +51,7 @@ public static class CertificateEndpoints
                 Guid employeeId, Guid absenceId, HttpRequest request, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db,
                 CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -70,7 +70,7 @@ public static class CertificateEndpoints
         app.MapGet("/api/absences/{absenceId:guid}/certificates", async (
                 Guid absenceId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CertificateService service, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -90,7 +90,7 @@ public static class CertificateEndpoints
                 Guid absenceId, Guid documentId, HttpContext http, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db,
                 CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -124,7 +124,7 @@ public static class CertificateEndpoints
         app.MapDelete("/api/absences/{absenceId:guid}/certificates/{documentId:guid}", async (
                 Guid absenceId, Guid documentId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -175,7 +175,7 @@ public static class CertificateEndpoints
                 string? certificateStatus, bool? electronic, DateOnly? from, DateOnly? to, Guid? storeId, Guid? employeeId, int? page, int? pageSize,
                 ClaimsPrincipal user, IPermissionCache cache, WorkforceDbContext db, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me || !cache.TryGet(me, out var snapshot) || snapshot is null
+                if (user.EmployeeId() is not { } me || !cache.TryGet(me, out var snapshot) || snapshot is null
                     || !snapshot.Privileges.TryGetValue(CertificatePrivileges.ReadStatus, out var reach))
                 {
                     return Results.Forbid();
@@ -256,7 +256,7 @@ public static class CertificateEndpoints
         app.MapPut("/api/certificates/retention", async (
                 SetCertificateRetentionRequest request, ClaimsPrincipal user, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -285,7 +285,7 @@ public static class CertificateEndpoints
         app.MapPut("/api/certificates/reminders", async (
                 SetCertificateReminderSettingsRequest request, ClaimsPrincipal user, CertificateService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -339,7 +339,7 @@ public static class CertificateEndpoints
         Guid absenceId, Guid documentId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, WorkforceUnitOfWork uow,
         Func<Guid, CancellationToken, Task<CertificateResult>> decision, CancellationToken ct)
     {
-        if (Endpoints.Me(user) is not { } me)
+        if (user.EmployeeId() is not { } me)
         {
             return Results.Forbid();
         }
@@ -362,7 +362,7 @@ public static class CertificateEndpoints
         Guid absenceId, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, WorkforceUnitOfWork uow,
         Func<Guid, CancellationToken, Task<CertificateResult>> decision, CancellationToken ct)
     {
-        if (Endpoints.Me(user) is not { } me)
+        if (user.EmployeeId() is not { } me)
         {
             return Results.Forbid();
         }

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Shared.Approvals;
 using Shared.Infrastructure.Messaging;
 using Shared.Messaging;
+using Workforce.Core.Certificates;
 using Workforce.Core.Absences;
 using Workforce.Infrastructure.Certificates;
 using Workforce.Infrastructure.People;
@@ -15,6 +16,16 @@ public sealed class EfAbsenceStore(WorkforceDbContext db) : IAbsenceStore
     {
         var key = BitConverter.ToInt64(employeeId.ToByteArray(), 0);
         await db.Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock({key})", cancellationToken);
+
+        // What was read before the lock may be what a parallel change has just replaced: read it again. Own changes stay.
+        var stale = db.ChangeTracker.Entries()
+            .Where(e => e.State == EntityState.Unchanged
+                && (e.Entity is Absence a && a.EmployeeId == employeeId || e.Entity is CertificateDocument d && d.EmployeeId == employeeId))
+            .ToList();
+        foreach (var entry in stale)
+        {
+            await entry.ReloadAsync(cancellationToken);
+        }
     }
 
     public async Task<IReadOnlyList<Absence>> ForEmployeeAsync(Guid employeeId, CancellationToken cancellationToken) =>

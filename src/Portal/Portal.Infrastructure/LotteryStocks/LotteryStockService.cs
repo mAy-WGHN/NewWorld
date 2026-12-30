@@ -1,3 +1,4 @@
+using Portal.Core;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.ChangeCounts;
@@ -25,13 +26,13 @@ public sealed class LotteryStockRecord
 }
 
 /// <summary>Submitting a lottery stock count and reading it back; counts older than <see cref="LotteryStockRules.RetentionDays"/> are deleted when a new one comes in.</summary>
-public sealed class LotteryStockService(PortalDbContext db, LogbookOptions options, TimeProvider time)
+public sealed class LotteryStockService(PortalDbContext db, TimeProvider time, PortalCalendar calendar)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
 
     public sealed record Submitted(LotteryStockRecord Count, bool Correction);
 
-    public DateOnly Today() => ChangeCountRules.DayOf(time.GetUtcNow(), options.Zone);
+    public DateOnly Today() => calendar.Today;
 
     public async Task<Submitted> SubmitAsync(Guid storeId, Guid by, IReadOnlyDictionary<string, decimal> values, CancellationToken cancellationToken)
     {

@@ -94,7 +94,4 @@ public static class ChangeCountRules
 
         return result;
     }
-
-    /// <summary>The local day of a moment in the zone of the portal (the day a count belongs to).</summary>
-    public static DateOnly DayOf(DateTimeOffset moment, TimeZoneInfo zone) => DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(moment, zone).DateTime);
 }

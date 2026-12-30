@@ -57,7 +57,7 @@ public static class AuthEndpoints
         // Ends all sessions of the signed-in person (refresh tokens); access tokens run out after their short lifetime.
         auth.MapPost("/logout", async (ClaimsPrincipal user, Access.Core.Login.IRefreshTokenStore tokens, CancellationToken ct) =>
             {
-                if (!Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var employeeId))
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -96,7 +96,7 @@ public static class AuthEndpoints
     {
         auth.MapPost("/step-up/start", async (ClaimsPrincipal user, StepUpService stepUp, CancellationToken ct) =>
             {
-                if (Actor(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -125,7 +125,7 @@ public static class AuthEndpoints
 
         auth.MapPost("/step-up/token", async (ClaimsPrincipal user, StepUpService stepUp, AccessTokenIssuer issuer, CancellationToken ct) =>
             {
-                if (Actor(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -140,9 +140,6 @@ public static class AuthEndpoints
             })
             .RequireAuthorization();
     }
-
-    private static Guid? Actor(ClaimsPrincipal user) =>
-        Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
 
     private static async Task<TokenResponse> Tokens(Guid employeeId, SessionService sessions, AccessTokenIssuer issuer, CancellationToken ct)
     {

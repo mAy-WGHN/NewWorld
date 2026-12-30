@@ -1,3 +1,4 @@
+using Portal.Core;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Portal.Core.CashRegisters;
@@ -35,11 +36,11 @@ public sealed record ClosingRunState(
 /// The closing wizard (docs/ladenschluss.md): starts the run of a store for the local day with a frozen copy of its modules, ticks points, and completes the
 /// run when everything is done. Embedded forms are done when their own data says so (the change money: counted today), so there is no second state.
 /// </summary>
-public sealed class ClosingService(PortalDbContext db, LogbookOptions options, TimeProvider time)
+public sealed class ClosingService(PortalDbContext db, TimeProvider time, PortalCalendar calendar)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.General);
 
-    public DateOnly Today() => ChangeCountRules.DayOf(time.GetUtcNow(), options.Zone);
+    public DateOnly Today() => calendar.Today;
 
     /// <summary>The modules shown for a store, in order (empty: the store has none, no run can start).</summary>
     public async Task<List<ClosingModuleRecord>> ModulesOfAsync(Guid storeId, CancellationToken cancellationToken)

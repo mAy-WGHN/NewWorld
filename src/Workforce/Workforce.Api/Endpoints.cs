@@ -39,7 +39,7 @@ public static class Endpoints
     {
         me.MapGet("/absences", async (ClaimsPrincipal user, WorkforceDbContext db, CancellationToken ct) =>
             {
-                if (Me(user) is not { } id)
+                if (user.EmployeeId() is not { } id)
                 {
                     return Results.Forbid();
                 }
@@ -73,14 +73,14 @@ public static class Endpoints
 
         // Holidays for the calendar: the statutory ones of the person's store, so the calendar can mark them (range up to 400 days).
         me.MapGet("/holidays", async (DateOnly? from, DateOnly? to, ClaimsPrincipal user, AbsenceService service, CancellationToken ct) =>
-                Me(user) is not { } id ? Results.Forbid()
+                user.EmployeeId() is not { } id ? Results.Forbid()
                 : from is null || to is null || await service.HolidaysAsync(id, from.Value, to.Value, ct) is not { } found
                     ? Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidPeriod")
                     : Results.Ok(found.Select(h => new HolidayDto(h.Date, h.Name, h.StoreOpens))))
             .RequireAuthorization(AppPolicies.Privilege(AbsencePrivileges.ReadOwn));
 
         me.MapGet("/vacation-balance", async (int? year, ClaimsPrincipal user, AbsenceService service, CancellationToken ct) =>
-                Me(user) is not { } id ? Results.Forbid() : await Balance(service, id, year, ct))
+                user.EmployeeId() is not { } id ? Results.Forbid() : await Balance(service, id, year, ct))
             .RequireAuthorization(AppPolicies.Privilege(AbsencePrivileges.ReadOwn));
     }
 
@@ -129,7 +129,7 @@ public static class Endpoints
         api.MapGet("/sick-overview", async (
                 DateOnly? from, DateOnly? to, ClaimsPrincipal user, IPermissionCache cache, WorkforceDbContext db, AbsenceService service, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me || !cache.TryGet(me, out var snapshot) || snapshot is null
+                if (user.EmployeeId() is not { } me || !cache.TryGet(me, out var snapshot) || snapshot is null
                     || !snapshot.Privileges.TryGetValue(AbsencePrivileges.ReadSickOverview, out var reach))
                 {
                     return Results.Forbid();
@@ -191,7 +191,7 @@ public static class Endpoints
 
         api.MapGet("/approvals/pending", async (ClaimsPrincipal user, WorkforceDbContext db, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -242,7 +242,7 @@ public static class Endpoints
         api.MapPost("/employees/{employeeId:guid}/vacation-entitlement-changes", async (
                 Guid employeeId, AddEntitlementChangeRequest request, ClaimsPrincipal user, IAuthorizationService auth, AbsenceService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me || !await Allows(auth, user, new EmployeeResource(employeeId), AbsencePrivileges.ManageEntitlement))
+                if (user.EmployeeId() is not { } me || !await Allows(auth, user, new EmployeeResource(employeeId), AbsencePrivileges.ManageEntitlement))
                 {
                     return Results.Forbid();
                 }
@@ -271,7 +271,7 @@ public static class Endpoints
         api.MapGet("/vacation-rules", Rules).RequireAuthorization(AppPolicies.Privilege(AbsencePrivileges.ManageVacationRules));
         api.MapPut("/vacation-rules", async (SetVacationRulesRequest request, ClaimsPrincipal user, AbsenceService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -309,7 +309,7 @@ public static class Endpoints
         api.MapPost("/employees/{employeeId:guid}/vacation-extra-days", async (
                 Guid employeeId, AddExtraVacationRequest request, ClaimsPrincipal user, IAuthorizationService auth, AbsenceService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me || !await Allows(auth, user, new EmployeeResource(employeeId), AbsencePrivileges.ManageEntitlement))
+                if (user.EmployeeId() is not { } me || !await Allows(auth, user, new EmployeeResource(employeeId), AbsencePrivileges.ManageEntitlement))
                 {
                     return Results.Forbid();
                 }
@@ -361,7 +361,7 @@ public static class Endpoints
         api.MapPut("/stores/holiday-opening", async (
                 SetStoresHolidayOpeningRequest request, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, TimeProvider time, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -411,7 +411,7 @@ public static class Endpoints
         api.MapPut("/stores/{storeId:guid}/holiday-opening", async (
                 Guid storeId, SetStoreHolidayOpeningRequest request, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, TimeProvider time, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Me(user) is not { } me || !await Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ManageHolidayOpening))
+                if (user.EmployeeId() is not { } me || !await Allows(auth, user, new StoreResource(storeId), AbsencePrivileges.ManageHolidayOpening))
                 {
                     return Results.Forbid();
                 }
@@ -456,7 +456,7 @@ public static class Endpoints
     private static async Task<IResult> Decide(
         Guid absenceId, bool approve, ClaimsPrincipal user, IAuthorizationService auth, WorkforceDbContext db, AbsenceService service, WorkforceUnitOfWork uow, CancellationToken ct)
     {
-        if (Me(user) is not { } approver)
+        if (user.EmployeeId() is not { } approver)
         {
             return Results.Forbid();
         }
@@ -480,11 +480,11 @@ public static class Endpoints
             : Problem(AbsenceError.NoEntitlement);
 
     private static async Task<IResult> Mutate(ClaimsPrincipal user, Func<Guid, Task<AbsenceResult>> action) =>
-        Me(user) is not { } id ? Results.Forbid() : ToResult(await action(id));
+        user.EmployeeId() is not { } id ? Results.Forbid() : ToResult(await action(id));
 
     private static async Task<IResult> MutateOwn(ClaimsPrincipal user, WorkforceDbContext db, Guid absenceId, Func<Guid, Task<AbsenceResult>> action, CancellationToken ct)
     {
-        if (Me(user) is not { } id)
+        if (user.EmployeeId() is not { } id)
         {
             return Results.Forbid();
         }
@@ -528,9 +528,7 @@ public static class Endpoints
     /// view is "absent" only, like that of the availability privilege.
     /// </summary>
     internal static async Task<bool> SeesOwnStoreAsync(IAuthorizationService auth, ClaimsPrincipal user, WorkforceDbContext db, Guid storeId, CancellationToken ct) =>
-        Me(user) is { } me
+        user.EmployeeId() is { } me
         && await Allows(auth, user, new object(), AbsencePrivileges.ReadTeamOwn)
         && await db.People.AsNoTracking().AnyAsync(p => p.EmployeeId == me && p.HomeStoreId == storeId, ct);
-
-    internal static Guid? Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
 }

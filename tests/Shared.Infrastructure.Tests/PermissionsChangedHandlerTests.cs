@@ -80,6 +80,55 @@ public sealed class PermissionsChangedHandlerTests(PostgresFixture postgres) : I
         current.AppliesToStore("faq:read", Guid.NewGuid()).ShouldBeTrue();
     }
 
+    private sealed class FailingOnce(IPermissionStore inner) : IPermissionStore
+    {
+        private bool _failed;
+
+        public Task<IReadOnlyList<PermissionSnapshot>> LoadAllAsync(CancellationToken cancellationToken) => inner.LoadAllAsync(cancellationToken);
+
+        public Task SaveAsync(PermissionSnapshot snapshot, CancellationToken cancellationToken)
+        {
+            if (!_failed)
+            {
+                _failed = true;
+                throw new TimeoutException("database");
+            }
+
+            return inner.SaveAsync(snapshot, cancellationToken);
+        }
+
+        public Task DeleteAsync(Guid employeeId, CancellationToken cancellationToken) => inner.DeleteAsync(employeeId, cancellationToken);
+    }
+
+    [Fact]
+    public async Task A_redelivery_after_a_failed_save_still_persists_the_snapshot()
+    {
+        await using var db = await NewDb();
+        var handler = new PermissionsChangedHandler(new InMemoryPermissionCache(), new FailingOnce(new EfPermissionStore<PermissionDbContext>(db)));
+        await Should.ThrowAsync<TimeoutException>(() => handler.HandleAsync(Snapshot(1, Store1)));
+
+        await handler.HandleAsync(Snapshot(1, Store1));
+
+        (await db.Set<PermissionSnapshotRecord>().SingleAsync()).Version.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task A_redelivery_after_a_rolled_back_transaction_still_persists_the_snapshot()
+    {
+        await using var db = await NewDb();
+        var handler = new PermissionsChangedHandler(new InMemoryPermissionCache(), new EfPermissionStore<PermissionDbContext>(db));
+        await using (var transaction = await db.Database.BeginTransactionAsync())
+        {
+            await handler.HandleAsync(Snapshot(1, Store1));
+            await transaction.RollbackAsync(); // the inbox transaction fails after the handler
+        }
+
+        db.ChangeTracker.Clear();
+        await handler.HandleAsync(Snapshot(1, Store1));
+
+        (await db.Set<PermissionSnapshotRecord>().SingleAsync()).Version.ShouldBe(1);
+    }
+
     [Fact]
     public async Task Erasure_removes_the_person_from_cache_and_database()
     {

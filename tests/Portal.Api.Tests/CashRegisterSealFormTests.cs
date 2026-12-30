@@ -162,6 +162,9 @@ public sealed class CashRegisterSealFormTests(PostgresFixture postgres) : IClass
         using var unknown = await api.SendAsync(HttpMethod.Get, $"/api/cash-registers/photos/{Guid.NewGuid()}", Hanna);
 
         inReach.StatusCode.ShouldBe(HttpStatusCode.OK);
+        inReach.Headers.GetValues("X-Content-Type-Options").ShouldContain("nosniff");
+        inReach.Headers.GetValues("Content-Security-Policy").Single().ShouldContain("sandbox");
+        inReach.Headers.CacheControl!.NoStore.ShouldBeTrue();
         inReach.Content.Headers.ContentType!.MediaType.ShouldBe("image/png");
         (await inReach.Content.ReadAsByteArrayAsync()).ShouldBe(Png);
         outOfReach.StatusCode.ShouldBe(HttpStatusCode.Forbidden);

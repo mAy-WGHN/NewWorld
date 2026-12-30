@@ -15,6 +15,11 @@ public sealed class EfPermissionStore<TContext>(TContext db) : IPermissionStore 
     public async Task SaveAsync(PermissionSnapshot snapshot, CancellationToken cancellationToken)
     {
         var row = await db.Set<PermissionSnapshotRecord>().FindAsync([snapshot.EmployeeId], cancellationToken);
+        if (row is not null && snapshot.Version <= row.Version)
+        {
+            return;
+        }
+
         if (row is null)
         {
             row = new PermissionSnapshotRecord { EmployeeId = snapshot.EmployeeId, PrivilegesJson = "{}" };

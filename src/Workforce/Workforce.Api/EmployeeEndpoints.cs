@@ -28,7 +28,7 @@ public static class EmployeeEndpoints
         app.MapPost("/api/employees", async (
                 EmployeeRequest request, ClaimsPrincipal user, IAuthorizationService auth, IPermissionCache cache, EmployeeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -54,7 +54,7 @@ public static class EmployeeEndpoints
         app.MapGet("/api/employees/{employeeId:guid}/card", async (
                 Guid employeeId, ClaimsPrincipal user, IAuthorizationService auth, EmployeeService service, CancellationToken ct) =>
             {
-                var self = Endpoints.Me(user) == employeeId && await Endpoints.Allows(auth, user, new object(), EmployeePrivileges.ReadOwn);
+                var self = user.EmployeeId() == employeeId && await Endpoints.Allows(auth, user, new object(), EmployeePrivileges.ReadOwn);
                 if (!self && !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), EmployeePrivileges.Read))
                 {
                     return Results.Forbid();
@@ -73,7 +73,7 @@ public static class EmployeeEndpoints
 
         // The own card, with the private data (that the person may see) but never the wage type.
         app.MapGet("/api/me/employee-card", async (ClaimsPrincipal user, EmployeeService service, CancellationToken ct) =>
-                Endpoints.Me(user) is not { } me || await service.GetAsync(me, ct) is not { } card
+                user.EmployeeId() is not { } me || await service.GetAsync(me, ct) is not { } card
                     ? Results.NotFound()
                     : Results.Ok(ToDto(card, includePrivate: true, includeWage: false)))
             .RequireAuthorization(AppPolicies.Privilege(EmployeePrivileges.ReadOwn));
@@ -81,7 +81,7 @@ public static class EmployeeEndpoints
         app.MapPut("/api/employees/{employeeId:guid}/card", async (
                 Guid employeeId, EmployeeRequest request, ClaimsPrincipal user, IAuthorizationService auth, EmployeeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), EmployeePrivileges.Update))
+                if (user.EmployeeId() is not { } me || !await Endpoints.Allows(auth, user, new EmployeeResource(employeeId), EmployeePrivileges.Update))
                 {
                     return Results.Forbid();
                 }
@@ -104,7 +104,7 @@ public static class EmployeeEndpoints
         // HR enters the last personnel number used so far; the next new employee gets one more.
         app.MapPut("/api/personnel-number-series", async (SetNumberSeriesRequest request, ClaimsPrincipal user, EmployeeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -163,7 +163,7 @@ public static class EmployeeEndpoints
         // The person asks; they cannot change anything themself, not even the own address. HR is notified (without the data).
         app.MapPost("/api/me/employee-card/change-requests", async (ChangeRequestBody body, ClaimsPrincipal user, EmployeeChangeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -176,12 +176,12 @@ public static class EmployeeEndpoints
             .RequireAuthorization(AppPolicies.Privilege(EmployeePrivileges.RequestChangeOwn));
 
         app.MapGet("/api/me/employee-card/change-requests", async (ClaimsPrincipal user, EmployeeChangeService service, CancellationToken ct) =>
-                Endpoints.Me(user) is not { } me ? Results.Forbid() : Results.Ok((await service.ListOwnAsync(me, ct)).Select(r => ToDto(r, null))))
+                user.EmployeeId() is not { } me ? Results.Forbid() : Results.Ok((await service.ListOwnAsync(me, ct)).Select(r => ToDto(r, null))))
             .RequireAuthorization(AppPolicies.Privilege(EmployeePrivileges.RequestChangeOwn));
 
         app.MapDelete("/api/me/employee-card/change-requests/{requestId:guid}", async (Guid requestId, ClaimsPrincipal user, EmployeeChangeService service, WorkforceUnitOfWork uow, CancellationToken ct) =>
             {
-                if (Endpoints.Me(user) is not { } me)
+                if (user.EmployeeId() is not { } me)
                 {
                     return Results.Forbid();
                 }
@@ -222,7 +222,7 @@ public static class EmployeeEndpoints
         Guid requestId, ClaimsPrincipal user, IAuthorizationService auth, EmployeeChangeService service, WorkforceUnitOfWork uow,
         Func<Guid, Guid, Task<EmployeeError>> decide, CancellationToken ct)
     {
-        if (Endpoints.Me(user) is not { } me)
+        if (user.EmployeeId() is not { } me)
         {
             return Results.Forbid();
         }

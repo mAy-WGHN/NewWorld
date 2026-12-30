@@ -138,10 +138,15 @@ public sealed class PortalApi : WebApplicationFactory<ApiMarker>
         return await db.Set<OutboxMessage>().AsNoTracking().OrderBy(m => m.OccurredAt).ToListAsync();
     }
 
+    /// <summary>Delivers a message; a failed delivery fails the test here, with its reason, not somewhere later.</summary>
     public async Task<DispatchResult> DeliverAsync<T>(T message)
-        where T : IMessage =>
-        await Services.GetRequiredService<MessageDispatcher>().DispatchAsync(
+        where T : IMessage
+    {
+        var result = await Services.GetRequiredService<MessageDispatcher>().DispatchAsync(
             new InboundMessage(message.MessageId.ToString(), typeof(T).Name, MessageJson.Serialize(message), 1), CancellationToken.None);
+        result.Outcome.ShouldBeOneOf([DispatchOutcome.Completed, DispatchOutcome.Duplicate], $"{typeof(T).Name}: {result.Reason}");
+        return result;
+    }
 
     /// <summary>Files a report the way the public form does; returns the <c>data</c> of the answer.</summary>
     public async Task<System.Text.Json.JsonElement> ReportAsync(object body, Guid? person = null)

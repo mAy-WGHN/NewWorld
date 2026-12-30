@@ -11,6 +11,7 @@ using Portal.Infrastructure.Messaging;
 using Shared.Authorization;
 using Shared.Infrastructure.Messaging;
 using Shared.Infrastructure.Persistence;
+using Shared.Infrastructure.Diagnostics;
 
 namespace Portal.Infrastructure.Checklists;
 
@@ -51,7 +52,7 @@ public sealed class ChecklistNotifier(Outbox<PortalDbContext> outbox, IPermissio
 /// from the start date of the administration on, otherwise by hand), moves the due dates when the date changes, and tells the responsible people once when a point
 /// is due. Who is responsible: the members of a group of the portal, or the store managers of the person's main store.
 /// </summary>
-public sealed class ChecklistService(PortalDbContext db, ChecklistNotifier notifier, TimeProvider clock)
+public sealed class ChecklistService(PortalDbContext db, ChecklistNotifier notifier, TimeProvider clock, PortalCalendar calendar)
 {
     private static readonly TimeOnly EarliestReminder = new(8, 0);
 
@@ -111,7 +112,7 @@ public sealed class ChecklistService(PortalDbContext db, ChecklistNotifier notif
     /// <summary>One round of the background service. Returns how many lists were made and how many due notices went out.</summary>
     public async Task<(int Created, int Notified)> RunAutomaticAsync(CancellationToken cancellationToken)
     {
-        var local = clock.GetLocalNow();
+        var local = calendar.Now;
         var today = DateOnly.FromDateTime(local.DateTime);
         var settings = await GetSettingsAsync(cancellationToken);
         var people = await db.People.AsNoTracking().ToListAsync(cancellationToken);
@@ -187,46 +188,26 @@ public sealed class ChecklistService(PortalDbContext db, ChecklistNotifier notif
 }
 
 /// <summary>Every hour (one round per instance at a time): creates the automatic lists, moves due dates and tells the responsible people. Logs counts and the type of an error only.</summary>
-public sealed partial class ChecklistBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<ChecklistBackgroundService> logger) : BackgroundService
+public sealed partial class ChecklistBackgroundService(IServiceScopeFactory scopes, IDistributedLock locks, TimeProvider time, ILogger<ChecklistBackgroundService> logger) : PeriodicService(scopes, time, logger, locks)
 {
     public static readonly TimeSpan Interval = TimeSpan.FromHours(1);
     internal const string LockName = "portal.checklists";
 
-    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
-    {
-        using var timer = new PeriodicTimer(Interval, time);
-        while (await timer.WaitForNextTickAsync(stoppingToken))
-        {
-            await RunOnceAsync(stoppingToken);
-        }
-    }
+    protected override string Work => "Checklists";
 
-    public async Task RunOnceAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var held = await locks.TryAcquireAsync(LockName, cancellationToken);
-            if (held is null)
-            {
-                return;
-            }
+    protected override TimeSpan Period => Interval;
 
-            await using var scope = scopes.CreateAsyncScope();
-            var (created, notified) = await scope.ServiceProvider.GetRequiredService<ChecklistService>().RunAutomaticAsync(cancellationToken);
-            if (created > 0 || notified > 0)
-            {
-                LogRound(created, notified);
-            }
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+    protected override string? Lock => LockName;
+
+    protected override async Task RunRoundAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        var (created, notified) = await services.GetRequiredService<ChecklistService>().RunAutomaticAsync(cancellationToken);
+        if (created > 0 || notified > 0)
         {
-            LogFailed(ex.GetType().Name);
+            LogRound(created, notified);
         }
     }
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Checklists: {Created} created, {Notified} due notices sent")]
     private partial void LogRound(int created, int notified);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Checklists failed ({ErrorType})")]
-    private partial void LogFailed(string errorType);
 }

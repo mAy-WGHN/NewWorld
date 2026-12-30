@@ -3,10 +3,12 @@ using Shared.Infrastructure.Audit;
 using Notifications.Api;
 using Notifications.Infrastructure;
 using Shared.Authorization;
+using Shared.Infrastructure.Diagnostics;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.AddServiceDefaults();
+builder.Services.AddSafeExceptionHandling();
 builder.Services.AddNotificationsInfrastructure(builder.Configuration, builder.Environment);
 builder.Services.AddSharedAuthorization();
 
@@ -29,6 +31,8 @@ if (await app.Services.MigrateNotificationsDatabaseAsync(app.Environment, args))
     return;
 }
 
+app.UseAccessDeniedLogging();
+app.UseSafeExceptionHandling();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapDefaultEndpoints();

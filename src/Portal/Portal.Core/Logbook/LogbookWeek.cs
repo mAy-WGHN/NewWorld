@@ -34,7 +34,7 @@ public static class LogbookWeek
     public static DateOnly StartOf(DateOnly day) => day.AddDays(-(((int)day.DayOfWeek + 6) % 7));
 
     /// <summary>The Monday of the current week in the given zone (the day changes at local midnight, also on the days of the clock change).</summary>
-    public static DateOnly Current(DateTimeOffset now, TimeZoneInfo zone) => StartOf(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(now, zone).DateTime));
+    public static DateOnly Current(DateTimeOffset now, TimeZoneInfo zone) => StartOf(PortalCalendar.DayOf(now, zone));
 
     /// <summary>Whether the week of <paramref name="day"/> can be written, given the Monday of the current week.</summary>
     public static LogbookWeekError Check(DateOnly day, DateOnly currentWeek)

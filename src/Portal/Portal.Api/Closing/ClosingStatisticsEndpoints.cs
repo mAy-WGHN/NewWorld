@@ -112,9 +112,7 @@ public static class ClosingStatisticsEndpoints
                 }
 
                 var signature = await db.ClosingRunSignatures.AsNoTracking().FirstOrDefaultAsync(s => s.RunId == id, ct) ?? throw ApiException.NotFound("Es gibt keine Unterschrift.");
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.File(signature.Png, "image/png");
             })
             .RequireAuthorization();
@@ -131,8 +129,6 @@ public static class ClosingStatisticsEndpoints
         return modules.Any(m => m.Kind == ClosingRules.EmbeddedKind && ClosingRules.IsSignature(m.EmbeddedKey));
     }
 
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     /// <summary>The stores a person may see: the reach of the right plus the stores of the districts they lead; <c>null</c> if neither.</summary>
     private static async Task<PrivilegeReach?> ReadReachAsync(ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, CancellationToken ct)
     {
@@ -142,7 +138,7 @@ public static class ClosingStatisticsEndpoints
             return own;
         }
 
-        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), Me(user));
+        var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), user.EmployeeIdOrEmpty());
         if (own is null && district.Count == 0)
         {
             return null;

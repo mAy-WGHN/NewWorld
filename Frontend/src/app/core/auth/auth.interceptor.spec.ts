@@ -89,6 +89,22 @@ describe('authInterceptor', () => {
     expect(navigate).toHaveBeenCalledWith(['/login'], expect.anything());
   });
 
+  it('keeps the session when the refresh cannot reach the server', async () => {
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    let status = 0;
+    client.get('/svc/portal/api/reports').subscribe({ error: (e) => (status = e.status) });
+
+    http.expectOne('/svc/portal/api/reports').flush({}, { status: 401, statusText: 'Unauthorized' });
+    await new Promise((r) => setTimeout(r));
+    http.expectOne('/svc/access/api/auth/refresh').error(new ProgressEvent('error'));
+    await new Promise((r) => setTimeout(r));
+
+    expect(status).toBe(401);
+    expect(auth.isAuthenticated()).toBe(true);
+    expect(sessionStorage.getItem('nw.refresh')).toBe('refresh-1');
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
   it('passes other errors through without a refresh', () => {
     let status = 0;
     client.get('/svc/portal/api/reports').subscribe({ error: (e) => (status = e.status) });

@@ -40,7 +40,8 @@ public sealed class LoginService(
     LoginThrottle throttle,
     TimeProvider time,
     LoginOptions options,
-    TimeZoneInfo zone)
+    TimeZoneInfo zone,
+    ILoginAudit audit)
 {
     /// <param name="personnelNumber">Personalnummer.</param>
     /// <param name="pin">The BC PIN; never logged.</param>
@@ -51,16 +52,27 @@ public sealed class LoginService(
         var number = personnelNumber.Trim();
         var accountKey = "account:" + number;
         var clientThrottleKey = "client:" + clientKey;
-        if (IsLocked(accountKey, clientThrottleKey, out var until))
+
+        // Counted before anything is checked: whatever returns without taking the attempt back is a failure.
+        if (throttle.TryAcquire(accountKey, options.MaxFailuresPerAccount, out var until) is not { } accountAttempt)
         {
+            audit.LoginLocked(account: true);
             return new LoginResult(LoginStatus.Locked, LockedUntil: until);
         }
 
-        if (number.Length == 0 || string.IsNullOrWhiteSpace(pin)
-            || await directory.FindByPersonnelNumberAsync(number, cancellationToken) is not { } person
-            || (!person.IsActiveAt(time.GetUtcNow(), zone) && !await directory.FormerEmployeesMayLoginAsync(cancellationToken)))
+        if (throttle.TryAcquire(clientThrottleKey, options.MaxFailuresPerClient, out until) is not { } clientAttempt)
         {
-            return Fail(accountKey, clientThrottleKey);
+            throttle.Release(accountKey, accountAttempt);
+            audit.LoginLocked(account: false);
+            return new LoginResult(LoginStatus.Locked, LockedUntil: until);
+        }
+
+        var attempt = new Attempt(accountKey, accountAttempt, clientThrottleKey, clientAttempt);
+
+        var person = number.Length == 0 || string.IsNullOrWhiteSpace(pin) ? null : await directory.FindByPersonnelNumberAsync(number, cancellationToken);
+        if (person is null || (!person.IsActiveAt(time.GetUtcNow(), zone) && !await directory.FormerEmployeesMayLoginAsync(cancellationToken)))
+        {
+            return Refuse(person?.EmployeeId);
         }
 
         BcPinResult answer;
@@ -70,34 +82,43 @@ public sealed class LoginService(
         }
         catch (BcLoginUnavailableException)
         {
-            return await OfflineAsync(person, pin, accountKey, clientThrottleKey, cancellationToken);
+            return await OfflineAsync(person, pin, attempt, cancellationToken);
         }
 
         if (!answer.Authenticated)
         {
-            return Fail(accountKey, clientThrottleKey);
+            return Refuse(person.EmployeeId);
         }
 
         await StoreAsync(person.EmployeeId, pin, cancellationToken);
-        throttle.RecordSuccess(accountKey);
-        return LoginResult.Success(person.EmployeeId);
+        return Succeed(person.EmployeeId, attempt);
     }
 
-    private async Task<LoginResult> OfflineAsync(Person person, string pin, string accountKey, string clientKey, CancellationToken cancellationToken)
+    private async Task<LoginResult> OfflineAsync(Person person, string pin, Attempt attempt, CancellationToken cancellationToken)
     {
         var stored = options.OfflineValidity > TimeSpan.Zero ? await credentials.GetAsync(person.EmployeeId, cancellationToken) : null;
         if (stored is null || time.GetUtcNow() - stored.VerifiedAt >= options.OfflineValidity)
         {
+            // nothing was checked, so this is not a failed attempt
+            throttle.Release(attempt.AccountKey, attempt.Account);
+            throttle.Release(attempt.ClientKey, attempt.Client);
+            audit.LoginUnavailable(person.EmployeeId);
             return LoginResult.Unavailable;
         }
 
         if (!PinHasher.Verify(pin, stored.PinHash))
         {
-            return Fail(accountKey, clientKey);
+            return Refuse(person.EmployeeId);
         }
 
-        throttle.RecordSuccess(accountKey);
-        return LoginResult.Success(person.EmployeeId);
+        audit.OfflineLogin(person.EmployeeId);
+        return Succeed(person.EmployeeId, attempt);
+    }
+
+    private LoginResult Refuse(Guid? employeeId)
+    {
+        audit.LoginRefused(employeeId);
+        return LoginResult.InvalidCredentials;
     }
 
     private async Task StoreAsync(Guid employeeId, string pin, CancellationToken cancellationToken)
@@ -113,16 +134,13 @@ public sealed class LoginService(
         await credentials.SaveAsync(employeeId, new StoredCredential(hash, encrypted, time.GetUtcNow()), cancellationToken);
     }
 
-    private bool IsLocked(string accountKey, string clientKey, out DateTimeOffset until)
+    /// <summary>Forgets the account's failures; the client's other failures stay, only this attempt is taken back.</summary>
+    private LoginResult Succeed(Guid employeeId, Attempt attempt)
     {
-        return throttle.IsLocked(accountKey, options.MaxFailuresPerAccount, out until)
-               || throttle.IsLocked(clientKey, options.MaxFailuresPerClient, out until);
+        throttle.RecordSuccess(attempt.AccountKey);
+        throttle.Release(attempt.ClientKey, attempt.Client);
+        return LoginResult.Success(employeeId);
     }
 
-    private LoginResult Fail(string accountKey, string clientKey)
-    {
-        throttle.RecordFailure(accountKey);
-        throttle.RecordFailure(clientKey);
-        return LoginResult.InvalidCredentials;
-    }
+    private sealed record Attempt(string AccountKey, DateTimeOffset Account, string ClientKey, DateTimeOffset Client);
 }

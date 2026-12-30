@@ -43,9 +43,9 @@ public static class QuizVisibilityEndpoints
     {
         var share = AppPolicies.Privilege(PortalPrivileges.QuizShareFailures);
 
-        app.MapGet("/api/quiz/people", async (string? query, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/quiz/people", async (string? query, ClaimsPrincipal user, ReportAccess access, LogbookStructureStore structures, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var scores = access.ReachOf(user, PortalPrivileges.QuizReadScores);
                 var status = access.ReachOf(user, PortalPrivileges.QuizReadStatus);
                 var district = CashRegisterReach.DistrictStores(await structures.LoadAsync(ct), me);
@@ -54,7 +54,7 @@ public static class QuizVisibilityEndpoints
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("read"));
                 }
 
-                var today = DateOnly.FromDateTime(clock.GetLocalNow().DateTime);
+                var today = calendar.Today;
                 var text = (query ?? string.Empty).Trim();
                 var people = await db.People.AsNoTracking().Where(p => p.ExitDate == null || p.ExitDate > today).OrderBy(p => p.Name).ToListAsync(ct);
                 var visible = people.Where(p => In(status, p.EmployeeId, p.HomeStoreId) || In(scores, p.EmployeeId, p.HomeStoreId) || (p.HomeStoreId is { } s && district.Contains(s))).ToList();
@@ -104,7 +104,7 @@ public static class QuizVisibilityEndpoints
                 }
 
                 var now = clock.GetUtcNow();
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var existing = await db.QuizFailureShares.Where(s => s.EmployeeId == employeeId).ToListAsync(ct);
                 foreach (var segment in failed)
                 {
@@ -151,8 +151,6 @@ public static class QuizVisibilityEndpoints
 
         return app;
     }
-
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
 
     private static bool In(PrivilegeReach? reach, Guid employeeId, Guid? homeStoreId) =>
         reach is not null && (reach.Unrestricted || reach.EmployeeIds.Contains(employeeId) || (homeStoreId is { } store && reach.StoreIds.Contains(store)));

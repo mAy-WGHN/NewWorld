@@ -86,21 +86,29 @@ public static class InfrastructureServiceCollectionExtensions
         services.AddSingleton(sp => new AccessTokenIssuer(
             jwt, login, sp.GetRequiredService<TimeProvider>(), allowEphemeralKey: local, sp.GetRequiredService<ILogger<AccessTokenIssuer>>()));
 
+        services.AddSingleton<ILoginAudit, LoggingLoginAudit>();
         services.AddScoped<IPersonDirectory, EfPersonDirectory>();
         services.AddScoped<ICredentialStore, EfCredentialStore>();
         services.AddScoped<IRefreshTokenStore, EfRefreshTokenStore>();
         services.AddScoped(sp => new LoginService(
             sp.GetRequiredService<IPersonDirectory>(), sp.GetRequiredService<IBcLoginGateway>(), sp.GetRequiredService<ICredentialStore>(),
             sp.GetRequiredService<PinHasher>(), sp.GetRequiredService<PinProtector>(), sp.GetRequiredService<LoginThrottle>(),
-            sp.GetRequiredService<TimeProvider>(), login, sp.GetRequiredService<AccessOptions>().Zone));
+            sp.GetRequiredService<TimeProvider>(), login, sp.GetRequiredService<AccessOptions>().Zone, sp.GetRequiredService<ILoginAudit>()));
         services.AddScoped(sp => new SessionService(
             sp.GetRequiredService<IRefreshTokenStore>(), sp.GetRequiredService<IPersonDirectory>(), sp.GetRequiredService<TimeProvider>(),
-            login, sp.GetRequiredService<AccessOptions>().Zone));
+            login, sp.GetRequiredService<AccessOptions>().Zone, sp.GetRequiredService<ILoginAudit>()));
 
         // The PIN is checked through BC Integration (the only BC access); the call carries a token signed with this service's key.
-        services.AddHttpClient<IBcLoginGateway, BcLoginGateway>((sp, http) =>
-                http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api"))
-            .AddServiceToken(ServiceNames.BcIntegration);
+        // BC counts wrong PINs: the check is never repeated on its own.
+        var pinCheck = services.AddHttpClient<IBcLoginGateway, BcLoginGateway>((sp, http) =>
+        {
+            http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api");
+            http.Timeout = TimeSpan.FromSeconds(30);
+        });
+        pinCheck.AddServiceToken(ServiceNames.BcIntegration);
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is marked experimental
+        pinCheck.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
         return services;
     }
 

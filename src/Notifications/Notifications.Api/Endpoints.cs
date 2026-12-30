@@ -24,7 +24,7 @@ public static class Endpoints
 
         me.MapGet("/notifications", async (ClaimsPrincipal user, NotificationsDbContext db, bool? unread, int? take, DateTimeOffset? before, CancellationToken ct) =>
             {
-                if (Me(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -46,14 +46,14 @@ public static class Endpoints
             .RequireAuthorization(AppPolicies.Privilege(NotificationPrivileges.ReadOwn));
 
         me.MapGet("/notifications/unread-count", async (ClaimsPrincipal user, NotificationsDbContext db, CancellationToken ct) =>
-                Me(user) is not { } employeeId
+                user.EmployeeId() is not { } employeeId
                     ? Results.Forbid()
                     : Results.Ok(new UnreadCountDto(await db.InApp.CountAsync(n => n.EmployeeId == employeeId && n.ReadAt == null, ct))))
             .RequireAuthorization(AppPolicies.Privilege(NotificationPrivileges.ReadOwn));
 
         me.MapPost("/notifications/{id:guid}/read", async (Guid id, ClaimsPrincipal user, NotificationsDbContext db, TimeProvider time, CancellationToken ct) =>
             {
-                if (Me(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -66,7 +66,7 @@ public static class Endpoints
 
         me.MapPost("/notifications/read-all", async (ClaimsPrincipal user, NotificationsDbContext db, TimeProvider time, CancellationToken ct) =>
             {
-                if (Me(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -79,7 +79,7 @@ public static class Endpoints
 
         me.MapGet("/notification-preferences", async (ClaimsPrincipal user, NotificationsDbContext db, TemplateCatalog catalog, CancellationToken ct) =>
             {
-                if (Me(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -97,7 +97,7 @@ public static class Endpoints
         me.MapPut("/notification-preferences/{templateKey}/{channel}", async (
                 string templateKey, string channel, SetPreferenceRequest request, ClaimsPrincipal user, PreferenceService preferences, CancellationToken ct) =>
             {
-                if (Me(user) is not { } employeeId)
+                if (user.EmployeeId() is not { } employeeId)
                 {
                     return Results.Forbid();
                 }
@@ -121,6 +121,4 @@ public static class Endpoints
     }
 
     private static readonly NotificationChannel[] Channels = [NotificationChannel.InApp, NotificationChannel.Push, NotificationChannel.Email];
-
-    private static Guid? Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : null;
 }

@@ -68,7 +68,7 @@ public static class ItCheckEndpoints
     {
         app.MapGet("/api/it-checks/me", async (ClaimsPrincipal user, ItCheckService service, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var settings = await service.GetSettingsAsync(ct);
                 var month = ItCheckRules.MonthOf(service.Today);
                 var all = await db.ItChecks.AsNoTracking().Where(c => c.EmployeeId == me).OrderByDescending(c => c.Month).Take(13).ToListAsync(ct);
@@ -100,7 +100,7 @@ public static class ItCheckEndpoints
                 var read = await stream.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false, ct);
                 var extension = FaqImageFormat.DetectExtension(header.AsSpan(0, read)) ?? throw ApiException.Validation("file", "Nur PNG-, JPEG- oder WebP-Bilder sind erlaubt.");
                 stream.Position = 0;
-                var image = new ItCheckImageRecord { Extension = extension, UploadedBy = Me(user), UploadedAt = clock.GetUtcNow() };
+                var image = new ItCheckImageRecord { Extension = extension, UploadedBy = user.EmployeeIdOrEmpty(), UploadedAt = clock.GetUtcNow() };
                 await storage.SaveAsync(image.Id, extension, stream, ct);
                 db.ItCheckImages.Add(image);
                 await db.SaveChangesAsync(ct);
@@ -111,7 +111,7 @@ public static class ItCheckEndpoints
         // Confirms (or corrects) the check of the running month.
         app.MapPut("/api/it-checks/me", async (SaveItCheckRequest request, ClaimsPrincipal user, ItCheckService service, ItCheckNotifier notifier, IItCheckImageStorage storage, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var month = ItCheckRules.MonthOf(service.Today);
                 var scan = ItCheckRules.ParseScan(request.Scan);
                 var updates = ItCheckRules.ParseUpdates(request.Updates);
@@ -175,15 +175,13 @@ public static class ItCheckEndpoints
         app.MapGet("/api/it-checks/images/{id:guid}", async (Guid id, ClaimsPrincipal user, ReportAccess access, HttpContext http, PortalDbContext db, IItCheckImageStorage storage, CancellationToken ct) =>
             {
                 var image = await db.ItCheckImages.AsNoTracking().FirstOrDefaultAsync(i => i.Id == id, ct);
-                if (image is null || (image.UploadedBy != Me(user) && access.ReachOf(user, PortalPrivileges.ItCheckManage) is null))
+                if (image is null || (image.UploadedBy != user.EmployeeIdOrEmpty() && access.ReachOf(user, PortalPrivileges.ItCheckManage) is null))
                 {
                     throw ApiException.NotFound();
                 }
 
                 var stream = storage.Open(image.Id, image.Extension) ?? throw ApiException.NotFound();
-                http.Response.Headers.XContentTypeOptions = "nosniff";
-                http.Response.Headers.ContentSecurityPolicy = "default-src 'none'; sandbox";
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.Stream(stream, FaqImageFormat.ContentType(image.Extension));
             })
             .RequireAuthorization();
@@ -219,7 +217,7 @@ public static class ItCheckEndpoints
                 }
 
                 row.Review = ItReviewState.Resolved;
-                row.ReviewedBy = Me(user);
+                row.ReviewedBy = user.EmployeeIdOrEmpty();
                 row.ReviewedAt = clock.GetUtcNow();
                 row.ReviewNote = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
                 await db.SaveChangesAsync(ct);
@@ -259,7 +257,7 @@ public static class ItCheckEndpoints
                 }
                 else
                 {
-                    row.ReviewedBy = Me(user);
+                    row.ReviewedBy = user.EmployeeIdOrEmpty();
                     row.ReviewedAt = now;
                     row.ReviewNote = string.IsNullOrWhiteSpace(request.ReviewNote) ? null : request.ReviewNote.Trim();
                 }
@@ -289,7 +287,7 @@ public static class ItCheckEndpoints
                 }
 
                 row.Review = ItReviewState.Open;
-                row.ReviewedBy = Me(user);
+                row.ReviewedBy = user.EmployeeIdOrEmpty();
                 row.ReviewedAt = clock.GetUtcNow();
                 row.ReviewNote = request.Note.Trim();
                 await db.SaveChangesAsync(ct);
@@ -340,7 +338,7 @@ public static class ItCheckEndpoints
             .RequireAuthorization();
 
         // The monthly report for the whole Head Office team as a PDF (for the IT and for the holders of itcheck:read-report).
-        app.MapGet("/api/it-checks/report", async (string? month, ClaimsPrincipal user, ReportAccess access, ItCheckService service, PortalDbContext db, HttpContext http, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/it-checks/report", async (string? month, ClaimsPrincipal user, ReportAccess access, ItCheckService service, PortalDbContext db, HttpContext http, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
                 EnsureReader(user, access);
                 var m = ParseMonth(month, service);
@@ -349,12 +347,12 @@ public static class ItCheckEndpoints
                 {
                     checks.TryGetValue(r.EmployeeId, out var c);
                     return new ItCheckReportRow(
-                        r.Name, r.PersonnelNumber, c is null ? null : DateOnly.FromDateTime(c.SubmittedAt.ToLocalTime().DateTime), c?.Scan, c?.Updates, c?.Note, c?.Review ?? ItReviewState.None, c?.ReviewNote);
+                        r.Name, r.PersonnelNumber, c is null ? null : calendar.DayOf(c.SubmittedAt), c?.Scan, c?.Updates, c?.Note, c?.Review ?? ItReviewState.None, c?.ReviewNote);
                 }).ToList();
-                var bytes = ItCheckReport.Build(m, clock.GetUtcNow(), rows);
+                var bytes = ItCheckReport.Build(m, calendar.Now, rows);
                 var fileName = $"it-sicherheit-{ItCheckRules.FormatMonth(m)}.pdf";
                 http.Response.Headers.ContentDisposition = new ContentDispositionHeaderValue("attachment") { FileNameStar = fileName, FileName = fileName }.ToString();
-                http.Response.Headers.CacheControl = "private, no-store";
+                http.Response.HardenPrivate();
                 return Results.File(bytes, "application/pdf");
             })
             .RequireAuthorization();
@@ -370,8 +368,6 @@ public static class ItCheckEndpoints
     }
 
     // ------------------------------------------------------------------ helpers
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     /// <summary>The month of a request ("2026-10", default: this month); a month that has not begun is refused.</summary>
     private static DateOnly ParseMonth(string? text, ItCheckService service)
     {
@@ -425,5 +421,4 @@ public static class ItCheckEndpoints
         ItCheckRules.NeedsHandling(c.Scan, c.Updates, c.Review), c.Review.ToString().ToLowerInvariant(), c.ReviewNote, c.ReviewedAt, c.EditedByItAt);
 
     private static ItCheckSettingsDto ToDto(ItCheckSettingsRecord s) => new(s.Enabled, s.ReminderDay, s.DueDay);
-
 }

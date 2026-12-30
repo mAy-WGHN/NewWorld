@@ -199,7 +199,7 @@ public static partial class OfficeHourEndpoints
                     throw ApiException.Validation("to", $"Es lassen sich höchstens {OfficeHourSlots.MaxDaysAhead} Tage im Voraus anzeigen.");
                 }
 
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var mine = (await db.OfficeHourRequests.AsNoTracking().Where(r => r.RequesterId == me && r.TopicId == topicId && (r.Status == OfficeHourRequestStatus.Requested || r.Status == OfficeHourRequestStatus.Confirmed)).Select(r => new { r.RuleId, r.SlotStart }).ToListAsync(ct))
                     .Select(r => (r.RuleId, r.SlotStart)).ToHashSet();
                 return Answer.Ok((await service.SlotsAsync(department, topic, first, last, now, ct)).Select(s => new OfficeHourSlotDto(s.RuleId, s.Start, s.End, mine.Contains((s.RuleId, s.Start)))));
@@ -237,7 +237,7 @@ public static partial class OfficeHourEndpoints
                     throw ApiException.Conflict("Dieser Termin ist nicht (mehr) frei. Bitte einen anderen wählen.");
                 }
 
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var overlapping = await db.OfficeHourRequests.AnyAsync(r => r.RequesterId == me && (r.Status == OfficeHourRequestStatus.Requested || r.Status == OfficeHourRequestStatus.Confirmed) && r.SlotStart < slot.End && r.SlotEnd > slot.Start, ct);
                 if (overlapping)
                 {
@@ -258,7 +258,7 @@ public static partial class OfficeHourEndpoints
 
         app.MapGet("/api/office-hours/my-requests", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var rows = await db.OfficeHourRequests.AsNoTracking().Where(r => r.RequesterId == me).OrderByDescending(r => r.SlotStart).Take(200).ToListAsync(ct);
                 var now = clock.GetUtcNow();
                 var result = new List<OfficeHourRequestDto>();
@@ -272,9 +272,9 @@ public static partial class OfficeHourEndpoints
             .RequireAuthorization(ask);
 
         // The next confirmed appointments of the person: the ones asked for and the ones confirmed (for the start page). No right needed: it only lists the person's own.
-        app.MapGet("/api/office-hours/upcoming", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/office-hours/upcoming", async (ClaimsPrincipal user, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var now = clock.GetUtcNow();
                 var rows = await db.OfficeHourRequests.AsNoTracking()
                     .Where(r => r.Status == OfficeHourRequestStatus.Confirmed && r.SlotEnd >= now && (r.RequesterId == me || r.ConfirmedBy == me))
@@ -297,11 +297,11 @@ public static partial class OfficeHourEndpoints
             .RequireAuthorization();
 
         // The calendar file of an appointment (the person who asked, or the team).
-        app.MapGet("/api/office-hours/requests/{id:guid}/ics", async (Guid id, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
+        app.MapGet("/api/office-hours/requests/{id:guid}/ics", async (Guid id, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, TimeProvider clock, PortalCalendar calendar, HttpContext http, CancellationToken ct) =>
             {
                 var row = await db.OfficeHourRequests.AsNoTracking().FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ApiException.NotFound();
                 var department = await db.OfficeHourDepartments.AsNoTracking().FirstAsync(d => d.Id == row.DepartmentId, ct);
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 if (row.RequesterId != me && !(await service.TeamAsync(department, ct)).Contains(me))
                 {
                     throw ApiException.NotFound();
@@ -310,6 +310,7 @@ public static partial class OfficeHourEndpoints
                 var topic = await db.OfficeHourTopics.AsNoTracking().FirstAsync(t => t.Id == row.TopicId, ct);
                 var summary = $"Sprechstunde {department.Name}: {topic.Name}" + (row.Status == OfficeHourRequestStatus.Confirmed ? string.Empty : " (angefragt, noch nicht bestätigt)");
                 var file = OfficeHourCalendar.Ics(row.Id, summary, "Telefonischer Termin. Das Team ruft zum Termin an.", row.SlotStart, row.SlotEnd, clock.GetUtcNow());
+                http.Response.HardenPrivate();
                 return Results.File(System.Text.Encoding.UTF8.GetBytes(file), "text/calendar; charset=utf-8", "sprechstunde.ics");
             })
             .RequireAuthorization();
@@ -320,7 +321,7 @@ public static partial class OfficeHourEndpoints
                 var row = await db.OfficeHourRequests.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ApiException.NotFound();
                 var department = await db.OfficeHourDepartments.AsNoTracking().FirstAsync(d => d.Id == row.DepartmentId, ct);
                 var topic = await db.OfficeHourTopics.AsNoTracking().FirstAsync(t => t.Id == row.TopicId, ct);
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var now = clock.GetUtcNow();
                 var byRequester = row.RequesterId == me;
                 var byTeam = !byRequester && (await service.ResponsibleAsync(department, topic, ct)).Contains(me);
@@ -370,7 +371,7 @@ public static partial class OfficeHourEndpoints
         // The departments the person belongs to (by role) with their topics, the team and which topics the person answers.
         app.MapGet("/api/office-hours/team", async (ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var result = new List<OfficeHourTeamDto>();
                 var topics = await db.OfficeHourTopics.AsNoTracking().Include(t => t.Persons).OrderBy(t => t.Name).ToListAsync(ct);
                 foreach (var department in await db.OfficeHourDepartments.AsNoTracking().Where(d => d.IsActive).OrderBy(d => d.Name).ToListAsync(ct))
@@ -406,7 +407,7 @@ public static partial class OfficeHourEndpoints
         app.MapPost("/api/office-hours/team/{departmentId:guid}/rules", async (Guid departmentId, SaveOfficeHourRuleRequest request, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
                 await EnsureTeamAsync(departmentId, user, service, db, ct);
-                var row = new OfficeHourRuleRecord { DepartmentId = departmentId, CreatedBy = Me(user), CreatedAt = clock.GetUtcNow() };
+                var row = new OfficeHourRuleRecord { DepartmentId = departmentId, CreatedBy = user.EmployeeIdOrEmpty(), CreatedAt = clock.GetUtcNow() };
                 await ApplyRuleAsync(row, request, db, ct);
                 db.OfficeHourRules.Add(row);
                 await db.SaveChangesAsync(ct);
@@ -472,7 +473,7 @@ public static partial class OfficeHourEndpoints
             .RequireAuthorization();
 
         // The days the office hours of the department take place in a period (for the month view where the team maintains them): every day of every rule, cancelled ones marked.
-        app.MapGet("/api/office-hours/team/{departmentId:guid}/occurrences", async (Guid departmentId, DateOnly from, DateOnly to, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, CancellationToken ct) =>
+        app.MapGet("/api/office-hours/team/{departmentId:guid}/occurrences", async (Guid departmentId, DateOnly from, DateOnly to, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, PortalCalendar calendar, CancellationToken ct) =>
             {
                 await EnsureTeamAsync(departmentId, user, service, db, ct);
                 if (to < from || to > from.AddDays(100))
@@ -534,7 +535,7 @@ public static partial class OfficeHourEndpoints
                     throw ApiException.Conflict("Dieser Termin ist schon vergeben.");
                 }
 
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 if (!(await service.PresentAsync(department, topic, service.LocalDate(row.SlotStart), ct)).Contains(me))
                 {
                     throw ApiException.Conflict("Sie sind zu diesem Termin außer Haus.");
@@ -587,7 +588,7 @@ public static partial class OfficeHourEndpoints
         // ---- away
         app.MapGet("/api/office-hours/away", async (ClaimsPrincipal user, PortalDbContext db, OfficeHourService service, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var today = service.LocalDate(clock.GetUtcNow());
                 var topics = await db.OfficeHourTopics.AsNoTracking().ToDictionaryAsync(t => t.Id, t => t.Name, ct);
                 var rows = await db.OfficeHourAway.AsNoTracking().Where(a => a.EmployeeId == me && a.To >= today).OrderBy(a => a.From).ToListAsync(ct);
@@ -597,7 +598,7 @@ public static partial class OfficeHourEndpoints
 
         app.MapPost("/api/office-hours/away", async (SaveOfficeHourAwayRequest request, ClaimsPrincipal user, OfficeHourService service, OfficeHourNotifier notifier, PortalDbContext db, TimeProvider clock, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 if (!await IsInAnyTeamAsync(me, service, db, ct))
                 {
                     throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("manage"));
@@ -634,7 +635,7 @@ public static partial class OfficeHourEndpoints
 
         app.MapDelete("/api/office-hours/away/{id:guid}", async (Guid id, ClaimsPrincipal user, PortalDbContext db, CancellationToken ct) =>
             {
-                var me = Me(user);
+                var me = user.EmployeeIdOrEmpty();
                 var deleted = await db.OfficeHourAway.Where(a => a.Id == id && a.EmployeeId == me).ExecuteDeleteAsync(ct);
                 return deleted == 0 ? throw ApiException.NotFound() : Answer.NoContent();
             })
@@ -642,8 +643,6 @@ public static partial class OfficeHourEndpoints
     }
 
     // ------------------------------------------------------------------ helpers
-    private static Guid Me(ClaimsPrincipal user) => Guid.TryParse(user.FindFirst(AppClaimTypes.EmployeeId)?.Value, out var id) ? id : Guid.Empty;
-
     private static async Task<bool> IsInAnyTeamAsync(Guid me, OfficeHourService service, PortalDbContext db, CancellationToken ct)
     {
         foreach (var department in await db.OfficeHourDepartments.AsNoTracking().Where(d => d.IsActive).ToListAsync(ct))
@@ -661,7 +660,7 @@ public static partial class OfficeHourEndpoints
     private static async Task<OfficeHourDepartmentRecord> EnsureTeamAsync(Guid departmentId, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db, CancellationToken ct)
     {
         var department = await db.OfficeHourDepartments.AsNoTracking().FirstOrDefaultAsync(d => d.Id == departmentId && d.IsActive, ct) ?? throw ApiException.NotFound();
-        if (!(await service.TeamAsync(department, ct)).Contains(Me(user)))
+        if (!(await service.TeamAsync(department, ct)).Contains(user.EmployeeIdOrEmpty()))
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("manage"));
         }
@@ -683,7 +682,7 @@ public static partial class OfficeHourEndpoints
         var row = await db.OfficeHourRequests.FirstOrDefaultAsync(r => r.Id == id, ct) ?? throw ApiException.NotFound();
         var department = await EnsureTeamAsync(row.DepartmentId, user, service, db, ct);
         var topic = await db.OfficeHourTopics.AsNoTracking().FirstAsync(t => t.Id == row.TopicId, ct);
-        if (!(await service.ResponsibleAsync(department, topic, ct)).Contains(Me(user)))
+        if (!(await service.ResponsibleAsync(department, topic, ct)).Contains(user.EmployeeIdOrEmpty()))
         {
             throw new ApiException(StatusCodes.Status403Forbidden, EnvelopeAuthorizationResultHandler.Message("manage"));
         }
@@ -705,7 +704,7 @@ public static partial class OfficeHourEndpoints
         OfficeHourDepartmentRecord department, ClaimsPrincipal user, OfficeHourService service, PortalDbContext db,
         Func<OfficeHourRequestRecord, bool> filter, DateOnly? from, DateOnly? to, CancellationToken ct)
     {
-        var me = Me(user);
+        var me = user.EmployeeIdOrEmpty();
         var rows = (await db.OfficeHourRequests.AsNoTracking().Where(r => r.DepartmentId == department.Id).OrderBy(r => r.SlotStart).ToListAsync(ct)).Where(filter)
             .Where(r => (from is null || service.LocalDate(r.SlotStart) >= from) && (to is null || service.LocalDate(r.SlotStart) <= to)).ToList();
         var topics = await db.OfficeHourTopics.AsNoTracking().Include(t => t.Persons).Where(t => t.DepartmentId == department.Id).ToDictionaryAsync(t => t.Id, ct);
