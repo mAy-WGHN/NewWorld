@@ -17,63 +17,154 @@
 }
 
 @if (data(); as d) {
-  <div class="mb-5 flex flex-wrap gap-3">
-    <mat-card appearance="outlined" class="min-w-40" data-testid="total-work">
-      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
-        <span class="text-[13px] text-on-surface-variant">Bezahlte Arbeitszeit</span>
-        <strong class="text-2xl">{{ formatDuration(sum().work) }}</strong>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined" class="min-w-40" data-testid="total-travel">
-      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
-        <span class="text-[13px] text-on-surface-variant">Bezahlte Fahrzeit</span>
-        <strong class="text-2xl">{{ formatDuration(sum().travel) }}</strong>
-      </mat-card-content>
-    </mat-card>
-    <mat-card appearance="outlined" class="min-w-40" data-testid="total-break">
-      <mat-card-content class="flex flex-col !px-4.5 !py-3.5">
-        <span class="text-[13px] text-on-surface-variant">Pause</span>
-        <strong class="text-2xl">{{ formatDuration(sum().break) }}</strong>
-      </mat-card-content>
-    </mat-card>
-  </div>
+  <section class="mb-6 max-w-4xl rounded-2xl border border-outline-variant bg-surface-container-low p-5" aria-label="Summen des Monats">
+    <div class="flex flex-wrap items-baseline justify-between gap-x-6">
+      <div>
+        <span class="text-sm text-on-surface-variant">Bezahlte Stunden</span>
+        <div class="text-5xl font-semibold tracking-tight" data-testid="total-all">{{ formatDuration(total()) }}</div>
+      </div>
+      <span class="text-sm text-on-surface-variant" data-testid="total-break">Pausen {{ formatDuration(sum().break) }} (unbezahlt)</span>
+    </div>
+    @if (total() > 0) {
+      <div class="mt-4 flex h-3 gap-0.5" aria-hidden="true">
+        @for (part of parts(); track part.id) {
+          @if (part.hours > 0) {
+            <span class="min-w-1 rounded-sm" [style.flex-grow]="part.hours" [style.background]="part.color" [title]="part.label + ' ' + formatDuration(part.hours)"></span>
+          }
+        }
+      </div>
+    }
+    <div class="mt-4 flex flex-wrap gap-x-10 gap-y-3">
+      @for (part of parts(); track part.id) {
+        <div [attr.data-testid]="'total-' + part.id">
+          <div class="flex items-center gap-2 text-sm text-on-surface-variant">
+            <span class="size-2.5 rounded-sm" [style.background]="part.color" aria-hidden="true"></span>{{ part.label }}
+          </div>
+          <span class="text-xl font-medium">{{ formatDuration(part.hours) }}</span>
+          <span class="ml-2 text-[13px] text-on-surface-variant">{{ part.note }}</span>
+        </div>
+      }
+    </div>
+  </section>
 
   @if (planned()) {
     <p class="m-0 mb-2 text-sm text-on-surface-variant">Du wirst nach Dienstplan bezahlt: Die Arbeitszeit ist die geplante, nicht die gestempelte.</p>
   }
 
-  @if (d.days.length === 0) {
+  @if (stampsFailed()) {
+    <wghn-alert class="mb-3" data-testid="stamps-failed">Die einzelnen Stempelungen können gerade nicht geladen werden.</wghn-alert>
+  }
+
+  @if (noticeable().length) {
+    <div class="mb-6 flex max-w-4xl flex-wrap items-center gap-x-1 rounded-2xl border border-attention-border bg-attention px-4 py-2 text-sm text-on-attention" data-testid="noticeable">
+      <mat-icon aria-hidden="true">info</mat-icon>
+      <span class="ml-1">Bitte ansehen:</span>
+      @for (day of noticeable(); track day.date) {
+        <button type="button" class="cursor-pointer border-0 bg-transparent px-2 py-1.5 font-medium text-inherit underline" (click)="show(day.date)">{{ dayLabel(day.date) }}</button>
+      }
+    </div>
+  }
+
+  @if (days().length === 0) {
     <p class="m-0 text-sm text-on-surface-variant">Für diesen Zeitraum gibt es noch keine Zeiten.</p>
   } @else {
-    <div class="overflow-x-auto">
-      <table class="w-full max-w-3xl border-collapse text-sm tabular-nums">
-        <thead>
-          <tr class="border-b border-outline-variant text-left">
-            <th class="py-2 pr-3">Datum</th>
-            <th class="py-2 pr-3 text-right">Arbeitszeit</th>
-            <th class="py-2 pr-3 text-right">Fahrzeit</th>
-            <th class="py-2 pr-3 text-right">Pause</th>
-            <th class="py-2">Hinweis</th>
-          </tr>
-        </thead>
-        <tbody>
-          @for (day of d.days; track day.date) {
-            <tr class="border-b border-outline-variant">
-              <td class="py-1.5 pr-3 whitespace-nowrap">{{ dayLabel(day.date) }}</td>
-              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.work) }}</td>
-              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.travel) }}</td>
-              <td class="py-1.5 pr-3 text-right">{{ formatDuration(day.break) }}</td>
-              <td class="py-1.5" [class.text-error]="day.issue">
-                @if (day.absence) {
-                  <span>{{ day.absenceType || 'Abwesend' }} {{ formatDuration(day.absence) }}</span>
+    @for (week of weeks(); track week.monday) {
+      <section class="mb-5 max-w-4xl tabular-nums" [attr.data-testid]="'week-' + week.monday">
+        <h2 class="m-0 mb-2 flex items-baseline justify-between px-4 text-base font-medium">
+          {{ week.label }}
+          <span class="text-sm text-on-surface-variant">{{ formatDuration(week.paid) }} Std.</span>
+        </h2>
+        <div class="overflow-hidden rounded-2xl border border-outline-variant bg-surface-container-low">
+          @for (day of week.days; track day.date) {
+            <div class="border-0 border-solid border-outline-variant not-first:border-t" [id]="'day-' + day.date">
+              <button
+                type="button"
+                class="grid w-full cursor-pointer grid-cols-[5.5rem_1fr_auto] items-center gap-x-4 gap-y-2 border-0 bg-transparent px-4 py-3 text-left text-inherit hover:bg-surface-container-high sm:grid-cols-[5.5rem_1fr_3.5rem_1.5rem]"
+                [attr.aria-expanded]="open().has(day.date)"
+                [attr.data-testid]="'toggle-' + day.date"
+                (click)="toggle(day.date)"
+              >
+                <span class="font-medium whitespace-nowrap">{{ dayLabel(day.date) }}</span>
+                <span class="relative order-last col-span-3 block h-6 sm:order-none sm:col-span-1" aria-hidden="true">
+                  @if (day.pay?.absence) {
+                    <span class="absolute inset-0 flex items-center gap-2 rounded-md border border-dashed border-outline px-2 text-[13px]">
+                      <span class="size-2.5 rounded-sm" style="background: var(--app-time-absence)"></span>{{ absenceLabel(day.pay?.absenceType) }}
+                    </span>
+                  } @else {
+                    <span class="absolute inset-x-0 top-1/2 h-px bg-outline-variant"></span>
+                    @for (tick of axis().ticks; track tick.hour) {
+                      <span class="absolute inset-y-0 w-px bg-outline-variant" [style.left.%]="tick.left"></span>
+                    }
+                    @for (stamp of day.stamps; track $index) {
+                      <span
+                        class="absolute inset-y-1 min-w-1 rounded-sm"
+                        [style.left.%]="barOf(stamp, axis()).left"
+                        [style.width.%]="barOf(stamp, axis()).width"
+                        [style.background]="stamp.isTravel ? 'var(--app-time-travel)' : 'var(--app-time-work)'"
+                        [title]="stampTimes(stamp) + (stamp.isTravel ? ' Fahrt' : '')"
+                      ></span>
+                    }
+                  }
+                </span>
+                <span class="text-right font-medium">{{ formatDuration(paidHours(day)) }}</span>
+                <mat-icon class="hidden! sm:inline-block!" aria-hidden="true">{{ open().has(day.date) ? 'expand_less' : 'expand_more' }}</mat-icon>
+                @if (day.pay?.issue || day.stampedWhileAbsent) {
+                  <span class="order-last col-span-3 flex items-center gap-1 text-[13px] sm:col-span-2 sm:col-start-2">
+                    <mat-icon class="size-4! text-[16px]!" aria-hidden="true">info</mat-icon>
+                    {{ day.stampedWhileAbsent ? 'Es wurde gestempelt, gezählt wird nur die Abwesenheit.' : day.pay?.hint || 'Auffälligkeit in BC' }}
+                  </span>
                 }
-                {{ day.hint }}
-              </td>
-            </tr>
+              </button>
+              @if (open().has(day.date)) {
+                <div class="flex flex-wrap gap-x-10 gap-y-4 bg-surface-container px-4 py-4 text-sm" [attr.data-testid]="'stamps-' + day.date">
+                  <dl class="m-0 grid grid-cols-[auto_auto] content-start gap-x-6 gap-y-1 [&_dd]:m-0 [&_dd]:text-right [&_dt]:text-on-surface-variant">
+                    <dt>Gestempelt</dt><dd>{{ formatDuration(day.stamped) }}</dd>
+                    <dt>Pause</dt><dd>{{ formatDuration(day.pay?.break ?? 0) }}</dd>
+                    <dt>Arbeit bezahlt</dt><dd class="font-medium">{{ formatDuration(day.pay?.work ?? 0) }}</dd>
+                    @if (day.pay?.travel) {
+                      <dt>Fahrt bezahlt</dt><dd class="font-medium">{{ formatDuration(day.pay?.travel ?? 0) }}</dd>
+                    }
+                    @if (day.pay?.absence) {
+                      <dt>{{ absenceLabel(day.pay?.absenceType) }}</dt><dd class="font-medium">{{ formatDuration(day.pay?.absence ?? 0) }}</dd>
+                    }
+                  </dl>
+                  <div class="min-w-0 flex-1">
+                    @if (day.stamps.length) {
+                      <ul class="m-0 flex list-none flex-col gap-1.5 p-0">
+                        @for (stamp of day.stamps; track $index) {
+                          <li class="flex flex-wrap items-baseline gap-x-3">
+                            <span class="size-2.5 rounded-sm" [style.background]="stamp.isTravel ? 'var(--app-time-travel)' : 'var(--app-time-work)'" aria-hidden="true"></span>
+                            <span class="font-medium">{{ stampTimes(stamp) }}</span>
+                            <span>{{ formatDuration(stamp.hours) }}</span>
+                            <span class="text-on-surface-variant">{{ storeName(stamp.workLocation) }}</span>
+                            <span class="text-on-surface-variant">{{ stampNotes(stamp) }}</span>
+                          </li>
+                        }
+                      </ul>
+                    } @else if (stamps()) {
+                      <span class="text-on-surface-variant">Keine Stempelungen an diesem Tag.</span>
+                    }
+                    @if (day.pay?.hint; as hint) {
+                      <p class="mt-2 mb-0 text-on-surface-variant">{{ hint }}</p>
+                    }
+                  </div>
+                </div>
+              }
+            </div>
           }
-        </tbody>
-      </table>
-    </div>
-    <p class="mt-3 mb-0 text-[13px] text-on-surface-variant">Stand aus BC. Endgültig ist der Monat erst nach der Monatsprüfung.</p>
+          <div class="grid grid-cols-1 gap-x-4 border-0 border-t border-solid border-outline-variant px-4 py-1 text-[11px] text-on-surface-variant sm:grid-cols-[5.5rem_1fr_3.5rem_1.5rem]" aria-hidden="true">
+            <span class="relative block h-4 sm:col-start-2">
+              @for (tick of axis().ticks; track tick.hour) {
+                <span class="absolute -translate-x-1/2" [style.left.%]="tick.left">{{ tick.hour }}</span>
+              }
+            </span>
+          </div>
+        </div>
+      </section>
+    }
+    <p class="mt-3 mb-0 max-w-4xl text-[13px] text-on-surface-variant">
+      Der Zeitstrahl zeigt die Stempelungen (Uhrzeit), die Zahl rechts die bezahlten Stunden nach Pausen und Korrekturen. Stand aus BC, endgültig ist der Monat erst nach der
+      Monatsprüfung.
+    </p>
   }
 }

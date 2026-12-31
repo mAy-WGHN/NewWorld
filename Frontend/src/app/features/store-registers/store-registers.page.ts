@@ -4,7 +4,7 @@ import { ActionState } from '../../shared/wghn/action-state';
 import { PAGE_UI } from '../../shared/wghn/material';
 import { KeyPersonPicker } from './person-picker';
 import { StoreKey, StoreKeyApi, StoreKeyPersonHit } from './store-key.api';
-import { MAX_NAME_LENGTH, StoreRegister, StoreRegisterApi, StoreRegisterKind, StoreRegisterList, kindName, nameProblem } from './store-register.api';
+import { MAX_CODE_LENGTH, MAX_NAME_LENGTH, StoreRegister, StoreRegisterApi, StoreRegisterKind, StoreRegisterList, kindName, nameProblem } from './store-register.api';
 
 /**
  * "Filialen" (Verwalten, decision 66): which registers and which key box a store has. BC does not deliver this, so the Head Office maintains it here. The seal check
@@ -36,6 +36,41 @@ import { MAX_NAME_LENGTH, StoreRegister, StoreRegisterApi, StoreRegisterKind, St
             }
           </select>
         </mat-form-field>
+      }
+
+      @if (d.stores.length) {
+        <details class="mb-6 rounded-2xl border border-outline-variant bg-surface-container-lowest px-5 py-4" data-testid="codes">
+          <summary class="cursor-pointer text-xl font-semibold">
+            Filialkürzel <span class="text-sm font-normal text-on-surface-variant" data-testid="codes-count">{{ codesMaintained() }} von {{ d.stores.length }} gepflegt</span>
+          </summary>
+          <p class="mt-2 mb-3 text-sm text-on-surface-variant">
+            Das Kürzel, unter dem BC die Filiale als Arbeitsort führt, zum Beispiel „HO“. BC sagt nicht, zu welcher Filiale es gehört; hier einmal eingetragen, zeigt das Portal den Namen der Filiale.
+          </p>
+          <form (submit)="$event.preventDefault(); saveCodes()">
+            <ul class="m-0 flex max-w-2xl list-none flex-col p-0">
+              @for (s of d.stores; track s.id) {
+                <li class="border-0 border-b border-solid border-outline-variant">
+                  <label class="flex items-center justify-between gap-4 py-1.5">
+                    <span
+                      ><strong class="mr-2 inline-block min-w-12 tabular-nums">{{ s.number }}</strong
+                      >{{ s.name }}</span
+                    >
+                    <input
+                      class="w-32 rounded-md border border-solid border-outline bg-surface px-2 py-1.5 text-base uppercase text-on-surface"
+                      autocomplete="off"
+                      [attr.maxlength]="maxCodeLength"
+                      [attr.aria-label]="'Kürzel von ' + s.number + ' ' + s.name"
+                      [attr.data-testid]="'code-' + s.id"
+                      [value]="codeEdits().get(s.id) ?? s.code ?? ''"
+                      (input)="setCode(s.id, $event)"
+                    />
+                  </label>
+                </li>
+              }
+            </ul>
+            <button mat-flat-button type="submit" class="mt-4" data-testid="codes-save" [disabled]="busy() || changedCodes().length === 0">Kürzel speichern</button>
+          </form>
+        </details>
       }
 
       @if (storeId()) {
@@ -209,6 +244,17 @@ export class StoreRegistersPage {
   protected readonly editingKey = signal<string | null>(null);
   protected readonly assigning = signal<string | null>(null);
 
+  /** What was typed into the list of short codes and is not saved yet, by store. */
+  protected readonly codeEdits = signal<ReadonlyMap<string, string>>(new Map());
+  protected readonly codesMaintained = computed(() => this.data()?.stores.filter((s) => s.code).length ?? 0);
+  protected readonly changedCodes = computed(() =>
+    (this.data()?.stores ?? [])
+      .map((s) => ({ storeId: s.id, before: s.code ?? '', code: (this.codeEdits().get(s.id) ?? s.code ?? '').trim().toUpperCase() }))
+      .filter((c) => c.code !== c.before)
+      .map(({ storeId, code }) => ({ storeId, code })),
+  );
+
+  protected readonly maxCodeLength = MAX_CODE_LENGTH;
   protected readonly maxLength = MAX_NAME_LENGTH;
   protected readonly kindName = kindName;
   /** The entries of the chosen store: key box first, then the registers by name. */
@@ -245,6 +291,22 @@ export class StoreRegistersPage {
     this.newHolder.set(null);
     this.newKind.set('register');
     this.action.clear();
+  }
+
+  protected setCode(storeId: string, event: Event): void {
+    this.codeEdits.set(new Map(this.codeEdits()).set(storeId, (event.target as HTMLInputElement).value));
+  }
+
+  protected async saveCodes(): Promise<void> {
+    const items = this.changedCodes();
+    if (items.length === 0) {
+      return;
+    }
+    await this.action.run(async () => {
+      await this.api.saveCodes(items);
+      this.data.set(await this.api.list());
+      this.codeEdits.set(new Map());
+    }, 'Die Kürzel sind gespeichert.');
   }
 
   protected setNewName(event: Event): void {

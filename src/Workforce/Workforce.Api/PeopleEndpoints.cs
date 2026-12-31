@@ -17,6 +17,21 @@ public static class PeopleEndpoints
     private const int MaxTake = 50;
     private const int MaxWords = 5;
 
+    internal static List<string> SearchWords(string? query) =>
+        [.. (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxWords)];
+
+    /// <summary>Every word has to be in the name or the personnel number, without case.</summary>
+    internal static IQueryable<Workforce.Infrastructure.People.PersonRecord> Matching(IQueryable<Workforce.Infrastructure.People.PersonRecord> people, List<string> words)
+    {
+        foreach (var word in words)
+        {
+            var pattern = "%" + word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+            people = people.Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || (p.PersonnelNumber != null && EF.Functions.ILike(p.PersonnelNumber, pattern, "\\")));
+        }
+
+        return people;
+    }
+
     public static WebApplication MapPeopleEndpoints(this WebApplication app)
     {
         // By name or personnel number (every word has to match, no case, at least two characters in all) and/or one store. Only people for whom the caller holds
@@ -29,7 +44,7 @@ public static class PeopleEndpoints
                     return Results.Forbid();
                 }
 
-                var words = (query ?? string.Empty).Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).Take(MaxWords).ToList();
+                var words = SearchWords(query);
                 if (words.Sum(w => w.Length) < 2 && storeId is null)
                 {
                     return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "QueryTooShort");
@@ -41,11 +56,7 @@ public static class PeopleEndpoints
                     people = people.Where(p => p.HomeStoreId == store);
                 }
 
-                foreach (var word in words)
-                {
-                    var pattern = "%" + word.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
-                    people = people.Where(p => EF.Functions.ILike(p.Name, pattern, "\\") || (p.PersonnelNumber != null && EF.Functions.ILike(p.PersonnelNumber, pattern, "\\")));
-                }
+                people = Matching(people, words);
 
                 var limit = Math.Clamp(take ?? 20, 1, MaxTake);
                 var result = new List<EmployeeSummaryDto>();

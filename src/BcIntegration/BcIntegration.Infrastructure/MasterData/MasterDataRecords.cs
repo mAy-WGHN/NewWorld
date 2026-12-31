@@ -46,6 +46,20 @@ public sealed class StoreStateRecord
     public bool IsActive { get; set; }
 }
 
+/// <summary>A record of a master data page of BC (<see cref="BcIntegration.Core.MasterData.BcRecord"/>); personal ones are deleted on erasure.</summary>
+public sealed class BcRecordRow
+{
+    public required string Kind { get; set; }
+    public Guid BcSystemId { get; set; }
+    public required string Key { get; set; }
+    public string? PersonnelNumber { get; set; }
+
+    /// <summary>The whole record as JSON.</summary>
+    public required string Data { get; set; }
+
+    public DateTimeOffset LastModified { get; set; }
+}
+
 public sealed class SyncWatermarkRecord
 {
     public required string EntityType { get; set; }

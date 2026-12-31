@@ -1,0 +1,65 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/cashierStores"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "77777777-0000-0000-0000-000000000001",
+          "staffId": "10043",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "77777777-0000-0000-0000-000000000002",
+          "staffId": "10042",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "77777777-0000-0000-0000-000000000003",
+          "staffId": "10044",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "77777777-0000-0000-0000-000000000004",
+          "staffId": "10045",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "77777777-0000-0000-0000-000000000005",
+          "staffId": "10046",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

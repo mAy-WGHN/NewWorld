@@ -25,6 +25,10 @@ html {
   --app-clock-paused: light-dark(#8a6100, #f2c94c);
   --app-clock-off: light-dark(#b3261e, #ffb4ab);
   --app-clock-travelling: light-dark(#1a5fb4, #8ab8ff);
+  // Fills of the month overview (work, travel, absence): checked for colour blindness and contrast in both schemes. Not for text.
+  --app-time-work: light-dark(#1f8a5b, #2fa877);
+  --app-time-travel: light-dark(#2a6fdb, #4b8ff0);
+  --app-time-absence: light-dark(#d9730d, #d9782d);
   --app-tile-blue-bg: light-dark(#e9effc, #1b2538);
   --app-tile-green-bg: light-dark(#e5f4ec, #18291f);
   --app-tile-purple-bg: light-dark(#eeeafb, #231f38);

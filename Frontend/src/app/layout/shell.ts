@@ -212,7 +212,7 @@ export class Shell {
 
   private refreshBadges(): void {
     const privileges = this.auth.privileges();
-    if (privileges.has('absence:approve')) {
+    if (privileges.hasAny(['absence:approve', 'absence:approve-final'])) {
       void this.homeApi.pendingApprovals().then((n) => this.pendingApprovals.set(n), () => undefined);
     }
     void this.checklistApi.myTasks().then((tasks) => this.openTasks.set(tasks.length), () => undefined);
@@ -237,6 +237,7 @@ export class Shell {
     void this.profile.load();
     void this.hiddenAreas.load();
     void this.notifications.refresh();
+    this.homeApi.forgetApprovals();
     this.refreshBadges();
     const timer = setInterval(() => {
       void this.notifications.refresh();

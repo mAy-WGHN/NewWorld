@@ -11,40 +11,99 @@
 @if (listError(); as message) {
   <wghn-alert class="mb-3">{{ message }}</wghn-alert>
 }
+@if (!loaded()) {
+  <wghn-loading />
+}
 
-@if (count() > 0) {
-  <wghn-attention-block data-testid="attention" title="Wartet auf deine Entscheidung ({{ count() }})" hint="Diese Urlaubsanträge brauchen deine Entscheidung, die frühesten zuerst.">
-    @for (r of requests(); track r.absenceId) {
-      <wghn-row-card [attention]="true" data-testid="request-row" [attr.data-id]="r.absenceId">
-        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
-          <div class="flex flex-col">
-            <strong>{{ r.employeeName }}</strong>
-            <span class="text-[13px]">Urlaub {{ formatPeriod(r.from, r.to) }}</span>
-          </div>
-          <div class="flex flex-wrap items-center gap-2">
-            @if (r.storeId) {
-              <button mat-button type="button" data-action="context" [attr.aria-expanded]="contextOpen().has(r.absenceId)" (click)="toggleContext(r)">
-                {{ contextOpen().has(r.absenceId) ? 'Verbergen' : 'Wer fehlt noch?' }}
-              </button>
-            }
-            @if (confirming() === r.absenceId) {
-              <span class="text-sm font-medium">Wirklich ablehnen?</span>
-              <button mat-flat-button type="button" class="!bg-error !text-on-error" data-action="confirm-reject" [disabled]="busy()" (click)="reject(r)">Ja, ablehnen</button>
-              <button mat-stroked-button type="button" data-action="cancel-reject" [disabled]="busy()" (click)="cancelAsk()">Abbrechen</button>
-            } @else {
-              <button mat-flat-button type="button" data-action="approve" [disabled]="busy()" (click)="approve(r)">Genehmigen</button>
-              <button mat-stroked-button type="button" data-action="reject" [disabled]="busy()" (click)="ask(r)">Ablehnen</button>
-            }
-          </div>
-        </div>
-        @if (contextOpen().has(r.absenceId)) {
-          <div class="mt-3" data-testid="context">
-            <app-request-context [request]="r" />
-          </div>
-        }
-      </wghn-row-card>
+@if (waiting().length > 0) {
+  <wghn-attention-block
+    data-testid="attention"
+    title="Wartet auf deine Entscheidung ({{ waiting().length }})"
+    [hint]="everybody() ? 'Diese Urlaubsanträge brauchen deine Entscheidung, die frühesten zuerst.' : 'Nach deiner Freigabe entscheidet die Personalabteilung.'"
+  >
+    @for (a of waiting(); track key(a)) {
+      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: a }" />
     }
   </wghn-attention-block>
 } @else if (loaded() && !listError()) {
-  <p class="m-0 text-on-surface-variant">Keine offenen Anträge. Alles erledigt.</p>
+  <p class="m-0 text-on-surface-variant" data-testid="nothing-waiting">Kein Antrag wartet auf dich.</p>
 }
+
+@if (hasOthers()) {
+  <section class="mt-6" data-testid="others">
+    <h2 class="m-0 text-lg font-medium">{{ everybody() ? 'Alle weiteren Anträge' : 'Weitere Anträge deines Teams' }}</h2>
+    @if (everybody()) {
+      <p class="m-0 mt-1 text-sm text-on-surface-variant">Anträge, die noch bei den Vorgesetzten liegen, kannst du auch ohne deren Freigabe entscheiden.</p>
+    }
+    <div class="mt-3 flex flex-wrap items-center gap-3">
+      <mat-chip-listbox aria-label="Stand" [value]="filter()" (change)="filter.set($event.value ?? 'all')">
+        @for (f of filters; track f.value) {
+          <mat-chip-option [value]="f.value" [attr.data-filter]="f.value">{{ f.label }}</mat-chip-option>
+        }
+      </mat-chip-listbox>
+      <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full sm:w-80">
+        <mat-label>Name oder Personalnummer</mat-label>
+        <input matInput type="search" data-testid="search" [value]="search()" (input)="search.set($any($event.target).value)" />
+      </mat-form-field>
+    </div>
+    <div class="mt-3 flex flex-col gap-2" role="list">
+      @for (a of shown(); track key(a)) {
+        <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: a }" />
+      } @empty {
+        <p class="m-0 text-on-surface-variant" data-testid="no-match">Keine Anträge mit dieser Auswahl.</p>
+      }
+    </div>
+  </section>
+}
+
+<ng-template #row let-a>
+  @let r = a.request;
+  <wghn-row-card [attention]="a.waiting" data-testid="request-row" [attr.data-id]="r.id">
+    <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      <div class="flex min-w-0 flex-col">
+        <strong>{{ r.name }}</strong>
+        <span class="text-[13px]">
+          Urlaub {{ formatPeriod(r.from, r.to) }}@if (r.days > 0) {, {{ r.days.toLocaleString('de-DE') }} {{ r.days === 1 ? 'Tag' : 'Tage' }}}@if (r.workLocation) { · {{ store(r.workLocation) }}}
+        </span>
+        <span class="text-[13px] break-words" data-testid="state">{{ stateText(r) }}</span>
+        @if (r.comment) {
+          <span class="text-[13px] break-words" data-testid="comment">Kommentar: {{ r.comment }}</span>
+        }
+        @if (r.flexible && r.days === 0 && a.canDecideAsHumanResources) {
+          <span class="text-[13px]" data-testid="flexible">Flexible Arbeitszeit: Die Anzahl der Urlaubstage trägst du in BC ein.</span>
+        }
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        @if (context(a) && (r.status === 'requested' || r.status === 'supervisorApproved')) {
+          <button mat-button type="button" data-action="context" [attr.aria-expanded]="contextOpen().has(key(a))" (click)="toggleContext(a)">
+            {{ contextOpen().has(key(a)) ? 'Verbergen' : 'Wer fehlt noch?' }}
+          </button>
+        }
+        @if (stepOf(a) && !isAsking(a, 'reject') && !isAsking(a, 'skip')) {
+          <button mat-flat-button type="button" data-action="approve" [disabled]="busy()" (click)="approve(a)">{{ stepOf(a) === 'Supervisor' ? 'Freigeben' : 'Genehmigen' }}</button>
+          <button mat-stroked-button type="button" data-action="reject" [disabled]="busy()" (click)="askReject(a)">Ablehnen</button>
+        }
+      </div>
+    </div>
+    @if (isAsking(a, 'skip')) {
+      <wghn-confirm-bar confirmLabel="Ja, genehmigen" confirmAction="confirm-skip" cancelAction="cancel" [busy]="busy()" (confirmed)="approve(a)" (cancelled)="asking.set(null)">
+        Die Freigabe fehlt noch ({{ supervisorLabel(r) }}). Trotzdem endgültig genehmigen?
+      </wghn-confirm-bar>
+    }
+    @if (isAsking(a, 'reject')) {
+      <div class="mt-3 flex flex-wrap items-center gap-2">
+        <mat-form-field appearance="outline" subscriptSizing="dynamic" class="w-full sm:w-auto sm:flex-1">
+          <mat-label>Grund der Ablehnung</mat-label>
+          <input matInput data-testid="reason" maxlength="250" [value]="reason()" [disabled]="busy()" (input)="reason.set($any($event.target).value)" />
+        </mat-form-field>
+        <button mat-flat-button type="button" class="!bg-error !text-on-error" data-action="confirm-reject" [disabled]="busy() || !reason().trim()" (click)="reject(a)">Ja, ablehnen</button>
+        <button mat-stroked-button type="button" data-action="cancel" [disabled]="busy()" (click)="asking.set(null)">Abbrechen</button>
+      </div>
+    }
+    @if (contextOpen().has(key(a)) && context(a); as c) {
+      <div class="mt-3" data-testid="context">
+        <app-request-context [request]="c" />
+      </div>
+    }
+  </wghn-row-card>
+</ng-template>

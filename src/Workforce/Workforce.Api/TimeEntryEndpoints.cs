@@ -158,8 +158,14 @@ public static class TimeEntryEndpoints
             return Results.Problem(statusCode: StatusCodes.Status422UnprocessableEntity, title: "InvalidMonth");
         }
 
-        var personnelNumber = await db.EmployeeCards.AsNoTracking().Where(c => c.EmployeeId == employeeId).Select(c => c.PersonnelNumber).FirstOrDefaultAsync(ct);
-        if (personnelNumber is null)
+        // The copy from BC knows everybody; only people created here and not yet taken over by BC are found by their card alone.
+        var personnelNumber = await db.People.AsNoTracking().Where(p => p.EmployeeId == employeeId).Select(p => p.PersonnelNumber).FirstOrDefaultAsync(ct);
+        if (string.IsNullOrWhiteSpace(personnelNumber))
+        {
+            personnelNumber = await db.EmployeeCards.AsNoTracking().Where(c => c.EmployeeId == employeeId).Select(c => c.PersonnelNumber).FirstOrDefaultAsync(ct);
+        }
+
+        if (string.IsNullOrWhiteSpace(personnelNumber))
         {
             return Results.NotFound();
         }

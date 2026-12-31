@@ -1,12 +1,13 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { TeamAbsencesApi } from '../team-absences/team-absences.api';
 import { StoreUnavailability } from '../team-absences/team-absences-models';
-import { PendingApproval } from './approval-models';
+import { RequestedAbsence, VacationApproval } from './approval-models';
+import { StoreRegisterApi } from '../store-registers/store-register.api';
 import { ApprovalsApi } from './approvals.api';
 import { ApprovalsPage } from './approvals.page';
 import { RequestContext } from './request-context';
 
-const request: PendingApproval = { absenceId: 'a1', employeeId: 'me', employeeName: 'Erika Mustermann', from: '2026-12-24', to: '2026-12-28', storeId: 's1' };
+const request: RequestedAbsence = { employeeId: 'me', employeeName: 'Erika Mustermann', from: '2026-12-24', to: '2026-12-28', storeId: 's1' };
 
 const away = (id: string, name: string, from: string, to: string, kind: string | null = 'URLAUB'): StoreUnavailability => ({
   employeeName: name,
@@ -23,7 +24,7 @@ async function settle(fixture: ComponentFixture<unknown>): Promise<void> {
 describe('RequestContext', () => {
   let store: ReturnType<typeof vi.fn>;
 
-  async function create(req: PendingApproval = request): Promise<{ fixture: ComponentFixture<RequestContext>; root: HTMLElement }> {
+  async function create(req: RequestedAbsence = request): Promise<{ fixture: ComponentFixture<RequestContext>; root: HTMLElement }> {
     TestBed.configureTestingModule({ providers: [{ provide: TeamAbsencesApi, useValue: { store } }] });
     const fixture = TestBed.createComponent(RequestContext);
     fixture.componentRef.setInput('request', req);
@@ -74,13 +75,23 @@ describe('RequestContext', () => {
   });
 });
 
+const approval = (r: RequestedAbsence): VacationApproval => ({
+  request: { id: r.employeeId, requestedAt: 't', personnelNumber: '1', name: r.employeeName, flexible: false, status: 'supervisorApproved', from: r.from, to: r.to, days: 1 },
+  employeeId: r.employeeId,
+  storeId: r.storeId,
+  canDecideAsSupervisor: false,
+  canDecideAsHumanResources: true,
+  waiting: true,
+});
+
 describe('ApprovalsPage: Wer fehlt noch?', () => {
   it('opens and closes the context for a request, and offers it only when the store is known', async () => {
     const store = vi.fn().mockResolvedValue([]);
-    const other: PendingApproval = { absenceId: 'a2', employeeId: 'x', employeeName: 'Ohne Filiale', from: '2027-03-01', to: '2027-03-02' };
+    const other: RequestedAbsence = { employeeId: 'x', employeeName: 'Ohne Filiale', from: '2027-03-01', to: '2027-03-02' };
     TestBed.configureTestingModule({
       providers: [
-        { provide: ApprovalsApi, useValue: { pending: vi.fn().mockResolvedValue([request, other]), approve: vi.fn(), reject: vi.fn() } },
+        { provide: ApprovalsApi, useValue: { list: vi.fn().mockResolvedValue({ everybody: true, requests: [approval(request), approval(other)] }) } },
+        { provide: StoreRegisterApi, useValue: { codes: vi.fn().mockResolvedValue([]) } },
         { provide: TeamAbsencesApi, useValue: { store } },
       ],
     });

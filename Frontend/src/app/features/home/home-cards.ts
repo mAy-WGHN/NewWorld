@@ -90,10 +90,11 @@ export const HOME_CARDS: HomeCard[] = [
     icon: 'groups',
     extra: true,
     chips: [
-      { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve'] },
+      { label: 'Genehmigungen', path: '/approvals', requires: ['absence:approve', 'absence:approve-final'] },
       { label: 'Verwalten', path: '/manage', requires: MANAGE_REQUIRES },
       { label: 'Team-Abwesenheiten', path: '/team-absences', requires: ['absence:read-availability', 'absence:read-reason', 'absence:read-team-own'] },
       { label: 'Krankmeldungen und Arbeitsunfähigkeitsbescheinigungen', path: '/sick-notes', requires: ['certificate:read-status', 'certificate:review'] },
+      { label: 'Dienstplan', path: '/roster', requires: ['schedule:read', 'schedule:read-mixed'] },
       { label: 'Krankmeldungen im Team', path: '/team-sickness', requires: ['absence:read-sick-overview'] },
       { label: 'Mitarbeitende', path: '/employees', requires: ['employee:read', 'employee:decide-change', 'employee:create'] },
     ],

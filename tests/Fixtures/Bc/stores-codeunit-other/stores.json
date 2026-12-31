@@ -1,0 +1,39 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/GetStores"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/GetStores:GetStores\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Pattern": "*<storeGetType>1</storeGetType>*"
+      }
+    }
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><GetStores_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/GetStores\"><return_value>{&quot;Result&quot;:[]}</return_value></GetStores_Result></Soap:Body></Soap:Envelope>"
+  }
+}

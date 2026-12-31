@@ -1,7 +1,10 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { VacationRequest } from './approval-models';
 import { ApprovalsApi } from './approvals.api';
+
+const request = { id: 'a1', requestedAt: '2026-12-01T08:15:30.123Z' } as VacationRequest;
 
 describe('ApprovalsApi', () => {
   let api: ApprovalsApi;
@@ -15,28 +18,24 @@ describe('ApprovalsApi', () => {
 
   afterEach(() => http.verify());
 
-  it('loads the vacation requests that wait for the own decision', async () => {
-    const done = api.pending();
-    http.expectOne('/svc/workforce/api/approvals/pending').flush([{ absenceId: 'a1', employeeId: 'e1', employeeName: 'Erika Mustermann', from: '2026-12-21', to: '2026-12-31' }]);
+  it('loads the requests', async () => {
+    const done = api.list();
+    http.expectOne('/svc/workforce/api/vacation-approvals').flush({ everybody: true, requests: [] });
 
-    expect((await done)[0].employeeName).toBe('Erika Mustermann');
+    expect((await done).everybody).toBe(true);
   });
 
-  it('approves a request without a body', async () => {
-    const done = api.approve('a1');
-    const request = http.expectOne('/svc/workforce/api/absences/a1/approve');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toBeNull();
-    request.flush({ id: 'a1', status: 'Approved' });
-    await done;
-  });
+  it('approves without a reason and rejects with one, always with the time of the request', async () => {
+    const approved = api.decide(request, 'HumanResources', null);
+    const first = http.expectOne('/svc/workforce/api/vacation-approvals/a1/decision');
+    expect(first.request.body).toEqual({ requestedAt: request.requestedAt, step: 'HumanResources', approve: true, reason: null });
+    first.flush(null);
+    await approved;
 
-  it('rejects a request without a body', async () => {
-    const done = api.reject('a1');
-    const request = http.expectOne('/svc/workforce/api/absences/a1/reject');
-    expect(request.request.method).toBe('POST');
-    expect(request.request.body).toBeNull();
-    request.flush({ id: 'a1', status: 'Rejected' });
-    await done;
+    const rejected = api.decide(request, 'Supervisor', 'Inventur');
+    const second = http.expectOne('/svc/workforce/api/vacation-approvals/a1/decision');
+    expect(second.request.body).toEqual({ requestedAt: request.requestedAt, step: 'Supervisor', approve: false, reason: 'Inventur' });
+    second.flush(null);
+    await rejected;
   });
 });

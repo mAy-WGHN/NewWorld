@@ -1,4 +1,6 @@
+using Azure.Core;
 using BcIntegration.Core.TimeRegistration;
+using BcIntegration.Infrastructure.BusinessCentral;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace BcIntegration.Infrastructure.Tests;
@@ -72,6 +74,56 @@ public class BcTimeEntryTests
         await Source(bc).GetTimeEntriesAsync("1'0", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), CancellationToken.None);
 
         bc.Server.LogEntries.Single().RequestMessage!.Query!["$filter"].Single().ShouldBe("no eq '1''0'");
+    }
+
+    [Fact]
+    public async Task The_source_is_read_by_german_caption_too_and_times_may_have_fractions()
+    {
+        await using var bc = BcTestHost.Start("time-entries");
+
+        var entries = await Source(bc).GetTimeEntriesAsync("10044", new DateOnly(2026, 11, 1), new DateOnly(2026, 11, 30), CancellationToken.None);
+
+        entries!.Select(e => e.Source).ShouldBe(["Original", "Modified", "New"]);
+        entries![0].EntryTime.ShouldBe(new TimeOnly(8, 59, 53, 110));
+    }
+
+    [Fact]
+    public async Task With_an_own_root_the_extension_is_asked_there_with_the_soap_credential()
+    {
+        await using var fake = BcTestHost.Start("time-clock");
+        await using var bc = BcTestHost.Start(
+            "time-entries",
+            new Dictionary<string, string?>
+            {
+                ["Bc:SoapCredential"] = "Default", ["Bc:BaseUrl"] = fake.Server.Url + "/", ["Bc:CompanyId"] = "other",
+                ["Bc:ExtensionCompanyId"] = BcTestHost.CompanyId,
+            },
+            services =>
+            {
+                services.AddKeyedSingleton<TokenCredential>(BcClientServiceCollectionExtensions.SoapCredentialKey, new RealCredential());
+                services.AddOptions<BcClientOptions>().PostConfigure<ServerAddress>((o, a) => o.ExtensionBaseUrl = a.Url);
+                services.AddSingleton<ServerAddress>();
+            });
+        bc.Services.GetRequiredService<ServerAddress>().Url = new Uri(bc.Server.Url!);
+
+        (await Source(bc).GetTimeEntriesAsync("10042", new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 31), CancellationToken.None))!.Count.ShouldBe(3);
+
+        fake.Server.LogEntries.ShouldBeEmpty();
+        bc.Server.LogEntries.ShouldAllBe(e => e.RequestMessage!.Headers!["Authorization"].Single() == "Bearer real-token");
+    }
+
+    /// <summary>The address of the server is only known once it runs.</summary>
+    private sealed class ServerAddress
+    {
+        public Uri? Url { get; set; }
+    }
+
+    private sealed class RealCredential : TokenCredential
+    {
+        public override AccessToken GetToken(TokenRequestContext requestContext, CancellationToken cancellationToken) => new("real-token", DateTimeOffset.MaxValue);
+
+        public override ValueTask<AccessToken> GetTokenAsync(TokenRequestContext requestContext, CancellationToken cancellationToken) =>
+            ValueTask.FromResult(GetToken(requestContext, cancellationToken));
     }
 
     [Fact]

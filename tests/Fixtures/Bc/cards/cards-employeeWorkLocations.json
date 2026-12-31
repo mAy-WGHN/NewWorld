@@ -1,0 +1,49 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/employeeWorkLocations"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "55555555-0000-0000-0000-000000000001",
+          "workLocation": "MUS",
+          "employeeNo": "10042",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000002",
+          "workLocation": "HO",
+          "employeeNo": "10042",
+          "linkType": "Sekundär",
+          "primary": false,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000003",
+          "workLocation": "MUS",
+          "employeeNo": "10060",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

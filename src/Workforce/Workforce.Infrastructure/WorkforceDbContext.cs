@@ -33,6 +33,7 @@ public sealed class WorkforceDbContext(DbContextOptions<WorkforceDbContext> opti
     public DbSet<EntitlementChangeRecord> EntitlementChanges => Set<EntitlementChangeRecord>();
     public DbSet<PersonRecord> People => Set<PersonRecord>();
     public DbSet<TimeEntries.TimeClockPauseRecord> TimeClockPauses => Set<TimeEntries.TimeClockPauseRecord>();
+    public DbSet<Workforce.Core.Rosters.MixedRoster> MixedRosters => Set<Workforce.Core.Rosters.MixedRoster>();
     public DbSet<StoreRecord> Stores => Set<StoreRecord>();
     public DbSet<ApproverCopyRecord> ApproverCopies => Set<ApproverCopyRecord>();
     public DbSet<StoreSettingsRecord> StoreSettings => Set<StoreSettingsRecord>();
@@ -273,6 +274,22 @@ public sealed class WorkforceDbContext(DbContextOptions<WorkforceDbContext> opti
             b.ToTable("time_clock_pauses");
             b.HasKey(p => p.EmployeeId);
             b.Property(p => p.EmployeeId).ValueGeneratedNever();
+        });
+        modelBuilder.Entity<Workforce.Core.Rosters.MixedRoster>(b =>
+        {
+            b.ToTable("mixed_rosters");
+            b.HasKey(r => r.Id);
+            b.Property(r => r.Id).ValueGeneratedNever();
+            b.Property(r => r.Name).HasMaxLength(Workforce.Core.Rosters.MixedRoster.MaxNameLength);
+            b.Property(r => r.NameKey).HasMaxLength(Workforce.Core.Rosters.MixedRoster.MaxNameLength * 2);
+            b.HasIndex(r => r.NameKey).IsUnique();
+            b.HasMany(r => r.Members).WithOne().HasForeignKey(m => m.MixedRosterId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Workforce.Core.Rosters.MixedRosterMember>(b =>
+        {
+            b.ToTable("mixed_roster_members");
+            b.HasKey(m => new { m.MixedRosterId, m.EmployeeId });
+            b.HasIndex(m => m.EmployeeId);
         });
         modelBuilder.Entity<StoreSettingsRecord>(b =>
         {

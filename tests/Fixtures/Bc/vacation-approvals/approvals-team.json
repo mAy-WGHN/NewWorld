@@ -1,0 +1,40 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/WS/test-company/Codeunit/WGHNPortalVacation"
+        }
+      ]
+    },
+    "Methods": [
+      "POST"
+    ],
+    "Headers": [
+      {
+        "Name": "SOAPAction",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "\"urn:microsoft-dynamics-schemas/codeunit/WGHNPortalVacation:GetRequests\""
+          }
+        ]
+      }
+    ],
+    "Body": {
+      "Matcher": {
+        "Name": "WildcardMatcher",
+        "Pattern": "*<supervisorNo>10043</supervisorNo>*"
+      }
+    }
+  },
+  "Priority": 1,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "text/xml; charset=utf-8"
+    },
+    "Body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><Soap:Envelope xmlns:Soap=\"http://schemas.xmlsoap.org/soap/envelope/\"><Soap:Body><GetRequests_Result xmlns=\"urn:microsoft-dynamics-schemas/codeunit/WGHNPortalVacation\"><return_value>{&quot;success&quot;:true,&quot;requests&quot;:[{&quot;id&quot;:&quot;00000001-aaaa-4bbb-8ccc-000000000000&quot;,&quot;requestedAt&quot;:&quot;2026-12-01T08:15:30.123Z&quot;,&quot;employeeNo&quot;:&quot;10042&quot;,&quot;employeeName&quot;:&quot;Erika Mustermann&quot;,&quot;workLocation&quot;:&quot;F017&quot;,&quot;supervisorNo&quot;:&quot;10043&quot;,&quot;supervisorName&quot;:&quot;Max Filialleiter&quot;,&quot;flexible&quot;:false,&quot;status&quot;:&quot;requested&quot;,&quot;supervisorApprovedBy&quot;:&quot;&quot;,&quot;supervisorApprovedAt&quot;:&quot;&quot;,&quot;finalApprovedBy&quot;:&quot;&quot;,&quot;finalApprovedAt&quot;:&quot;&quot;,&quot;rejectedBy&quot;:&quot;&quot;,&quot;rejectedAt&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;Skiurlaub&quot;,&quot;from&quot;:&quot;2027-02-01&quot;,&quot;to&quot;:&quot;2027-02-05&quot;,&quot;days&quot;:5},{&quot;id&quot;:&quot;00000002-aaaa-4bbb-8ccc-000000000000&quot;,&quot;requestedAt&quot;:&quot;2026-12-02T08:15:30.123Z&quot;,&quot;employeeNo&quot;:&quot;10045&quot;,&quot;employeeName&quot;:&quot;Clara Drossel&quot;,&quot;workLocation&quot;:&quot;F017&quot;,&quot;supervisorNo&quot;:&quot;10043&quot;,&quot;supervisorName&quot;:&quot;Max Filialleiter&quot;,&quot;flexible&quot;:false,&quot;status&quot;:&quot;supervisorApproved&quot;,&quot;supervisorApprovedBy&quot;:&quot;Max Filialleiter&quot;,&quot;supervisorApprovedAt&quot;:&quot;&quot;,&quot;finalApprovedBy&quot;:&quot;&quot;,&quot;finalApprovedAt&quot;:&quot;&quot;,&quot;rejectedBy&quot;:&quot;&quot;,&quot;rejectedAt&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;&quot;,&quot;from&quot;:&quot;2027-03-08&quot;,&quot;to&quot;:&quot;2027-03-12&quot;,&quot;days&quot;:5},{&quot;id&quot;:&quot;00000004-aaaa-4bbb-8ccc-000000000000&quot;,&quot;requestedAt&quot;:&quot;2026-12-04T08:15:30.123Z&quot;,&quot;employeeNo&quot;:&quot;10042&quot;,&quot;employeeName&quot;:&quot;Erika Mustermann&quot;,&quot;workLocation&quot;:&quot;F017&quot;,&quot;supervisorNo&quot;:&quot;10043&quot;,&quot;supervisorName&quot;:&quot;Max Filialleiter&quot;,&quot;flexible&quot;:false,&quot;status&quot;:&quot;approved&quot;,&quot;supervisorApprovedBy&quot;:&quot;&quot;,&quot;supervisorApprovedAt&quot;:&quot;&quot;,&quot;finalApprovedBy&quot;:&quot;Ben Kollege&quot;,&quot;finalApprovedAt&quot;:&quot;&quot;,&quot;rejectedBy&quot;:&quot;&quot;,&quot;rejectedAt&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;&quot;,&quot;comment&quot;:&quot;&quot;,&quot;from&quot;:&quot;2026-12-07&quot;,&quot;to&quot;:&quot;2026-12-11&quot;,&quot;days&quot;:5},{&quot;id&quot;:&quot;00000005-aaaa-4bbb-8ccc-000000000000&quot;,&quot;requestedAt&quot;:&quot;2026-12-05T08:15:30.123Z&quot;,&quot;employeeNo&quot;:&quot;10045&quot;,&quot;employeeName&quot;:&quot;Clara Drossel&quot;,&quot;workLocation&quot;:&quot;F017&quot;,&quot;supervisorNo&quot;:&quot;10043&quot;,&quot;supervisorName&quot;:&quot;Max Filialleiter&quot;,&quot;flexible&quot;:false,&quot;status&quot;:&quot;rejected&quot;,&quot;supervisorApprovedBy&quot;:&quot;&quot;,&quot;supervisorApprovedAt&quot;:&quot;&quot;,&quot;finalApprovedBy&quot;:&quot;&quot;,&quot;finalApprovedAt&quot;:&quot;&quot;,&quot;rejectedBy&quot;:&quot;Max Filialleiter&quot;,&quot;rejectedAt&quot;:&quot;&quot;,&quot;rejectionReason&quot;:&quot;Weihnachtsgeschäft&quot;,&quot;comment&quot;:&quot;&quot;,&quot;from&quot;:&quot;2026-12-21&quot;,&quot;to&quot;:&quot;2026-12-23&quot;,&quot;days&quot;:3}]}</return_value></GetRequests_Result></Soap:Body></Soap:Envelope>"
+  }
+}

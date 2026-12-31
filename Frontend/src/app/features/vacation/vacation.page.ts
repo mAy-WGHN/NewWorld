@@ -16,7 +16,7 @@ const STATUS: Record<BcRequest['status'], string> = {
 };
 
 /**
- * "Mein Urlaub": account and requests come from BC (the same as in the HR tool), a request is filed there. Approving stays in the HR tool;
+ * "Mein Urlaub": account and requests come from BC (the same as in the HR tool), a request is filed there. Approving: "Genehmigungen";
  * BC offers no withdrawal here.
  */
 @Component({

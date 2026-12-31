@@ -18,7 +18,7 @@ const request = (over: Partial<ChangeRequest> = {}): ChangeRequest => ({
 });
 
 describe('EmployeesPage', () => {
-  let api: Record<'changeRequests' | 'approve' | 'reject' | 'list' | 'create' | 'card' | 'search', ReturnType<typeof vi.fn>>;
+  let api: Record<'changeRequests' | 'approve' | 'reject' | 'list' | 'create' | 'card' | 'bcCard' | 'search', ReturnType<typeof vi.fn>>;
   let locations: { list: ReturnType<typeof vi.fn> };
   const privileges = signal(grant('employee:decide-change', 'employee:create', 'employee:read'));
   let fixture: ComponentFixture<EmployeesPage>;
@@ -73,6 +73,7 @@ describe('EmployeesPage', () => {
       ]),
       create: vi.fn().mockResolvedValue({ employeeId: '123e4567-e89b-12d3-a456-426614174001', personnelNumber: '15302' }),
       card: vi.fn(),
+      bcCard: vi.fn().mockRejectedValue(problem('UnknownPerson', 404)),
       search: vi.fn().mockResolvedValue([]),
     };
     locations = { list: vi.fn().mockResolvedValue([{ id: 's1', name: 'Augsburg', storeCode: '101', archived: false }, { id: 's2', name: 'Alt', storeCode: '102', archived: true }]) };
@@ -321,6 +322,44 @@ describe('EmployeesPage', () => {
       await click('[data-testid="person-result"]');
 
       expect(q('[data-testid="card-error"]')!.textContent).toContain('keine Karte');
+    });
+
+    const bcCard = {
+      personnelNumber: '1234', firstName: 'Erika', lastName: 'Mustermann', active: true, jobTitle: 'Verkauf', businessEmail: null, workArrangement: 'VOLLZEIT', workRole: null,
+      region: { code: 'SUED', name: 'Region Süd' }, mainWorkLocation: { code: 'MUS', name: null }, otherWorkLocations: [], entryDate: '2024-01-01', exitDate: null, miniJob: true, webTimeEntryAllowed: true,
+      supervisorNumber: '10043', supervisorName: null, private: null, cashier: { staffId: 'K42', receiptName: 'Erika', permissionGroup: null, blocked: true, stores: [{ storeNumber: 'F017', name: 'Musterstadt', permissionGroup: null }] },
+    };
+
+    async function openFirst(): Promise<string> {
+      api['search'].mockResolvedValue([{ employeeId: PERSON_ID, name: 'Erika Mustermann', personnelNumber: '1234', exitDate: null }]);
+      await create();
+      await type('#card-search', 'erika');
+      await click('[data-action="search"]');
+      await click('[data-testid="person-result"]');
+      return q('[data-testid="bc-card"]')?.textContent?.replace(/\s+/g, ' ') ?? '';
+    }
+
+    it('shows the card of Business Central for a person without a card in the portal, without private data if they are missing', async () => {
+      api['card'].mockRejectedValue(problem('NotFound', 404));
+      api['bcCard'].mockResolvedValue(bcCard);
+
+      const text = await openFirst();
+
+      expect(q('[data-testid="card-error"]')).toBeNull();
+      expect(text).toContain('Region Süd (SUED)');
+      expect(text).toContain('VOLLZEIT, Minijob');
+      expect(text).toContain('01.01.2024');
+      expect(text).toContain('Musterstadt (F017)');
+      expect(text).not.toContain('Private Angaben');
+      expect(text).not.toContain('Position null');
+    });
+
+    it('does not claim that there is no card when Business Central could not be asked', async () => {
+      api['card'].mockRejectedValue(problem('NotFound', 404));
+      api['bcCard'].mockRejectedValue(problem('BcUnavailable', 503));
+
+      expect(await openFirst()).toBe('');
+      expect(q('[data-testid="card-error"]')!.textContent).toContain('nicht geladen');
     });
   });
 });

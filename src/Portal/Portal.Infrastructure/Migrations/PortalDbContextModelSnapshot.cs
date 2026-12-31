@@ -3006,6 +3006,28 @@ namespace Portal.Infrastructure.Migrations
                     b.ToTable("store_key_transfers", "portal");
                 });
 
+            modelBuilder.Entity("Portal.Infrastructure.StoreRegisters.StoreCodeRecord", b =>
+                {
+                    b.Property<Guid>("StoreId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("store_id");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("code");
+
+                    b.HasKey("StoreId")
+                        .HasName("pk_store_codes");
+
+                    b.HasIndex("Code")
+                        .IsUnique()
+                        .HasDatabaseName("ix_store_codes_code");
+
+                    b.ToTable("store_codes", "portal");
+                });
+
             modelBuilder.Entity("Portal.Infrastructure.Trainings.TrainingAssignmentRecord", b =>
                 {
                     b.Property<Guid>("Id")

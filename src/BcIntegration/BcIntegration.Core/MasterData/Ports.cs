@@ -5,6 +5,12 @@ public enum MasterDataEntity
     Unknown = 0,
     Employee = 1,
     Store = 2,
+
+    /// <summary>Employees from the cards of the extension: own watermark, so switching the source starts with a complete load.</summary>
+    EmployeeCard = 3,
+
+    /// <summary>When cards and lists were last read completely.</summary>
+    CardFullLoad = 4,
 }
 
 /// <summary>Progress of the change detection per entity type.</summary>
@@ -30,6 +36,12 @@ public interface IMasterDataStore
 {
     /// <summary>The system-wide internal ID for a BC record; issued on first sight.</summary>
     Task<Guid> GetOrCreateInternalIdAsync(MasterDataEntity entity, Guid bcSystemId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The internal ID of an employee record. If BC delivers a known person (same number <b>and</b> name) under a new record ID, the person keeps the
+    /// internal ID. <c>null</c>: the number belongs to somebody with another name; the record must be skipped, or it would inherit their rights.
+    /// </summary>
+    Task<Guid?> ResolveEmployeeIdAsync(Guid bcSystemId, string personnelNumber, string name, CancellationToken cancellationToken);
 
     Task<EmployeeState?> GetEmployeeAsync(Guid employeeId, CancellationToken cancellationToken);
 

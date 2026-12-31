@@ -796,6 +796,53 @@ namespace Workforce.Infrastructure.Migrations
                     b.ToTable("reference_entries", "workforce");
                 });
 
+            modelBuilder.Entity("Workforce.Core.Rosters.MixedRoster", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)")
+                        .HasColumnName("name");
+
+                    b.Property<string>("NameKey")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("character varying(120)")
+                        .HasColumnName("name_key");
+
+                    b.HasKey("Id")
+                        .HasName("pk_mixed_rosters");
+
+                    b.HasIndex("NameKey")
+                        .IsUnique()
+                        .HasDatabaseName("ix_mixed_rosters_name_key");
+
+                    b.ToTable("mixed_rosters", "workforce");
+                });
+
+            modelBuilder.Entity("Workforce.Core.Rosters.MixedRosterMember", b =>
+                {
+                    b.Property<Guid>("MixedRosterId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("mixed_roster_id");
+
+                    b.Property<Guid>("EmployeeId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("employee_id");
+
+                    b.HasKey("MixedRosterId", "EmployeeId")
+                        .HasName("pk_mixed_roster_members");
+
+                    b.HasIndex("EmployeeId")
+                        .HasDatabaseName("ix_mixed_roster_members_employee_id");
+
+                    b.ToTable("mixed_roster_members", "workforce");
+                });
+
             modelBuilder.Entity("Workforce.Core.Unavailability.UnavailabilityEntry", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1759,9 +1806,24 @@ namespace Workforce.Infrastructure.Migrations
                         .HasConstraintName("fk_approval_steps_approval_requests_approval_request_id");
                 });
 
+            modelBuilder.Entity("Workforce.Core.Rosters.MixedRosterMember", b =>
+                {
+                    b.HasOne("Workforce.Core.Rosters.MixedRoster", null)
+                        .WithMany("Members")
+                        .HasForeignKey("MixedRosterId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_mixed_roster_members_mixed_rosters_mixed_roster_id");
+                });
+
             modelBuilder.Entity("Shared.Approvals.ApprovalRequest", b =>
                 {
                     b.Navigation("Steps");
+                });
+
+            modelBuilder.Entity("Workforce.Core.Rosters.MixedRoster", b =>
+                {
+                    b.Navigation("Members");
                 });
 #pragma warning restore 612, 618
         }

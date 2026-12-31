@@ -24,6 +24,31 @@ public sealed class EfMasterDataStore(BcIntegrationDbContext db, TimeProvider ti
         return mapping.InternalId;
     }
 
+    public async Task<Guid?> ResolveEmployeeIdAsync(Guid bcSystemId, string personnelNumber, string name, CancellationToken cancellationToken)
+    {
+        var entity = nameof(MasterDataEntity.Employee);
+        if (await db.IdMappings.FindAsync([entity, bcSystemId], cancellationToken) is { } mapping)
+        {
+            return mapping.InternalId;
+        }
+
+        var holder = db.EmployeeStates.Local.FirstOrDefault(e => e.PersonnelNumber == personnelNumber)
+            ?? await db.EmployeeStates.FirstOrDefaultAsync(e => e.PersonnelNumber == personnelNumber, cancellationToken);
+        if (holder is null)
+        {
+            return await GetOrCreateInternalIdAsync(MasterDataEntity.Employee, bcSystemId, cancellationToken);
+        }
+
+        if (!BcText.Same(holder.Name, name))
+        {
+            return null;
+        }
+
+        db.IdMappings.RemoveRange(await db.IdMappings.Where(m => m.EntityType == entity && m.InternalId == holder.EmployeeId).ToListAsync(cancellationToken));
+        db.IdMappings.Add(new IdMapping { EntityType = entity, BcSystemId = bcSystemId, InternalId = holder.EmployeeId, CreatedAt = time.GetUtcNow() });
+        return holder.EmployeeId;
+    }
+
     public async Task<EmployeeState?> GetEmployeeAsync(Guid employeeId, CancellationToken cancellationToken) =>
         await db.EmployeeStates.FindAsync([employeeId], cancellationToken) is { } r
             ? new EmployeeState(r.PersonnelNumber, r.Name, r.HomeStoreId, r.Position, r.EmploymentType, r.ContractedHoursPerWeek, r.EntryDate, r.ExitDate)
@@ -56,6 +81,7 @@ public sealed class EfMasterDataStore(BcIntegrationDbContext db, TimeProvider ti
         if (await db.EmployeeStates.FindAsync([employeeId], cancellationToken) is { } record)
         {
             db.EmployeeStates.Remove(record);
+            db.BcRecords.RemoveRange(await db.BcRecords.Where(r => r.PersonnelNumber == record.PersonnelNumber).ToListAsync(cancellationToken));
         }
 
         if (!await IsErasedAsync(employeeId, cancellationToken))

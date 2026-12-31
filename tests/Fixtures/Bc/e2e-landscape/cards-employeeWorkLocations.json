@@ -1,0 +1,89 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/employeeWorkLocations"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "55555555-0000-0000-0000-000000000001",
+          "workLocation": "HO",
+          "employeeNo": "10099",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000002",
+          "workLocation": "MUS",
+          "employeeNo": "10043",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000003",
+          "workLocation": "MUS",
+          "employeeNo": "10042",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000004",
+          "workLocation": "MUS",
+          "employeeNo": "10044",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000005",
+          "workLocation": "MUS",
+          "employeeNo": "10045",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000006",
+          "workLocation": "MUS",
+          "employeeNo": "10046",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000007",
+          "workLocation": "HO",
+          "employeeNo": "10051",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "55555555-0000-0000-0000-000000000008",
+          "workLocation": "HO",
+          "employeeNo": "10052",
+          "linkType": "Primär",
+          "primary": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

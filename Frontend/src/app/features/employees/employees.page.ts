@@ -7,6 +7,7 @@ import { formatDateTime } from '../notifications/notification-models';
 import { LocationsApi } from '../report-issue/locations.api';
 import { Location } from '../report-issue/report-issue-models';
 import {
+  BcCard,
   ChangeRequest,
   CreatedEmployee,
   EmployeeCard,
@@ -17,6 +18,7 @@ import {
   ListKey,
   ReferenceEntry,
   TextKey,
+  bcCardSections,
   cardStateLabel,
   changedFields,
   emptyForm,
@@ -124,6 +126,14 @@ export class EmployeesPage {
   protected readonly results = signal<EmployeeSummary[] | null>(null);
   protected readonly cardId = signal('');
   protected readonly card = signal<EmployeeCard | null>(null);
+  /** The same person as Business Central leads them; most people only have this one. */
+  protected readonly bcCard = signal<BcCard | null>(null);
+  protected readonly bcSections = computed(() => {
+    const card = this.bcCard();
+    return card ? bcCardSections(card) : [];
+  });
+  /** Set when the portal has a card but Business Central could not be asked. */
+  protected readonly bcNotice = signal<string | null>(null);
   protected readonly cardError = signal<string | null>(null);
 
   protected readonly formatDate = formatDate;
@@ -264,7 +274,7 @@ export class EmployeesPage {
 
   /** Searches people in reach by name or personnel number (the service needs two characters at least and only returns people the person may see). */
   protected async search(): Promise<void> {
-    this.card.set(null);
+    this.clearCard();
     this.results.set(null);
     const text = this.searchText().trim();
     if (text.replace(/\s+/g, '').length < 2) {
@@ -287,20 +297,37 @@ export class EmployeesPage {
     await this.loadCard();
   }
 
-  protected async loadCard(): Promise<void> {
+  private clearCard(): void {
     this.card.set(null);
+    this.bcCard.set(null);
+    this.bcNotice.set(null);
+  }
+
+  protected async loadCard(): Promise<void> {
+    this.clearCard();
     if (!isGuid(this.cardId())) {
       this.cardError.set('Bitte eine Person aus der Suche auswählen.');
       return;
     }
     this.busy.set(true);
-    try {
-      this.card.set(await this.api.card(this.cardId().trim()));
+    const id = this.cardId().trim();
+    const [own, bc] = await Promise.allSettled([this.api.card(id), this.api.bcCard(id)]);
+    this.busy.set(false);
+    if (own.status === 'fulfilled') {
+      this.card.set(own.value);
+    }
+    if (bc.status === 'fulfilled') {
+      this.bcCard.set(bc.value);
+    }
+    // One of the two is enough; "no card" is only true if both services say so.
+    const failures = [own, bc].filter((r): r is PromiseRejectedResult => r.status === 'rejected').map((r) => (r.reason instanceof HttpErrorResponse ? r.reason.status : 0));
+    if (failures.length < 2) {
       this.cardError.set(null);
-    } catch (e) {
-      this.cardError.set(e instanceof HttpErrorResponse && e.status === 404 ? 'Zu dieser Person gibt es keine Karte.' : e instanceof HttpErrorResponse && e.status === 403 ? 'Das darfst du nicht.' : 'Die Karte konnte nicht geladen werden.');
-    } finally {
-      this.busy.set(false);
+      if (bc.status === 'rejected' && failures[0] !== 404) {
+        this.bcNotice.set('Die Angaben aus Business Central konnten nicht geladen werden.');
+      }
+    } else {
+      this.cardError.set(failures.includes(403) ? 'Das darfst du nicht.' : failures.every((s) => s === 404) ? 'Zu dieser Person gibt es keine Karte.' : 'Die Karte konnte nicht geladen werden.');
     }
   }
 

@@ -1,0 +1,32 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/workRegions"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "11111111-0000-0000-0000-000000000001",
+          "code": "SUED",
+          "description": "Region Süd",
+          "vacationThreshold": 20,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

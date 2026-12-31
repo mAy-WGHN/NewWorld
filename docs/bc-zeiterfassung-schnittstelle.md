@@ -38,7 +38,7 @@ Im HR-Tool gibt es **keine Krankmeldung**.
 
 ## Stempelungen für die Monatsübersicht (seit 2026-12-18)
 
-Anders als die obigen SOAP-Funktionen liest BC Integration die Stempelungen über die **API-Seiten der Erweiterung „WGHN Inventur API“** (Repo `WGHN-Inventur-API`, Seiten 50402 `timeEntries` und 50403 `staffEmployees`, Entra-Konto statt PIN): `GET /internal/employees/{personnelNumber}/time-entries?month=yyyy-MM` (Service Role `BcIntegration.TimeEntries.Read`). Die Personalnummer wird über `staffEmployees` auf die Nummer abgebildet, unter der gestempelt wurde (`timeEntryId`, sonst die Personalnummer). Geliefert werden die **rohen** Stempelungen ohne Testbuchungen; die Pausen- und Korrekturregeln der HR-Monatsprüfung (WGHN Tabellen 50804/50805) sind darin nicht enthalten. Offen: der Aufrufer in Workforce mit Recht und Datenschutzstufe (Zeiten sind Klasse 2), und die Oberfläche.
+Anders als die obigen SOAP-Funktionen liest BC Integration die Stempelungen über die **API-Seiten der Erweiterung „WGHN Inventur API“** (Repo `WGHN-Inventur-API`, Seiten 50402 `timeEntries` und 50403 `staffEmployees`, Entra-Konto statt PIN): `GET /internal/employees/{personnelNumber}/time-entries?month=yyyy-MM` (Service Role `BcIntegration.TimeEntries.Read`). Die Personalnummer wird über `staffEmployees` auf die Nummer abgebildet, unter der gestempelt wurde (`timeEntryId`, sonst die Personalnummer). Geliefert werden die **rohen** Stempelungen ohne Testbuchungen; die Pausen- und Korrekturregeln der HR-Monatsprüfung (WGHN Tabellen 50804/50805) sind darin nicht enthalten. Workforce reicht sie über `/api/me/time-entries` (Recht `time:read-own`) und `/api/employees/{id}/time-entries` (`time:read`) weiter (Klasse 2, nichts wird gespeichert); die Personalnummer kommt aus der Personenkopie, nur bei hier angelegten Personen ersatzweise aus der Mitarbeiterkarte. Die Quelle einer Stempelung (`entryStatus`) kommt im echten BC als deutsche Beschriftung (`Stempelung`, `Bearbeitet`, `Manuell`), BC Integration übersetzt sie in `Original`, `Modified`, `New`.
 
 ## Stempeluhr (seit 2026-12-28)
 
@@ -46,9 +46,11 @@ Gebaut: `GetStatus`, `GetTimeEntries`, `RegisterTime`, `AddComment` über BC Int
 
 Damit beantwortet: **F1** – die PIN wird nur geprüft, wenn sie nicht leer ist; wir schicken `password` leer. **F2** – BC prüft keine Berechtigung; die Endpunkte lassen nur die eigene Personalnummer zu. Folge: Das BC-Konto von BC Integration darf für jede Person stempeln und gehört entsprechend geschützt.
 
-**Monatsübersicht (bezahlte Stunden):** neuer SOAP-Webdienst `WGHNPortalTime`, Funktion `GetMonthPay(employeeNo, monthDate)` (Codeunit 50405 im Repo `WGHN-Inventur-API`, ruft `CalcEmployeePeriod` der Monatsprüfung nur rechnend auf), über `GET /internal/employees/{Nr}/month-pay?month=` und `/api/me/time-month` (Recht `time:read-own`) zur Seite „Meine Zeiterfassung“. Das Portal rechnet nichts selbst. Die Erweiterung „WGHN Inventur API“ (Version 1.3.0.0) muss dafür veröffentlicht werden und die App-Registrierung des Portals braucht den Berechtigungssatz „WGHN INV API PORTAL“.
+**Monatsübersicht (bezahlte Stunden):** neuer SOAP-Webdienst `WGHNPortalTime`, Funktion `GetMonthPay(employeeNo, monthDate)` (Codeunit 50405 im Repo `WGHN-Inventur-API`, ruft `CalcEmployeePeriod` der Monatsprüfung nur rechnend auf), über `GET /internal/employees/{Nr}/month-pay?month=` und `/api/me/time-month` (Recht `time:read-own`) zur Seite „Meine Zeiterfassung“. Das Portal rechnet an den bezahlten Stunden nichts selbst, es zählt sie nur zusammen (Arbeit, Fahrt, Pause, Abwesenheit, Gesamt). Seit 2026-12-31 stehen die Tage nach Kalenderwochen mit einem Zeitstrahl der Stempelungen auf der Seite (aufklappbar mit Zeiten, Filiale, Herkunft und gestempelter Zeit ohne Fahrten); Tage mit Auffälligkeit und Tage, an denen trotz Abwesenheit gestempelt wurde, sind oben gesammelt. Fallen die Stempelungen aus, bleiben die Stunden sichtbar. Die Erweiterung „WGHN Inventur API“ (Version 1.3.0.0) muss dafür veröffentlicht werden und die App-Registrierung des Portals braucht den Berechtigungssatz „WGHN INV API PORTAL“.
 
-**Mein Urlaub:** `GetVacationBalance`, `GetMyVacationRequests` und `RequestVacation` sind angebunden (`/internal/employees/{Nr}/vacation`, `/api/me/bc-vacation`, CLAUDE.md Entscheidung 72). Genehmigt wird im HR-Tool.
+**Mein Urlaub:** `GetVacationBalance`, `GetMyVacationRequests` und `RequestVacation` sind angebunden (`/internal/employees/{Nr}/vacation`, `/api/me/bc-vacation`, CLAUDE.md Entscheidung 72).
+
+**Genehmigen:** eigener Webdienst `WGHNPortalVacation` der Erweiterung „WGHN Inventur API“ ab 1.4.0.0 mit `GetRequests`, `DecideAsSupervisor` und `DecideAsHR` (`/internal/vacation-approvals`, `/internal/employees/{Nr}/team-vacation-approvals`, `/internal/employees/{Nr}/vacation-decisions`, `/api/vacation-approvals`; Entscheidung 76). Noch nie gegen echtes BC gelaufen.
 
 Grenzen: BC hat keinen Pausenzustand (Pause Start schließt die Buchung; Workforce merkt sich den Pausenstart in `time_clock_pauses`, eine anderswo begonnene Pause erscheint als abgemeldet); `RegisterTime` verlangt „Allow Web Time Entry“ und einen für die Zeiterfassung aktiven Arbeitsplatz; ein Kommentar braucht eine Buchung des Tages.
 
@@ -56,10 +58,10 @@ Grenzen: BC hat keinen Pausenzustand (Pause Start schließt die Buchung; Workfor
 
 - **F1 – PIN bei jedem Aufruf?** Falls ja, bräuchte BC Integration pro Person eine PIN-freie Funktion oder ein technisches Konto; wir speichern die PIN bewusst nicht im Klartext. Die wichtigste Frage für alles Weitere.
 - **F2 – Berechtigungsprüfung in BC:** Darf man mit fremder `employeeNo` fremde Daten abfragen? Mit einem Dienstkonto wäre die ACL in Access die einzige Schranke.
-- **F3 – Zwei Genehmigungsstufen:** Wer gibt die Endfreigabe, wer die Vorgesetztenstufe? Was bedeutet `flexible`?
-- **F4 – Krankmeldung:** Funktion oder Tabelle für Krank, mit oder ohne AU-Kennzeichen, mit Ende?
-- **F5 – Mitarbeiterstammdaten:** Quelle der Karte (Hauptfiliale, Funktion, Eintritt/Austritt, Sollstunden), Änderungszeitstempel?
-- **F6 – Stornierung:** Es gibt keine Funktion zum Zurückziehen eines Antrags.
+- **F3 – Zwei Genehmigungsstufen:** beantwortet (2026-12-31): erst der direkte Vorgesetzte (`Supervisor No.` der Mitarbeiterkarte in BC), dann die Personalabteilung. Die Personalabteilung sieht jeden Antrag in jedem Stand und darf auch **ohne** Freigabe des Vorgesetzten genehmigen. Die vorhandenen Funktionen in BC können das nicht (die Endfreigabe verlangt den Stand `Supervisor Approved` und ist kein Webdienst), deshalb der eigene Webdienst `WGHNPortalVacation`. `flexible`: flexible Arbeitszeit, die Anzahl der Urlaubstage trägt die Personalabteilung in BC ein.
+- **F4 – Krankmeldung:** entfällt (2026-12-31): Krankmeldungen bleiben im Portal und werden höchstens im Dienstplan festgehalten, nicht nach BC geschrieben. Der gebaute Weg `SyncAbsenceToBc` ist davon noch nicht berührt.
+- **F5 – Mitarbeiterstammdaten:** Quelle gefunden (2026-12-31): Erweiterung „WGHN Inventur API“ ab 1.4.0.0 mit `employeeCards`, `employeeWorkLocations` (Hauptarbeitsort = `linkType` Primary), `workLocations` (Kürzel → Filialnummer und Region), `workRegions`, `cashierCards`, `cashierStores` und für Dienstpläne `rosterEntries`, `rosterPlans`, `workRoles`, `workShifts` (alle mit `lastModifiedDateTime`, ohne PIN, Lohn und Umsätze). **Im Portal angebunden** (Entscheidung 77, `Bc:EmployeesFromCards`, Standard aus), noch nie gegen echtes BC gelaufen; geprüft werden die Seiten mit `scripts/Test-PortalData.ps1` der Erweiterung. Offen: Sollstunden.
+- **F6 – Stornierung:** zurückgestellt (2026-12-31), Zurückziehen wird vorerst nicht gebraucht (BC hat dafür keine Funktion).
 - **F7 – Schwellenwerte:** harte Sperre oder nur Ampel?
 
 ## Entscheidungen für dich
@@ -74,4 +76,4 @@ Alles, was Klasse 2 ist, braucht ein eigenes, einzeln vergebbares Recht, standar
 
 ## Nächster Schritt
 
-F1, F2 und F3 mit den BC-Verantwortlichen klären, dann D1 bis D3 entscheiden; erst danach den BC-Teil von Workforce (Urlaub, Konto, Dienstplan) bauen.
+F1 und F2 mit den BC-Verantwortlichen klären, dann D1 bis D3 entscheiden; erst danach den BC-Teil von Workforce (Urlaub, Konto, Dienstplan) bauen.

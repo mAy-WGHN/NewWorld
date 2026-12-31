@@ -3,6 +3,7 @@ using BcIntegration.Core.Login;
 using System.Globalization;
 using System.Text.RegularExpressions;
 using BcIntegration.Core.MasterData;
+using BcIntegration.Core.Roster;
 using BcIntegration.Core.TimeRegistration;
 using BcIntegration.Core.Vacation;
 using Shared.Authorization;
@@ -66,6 +67,8 @@ public static partial class InternalEndpoints
 
         MapPayMonth(group);
         MapOwnVacation(group);
+        MapVacationApprovals(group);
+        MapCardsAndRoster(group);
 
         // Vacation accounts (all vacation years) of one person, read live from BC. BC leads these data. 404: unknown personnel number.
         group.MapGet("/employees/{personnelNumber}/vacation-accounts", async (string personnelNumber, IBcVacationSource source, CancellationToken cancellationToken) =>
@@ -163,11 +166,64 @@ public static partial class InternalEndpoints
             .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationUse));
     }
 
+    // Both approval steps. The supervisor is checked by BC, "belongs to HR" by Workforce. 404/409 with a title: refused; 503: outcome unclear.
+    private static void MapVacationApprovals(RouteGroupBuilder group)
+    {
+        group.MapGet("/vacation-approvals", async (DateOnly from, IBcVacationApprovals approvals, CancellationToken cancellationToken) =>
+                Results.Ok(await approvals.GetRequestsAsync(null, from, cancellationToken)))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationApprove));
+
+        group.MapGet("/employees/{personnelNumber}/team-vacation-approvals", async (string personnelNumber, DateOnly from, IBcVacationApprovals approvals, CancellationToken cancellationToken) =>
+                await CallClock(personnelNumber, async () => Results.Ok(await approvals.GetRequestsAsync(personnelNumber, from, cancellationToken))))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationApprove));
+
+        group.MapPost("/employees/{personnelNumber}/vacation-decisions", async (string personnelNumber, VacationDecisionRequest request, IBcVacationApprovals approvals, CancellationToken cancellationToken) =>
+                !Enum.TryParse<BcApprovalStep>(request.Step, out var step) || step is BcApprovalStep.Unknown || !Enum.IsDefined(step)
+                    || request.RequestId == Guid.Empty || request.RequestedAt is not { Length: > 0 and <= MaxRequestedAtLength }
+                    || request.Reason?.Length > MaxCommentLength || (!request.Approve && string.IsNullOrWhiteSpace(request.Reason))
+                    ? Invalid()
+                    : await CallClock(personnelNumber, async () =>
+                        await approvals.DecideAsync(
+                            new BcVacationDecision(request.RequestId, request.RequestedAt, personnelNumber, step, request.Approve, request.Approve ? null : request.Reason!.Trim()),
+                            cancellationToken) is { } refusal ? Refused(refusal) : Results.NoContent()))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.VacationApprove));
+    }
+
+    // The card comes from the kept copy, the roster live from BC. 404 with a title: no card for the number, no work location for the store.
+    private static void MapCardsAndRoster(RouteGroupBuilder group)
+    {
+        group.MapGet("/employees/{personnelNumber}/card", async (string personnelNumber, BcCardReader cards, CancellationToken cancellationToken) =>
+                await CallClock(personnelNumber, async () => await cards.GetAsync(personnelNumber, cancellationToken) is { } card ? Results.Ok(card) : Missing("UnknownPerson")))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.CardsRead));
+
+        group.MapGet("/stores/{storeNumber}/roster", async (string storeNumber, DateOnly from, DateOnly to, BcRosterReader roster, CancellationToken cancellationToken) =>
+                !PersonnelNumberPattern().IsMatch(storeNumber) || to < from || to.DayNumber - from.DayNumber >= MaxRosterDays
+                    ? Invalid()
+                    : await roster.GetAsync(storeNumber, from, to, cancellationToken) is { } entries ? Results.Ok(entries) : Missing("UnknownStore"))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.RosterRead));
+
+        // A search with a body, so the personnel numbers are in no address.
+        group.MapPost("/roster/people", async (PeopleRosterRequest request, BcRosterReader roster, CancellationToken cancellationToken) =>
+                request.PersonnelNumbers is not { Count: > 0 and <= MaxRosterPeople } numbers || !numbers.All(n => n is not null && PersonnelNumberPattern().IsMatch(n))
+                    || request.To < request.From || request.To.DayNumber - request.From.DayNumber >= MaxRosterDays
+                    ? Invalid()
+                    : Results.Ok(await roster.GetForPeopleAsync(numbers, request.From, request.To, cancellationToken)))
+            .RequireAuthorization(AppPolicies.ServiceRole(BcIntegrationRoles.RosterRead));
+    }
+
+    private const int MaxRosterPeople = 100;
+
+    private const int MaxRosterDays = 42;
+
+    private static IResult Missing(string title) => Results.Problem(statusCode: StatusCodes.Status404NotFound, title: title);
+
+    private const int MaxRequestedAtLength = 50;
+
     /// <summary>BC walks through the period day by day.</summary>
     private const int MaxVacationDays = 366;
 
     private static IResult Refused(BcVacationRefusal refusal) => Results.Problem(
-        statusCode: refusal == BcVacationRefusal.UnknownPerson ? StatusCodes.Status404NotFound : StatusCodes.Status409Conflict,
+        statusCode: refusal is BcVacationRefusal.UnknownPerson or BcVacationRefusal.NotFound ? StatusCodes.Status404NotFound : StatusCodes.Status409Conflict,
         title: refusal.ToString());
 
     private static IResult Refused(BcClockRejection rejection) => Results.Problem(
@@ -185,9 +241,13 @@ public static partial class InternalEndpoints
     }
 }
 
+public sealed record PeopleRosterRequest(IReadOnlyList<string>? PersonnelNumbers, DateOnly From, DateOnly To);
+
 public sealed record StampRequest(string Direction);
 
 public sealed record VacationPeriod(DateOnly From, DateOnly To);
+
+public sealed record VacationDecisionRequest(Guid RequestId, string RequestedAt, string Step, bool Approve, string? Reason);
 
 public sealed record TimeCommentRequest(string Comment);
 

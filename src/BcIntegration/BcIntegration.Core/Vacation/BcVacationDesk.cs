@@ -16,9 +16,14 @@ public enum BcVacationRefusal
     NoWorkdays = 3,
     InvalidPeriod = 4,
     Refused = 5,
+    NotFound = 6,
+    NotResponsible = 7,
+    OwnRequest = 8,
+    AlreadyDecided = 9,
+    ReasonRequired = 10,
 }
 
-/// <summary>The vacation functions of BC that the HR tool uses: BC keeps the account and the requests, approving stays in the HR tool.</summary>
+/// <summary>The vacation functions of BC that the HR tool uses: BC keeps the account and the requests; for approving see <see cref="IBcVacationApprovals"/>.</summary>
 public interface IBcVacationDesk
 {
     Task<(BcOwnVacation? Vacation, BcVacationRefusal? Refusal)> GetOwnAsync(string personnelNumber, CancellationToken cancellationToken);

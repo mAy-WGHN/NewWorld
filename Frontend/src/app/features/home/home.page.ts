@@ -149,7 +149,7 @@ export class HomePage {
         () => undefined,
       );
     }
-    if (privileges.has('absence:approve')) {
+    if (privileges.hasAny(['absence:approve', 'absence:approve-final'])) {
       void this.homeApi.pendingApprovals().then((count) => this.pendingApprovals.set(count), () => undefined);
     }
   }

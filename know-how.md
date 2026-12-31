@@ -27,7 +27,7 @@ cd Frontend && npm start         # Frontend (beim ersten Mal vorher: npm install
 
 ## PIN und Stempeluhr gegen das echte BC
 
-Standard ist die BC-Attrappe (Demo-Nummern, PIN 4711). Im Live-Modus ist deine Person lokal Administrator (die Demo-Personen können sich dann nicht anmelden); die Zuweisung bleibt in der lokalen Datenbank. Mit `BcLive:Enabled` gehen **nur PIN-Prüfung und Stempeluhr** ans echte BC; Stammdaten und alles Übrige bleiben Attrappe, deine Person kommt zusätzlich zu den Demo-Personen dazu. **Stempelungen sind dann echt.**
+Standard ist die BC-Attrappe (Demo-Nummern, PIN 4711). Im Live-Modus ist deine Person lokal Administrator (die Demo-Personen können sich dann nicht anmelden); die Zuweisung bleibt in der lokalen Datenbank. Mit `BcLive:Enabled` gehen **nur PIN-Prüfung, Stempeluhr, eigener Urlaub, Genehmigungen und bezahlte Stunden** ans echte BC, mit `BcLive:CompanyId` auch die Stempelungen des Monats („Meine Zeiterfassung“; ohne sie meldet die Seite, dass sie nicht geladen werden können); Stammdaten und alles Übrige bleiben Attrappe, deine Person kommt zusätzlich zu den Demo-Personen dazu. Mit `BcLive:Stores` kommen die echten Filialen in die lokale Datenbank und bleiben dort; lehnt BC den Abruf ab, scheitert der ganze Stammdatenabgleich (dann wieder auf `false`). **Stempelungen und Entscheidungen über Urlaubsanträge sind dann echt, BC verschickt dabei Mails.** Als lokaler Administrator siehst du unter „Genehmigungen“ die Anträge aller Personen. Voraussetzung ist die BC-Erweiterung „WGHN Inventur API“ ab 1.4.0.0 mit dem Permission Set „WGHN INV API PORT WR“ für die App; ohne sie meldet die Seite, dass die Anträge nicht geladen werden konnten.
 
 ```powershell
 dotnet user-secrets set "BcLive:TenantId" "<Tenant-ID>" --id newworld-apphost
@@ -37,10 +37,17 @@ dotnet user-secrets set "BcLive:ClientId" "<Client-ID der App-Registrierung>" --
 dotnet user-secrets set "Parameters:bc-live-client-secret" "<Client-Secret>" --id newworld-apphost
 dotnet user-secrets set "BcLive:PersonnelNumber" "<deine Personalnummer>" --id newworld-apphost
 dotnet user-secrets set "BcLive:Name" "<dein Name>" --id newworld-apphost
+dotnet user-secrets set "BcLive:CompanyId" "<Firmen-ID (GUID) in BC, freiwillig>" --id newworld-apphost
+dotnet user-secrets set "BcLive:Stores" "true" --id newworld-apphost   # freiwillig: echte Filialen (Nummer, Name) zusätzlich zur Demo-Filiale
+dotnet user-secrets set "BcLive:Cards" "true" --id newworld-apphost   # erst wenn die Erweiterung 1.4.0.0 in BC installiert ist: echte Mitarbeiterkarten und Dienstpläne
 dotnet user-secrets set "BcLive:Enabled" "true" --id newworld-apphost
 ```
 
-Einfacher: `.\src\AppHost\Enable-BcLive.ps1` übernimmt die Werte aus dem HR-Tool und fragt nur Personalnummer und Name (`-Disable` schaltet zurück).
+Mit `BcLive:Cards` (braucht zusätzlich `BcLive:CompanyId`) liest der Abgleich die **echten** Mitarbeitenden samt privaten Daten in die lokale Datenbank und keine Demo-Personen mehr. Trägt eine echte Person dieselbe Personalnummer wie eine Demo-Person, wird sie übersprungen (Warnung mit Anzahl im Log von BC Integration); deshalb vorher von vorn anfangen: AppHost stoppen, `docker volume rm newworld-postgres-data-local` (löscht alle lokalen Daten). Der Dienstplan einer Filiale braucht in BC am Arbeitsort die Filialnummer und im Portal die Filiale selbst (`BcLive:Stores`).
+
+Weitere echte Personen zum Testen: `dotnet user-secrets set "BcLive:TestPeople:<Personalnummer>" "<Vorname Nachname>" --id newworld-apphost`, danach den AppHost neu starten. Sie melden sich mit ihrer eigenen BC-PIN an, gehören lokal zur Demo-Filiale und haben nur die Rolle „Public User“ (weitere Rollen in Access zuweisen). Ihre Stempelungen und Anträge sind echt. Mit `BcLive:Cards` ist das nicht mehr nötig, dann kommen alle aus BC.
+
+Einfacher: `.\src\AppHost\Enable-BcLive.ps1` übernimmt die Werte aus dem HR-Tool und fragt nur Personalnummer, Name, Firmen-ID und ob die echten Karten geladen werden sollen (`-Disable` schaltet zurück).
 
 Die Werte für Tenant, Umgebung, Firma, Client-ID und Secret sind dieselben wie im HR-Tool (`BC_TENANT_ID`, `BC_ENVIRONMENT`, `BC_COMPANY`, `BC_CLIENT_ID`, `BC_CLIENT_SECRET`). Zurück zur Attrappe: `BcLive:Enabled` auf `false`, AppHost neu starten.
 

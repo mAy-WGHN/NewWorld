@@ -66,6 +66,7 @@ var bcIntegration = builder.AddProject<Projects.BcIntegration_Api>("bc-integrati
     .WithEnvironment("Bc__BaseUrl", ReferenceExpression.Create($"{bcMock.GetEndpoint("http")}/"))
     .WithEnvironment("Bc__CompanyId", "test-company")
     .WithEnvironment("Bc__StoresPath", "test/stores/v1.0/companies({companyId})/stores")
+    .WithEnvironment("Bc__EmployeesFromCards", bcLive is { Cards: false } ? "false" : "true")
     .WithEnvironment("Bc__AbsencesPath", "test/absences/v1.0/companies({companyId})/employeeAbsences")
     // PIN check: SOAP codeunit Zeiterfassung.GetStatus (like the HR tool), at .../WS/{company}/Codeunit/Zeiterfassung.
     .WithEnvironment("Bc__SoapBaseUrl", ReferenceExpression.Create($"{bcMock.GetEndpoint("http")}/WS/"))
@@ -75,7 +76,8 @@ var bcIntegration = builder.AddProject<Projects.BcIntegration_Api>("bc-integrati
     .WithServiceIdentity("bc-integration")
     .WithServicePeer("access", accessKey, "BcIntegration.Pin.Verify")
     // Workforce reads the time stamps for the monthly overview and stamps for the signed-in person.
-    .WithServicePeer("workforce", workforceKey, "BcIntegration.TimeEntries.Read", "BcIntegration.TimeClock.Use", "BcIntegration.Vacation.Use")
+    .WithServicePeer("workforce", workforceKey, "BcIntegration.TimeEntries.Read", "BcIntegration.TimeClock.Use", "BcIntegration.Vacation.Use", "BcIntegration.Vacation.Approve",
+        "BcIntegration.Cards.Read", "BcIntegration.Roster.Read")
     .WaitFor(bcMock)
     .WithHttpHealthCheck("/health/ready");
 

@@ -36,7 +36,11 @@ public static class AbsencePrivileges
     public const string ReadSync = "absence:read-sync";
 
     public const string Create = "absence:create";
+    /// <summary>First approval step: the supervisor. Whose supervisor somebody is comes from BC.</summary>
     public const string Approve = "absence:approve";
+
+    /// <summary>Second approval step: HR sees the requests of everybody and may also decide without the supervisor; not scopable.</summary>
+    public const string ApproveFinal = "absence:approve-final";
     public const string ManageEntitlement = "absence:manage-entitlement";
 
     /// <summary>
@@ -63,7 +67,8 @@ public static class AbsencePrivileges
         (ReadSickOverview, true, "Sehen, wer in der Reichweite von wann bis wann krank gemeldet ist: nur Name und Zeitraum, ohne Arbeitsunfähigkeitsbescheinigung (Bezirksleitung)."),
         (ReadSync, true,"Den Übertragungsstatus der Abwesenheiten nach Business Central sehen."),
         (Create, true, "Krankmeldungen für Mitarbeitende in der Reichweite erfassen."),
-        (Approve, true, "Urlaubsanträge von Personen in der Reichweite genehmigen oder ablehnen (nur, wer für das Thema zuständig ist)."),
+        (Approve, true, "Urlaubsanträge der Personen freigeben oder ablehnen, bei denen man in der BC-Mitarbeiterkarte als Vorgesetzte oder Vorgesetzter steht (erste Stufe)."),
+        (ApproveFinal, false, "Alle Urlaubsanträge in jedem Stand sehen und endgültig genehmigen oder ablehnen, auch ohne Freigabe durch die Vorgesetzten (zweite Stufe, Personalabteilung)."),
         (ManageEntitlement, true, "Den Urlaubsanspruch pflegen: vertraglicher Jahresanspruch, Änderungen des Anspruchs im Jahr (z. B. andere Wochentage) und Zusatztage (Resturlaub, Sonderurlaub) von Personen in der Reichweite (HR)."),
         (ManageHolidayOpening, true, "Festlegen, ob Filialen in der Reichweite an gesetzlichen Feiertagen geöffnet sind (z. B. Bahnhofsfilialen); Feiertage zählen dort als Arbeitstage."),
         (ManageVacationRules, false, "Die Urlaubsregeln für alle festlegen (HR): ob und bis wann Zusatztage verfallen (Standard: nie), Wartezeit für neue Mitarbeitende (Standard: keine) und Rundung anteiliger Tage (Standard: auf halbe Tage auf)."),

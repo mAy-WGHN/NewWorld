@@ -69,6 +69,9 @@ internal sealed class FakeMasterDataStore : IMasterDataStore
         return Task.CompletedTask;
     }
 
+    public async Task<Guid?> ResolveEmployeeIdAsync(Guid bcSystemId, string personnelNumber, string name, CancellationToken cancellationToken) =>
+        await GetOrCreateInternalIdAsync(MasterDataEntity.Employee, bcSystemId, cancellationToken);
+
     public Task<Guid?> FindStoreIdByNumberAsync(string storeNumber, CancellationToken cancellationToken) =>
         Task.FromResult(Stores.Where(s => s.Value.StoreNumber == storeNumber).Select(s => (Guid?)s.Key).FirstOrDefault());
 

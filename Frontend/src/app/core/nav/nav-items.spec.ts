@@ -25,6 +25,8 @@ describe('visibleNav', () => {
     expect(paths(keys('certificate:review'))).toContain('sick-notes');
     expect(paths(keys('absence:read-reason'))).not.toContain('team-sickness');
     expect(paths(keys('absence:read-sick-overview'))).toContain('team-sickness');
+    expect(paths(keys('absence:read-team-own'))).not.toContain('roster');
+    expect(paths(keys('schedule:read'))).toContain('roster');
   });
 
   it('hides areas whose privilege is missing', () => {

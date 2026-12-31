@@ -3,7 +3,7 @@ using BcIntegration.Core.Messaging;
 
 namespace BcIntegration.Core.MasterData;
 
-public sealed record MasterDataSyncResult(int StoresChanged, int EmployeesChanged, int Hired, int Left);
+public sealed record MasterDataSyncResult(int StoresChanged, int EmployeesChanged, int Hired, int Left, int Conflicts = 0);
 
 /// <summary>
 /// One comparison run: reads records changed since the watermark, compares them with the last published state and
@@ -15,15 +15,16 @@ public sealed class MasterDataSynchronizer(
     IMasterDataStore store,
     IEventPublisher publisher,
     TimeProvider time,
-    MasterDataSyncOptions options)
+    MasterDataSyncOptions options,
+    BcCardSynchronizer? cards = null)
 {
     public async Task<MasterDataSyncResult> SyncAsync(CancellationToken cancellationToken)
     {
         var correlationId = MessageIds.New(time);
         var storesChanged = await SyncStoresAsync(correlationId, cancellationToken);
-        var (employeesChanged, hired, left) = await SyncEmployeesAsync(correlationId, cancellationToken);
+        var (employeesChanged, hired, left, conflicts) = await SyncEmployeesAsync(correlationId, cancellationToken);
         await store.SaveChangesAsync(cancellationToken);
-        return new MasterDataSyncResult(storesChanged, employeesChanged, hired, left);
+        return new MasterDataSyncResult(storesChanged, employeesChanged, hired, left, conflicts);
     }
 
     private async Task<int> SyncStoresAsync(Guid correlationId, CancellationToken cancellationToken)
@@ -53,14 +54,31 @@ public sealed class MasterDataSynchronizer(
         return changed;
     }
 
-    private async Task<(int Changed, int Hired, int Left)> SyncEmployeesAsync(Guid correlationId, CancellationToken cancellationToken)
+    private async Task<(int Changed, int Hired, int Left, int Conflicts)> SyncEmployeesAsync(Guid correlationId, CancellationToken cancellationToken)
     {
-        var watermark = await store.GetWatermarkAsync(MasterDataEntity.Employee, cancellationToken);
-        var records = await source.GetEmployeesModifiedSinceAsync(Since(watermark), cancellationToken);
-        int changed = 0, hired = 0, left = 0;
+        var entity = cards is null ? MasterDataEntity.Employee : MasterDataEntity.EmployeeCard;
+        var watermark = await store.GetWatermarkAsync(entity, cancellationToken);
+        IReadOnlyList<BcEmployee> records;
+        IEnumerable<DateTimeOffset> modified;
+        int changed = 0, hired = 0, left = 0, conflicts = 0;
+        if (cards is null)
+        {
+            records = await source.GetEmployeesModifiedSinceAsync(Since(watermark), cancellationToken);
+            modified = records.Select(r => r.LastModified);
+        }
+        else
+        {
+            (records, modified, conflicts) = await cards.LoadAsync(Since(watermark), cancellationToken);
+        }
+
         foreach (var record in records)
         {
-            var employeeId = await store.GetOrCreateInternalIdAsync(MasterDataEntity.Employee, record.BcSystemId, cancellationToken);
+            if (await store.ResolveEmployeeIdAsync(record.BcSystemId, record.PersonnelNumber, record.Name, cancellationToken) is not { } employeeId)
+            {
+                conflicts++;
+                continue;
+            }
+
             if (await store.IsErasedAsync(employeeId, cancellationToken))
             {
                 continue;
@@ -96,8 +114,8 @@ public sealed class MasterDataSynchronizer(
             }
         }
 
-        await store.SaveWatermarkAsync(MasterDataEntity.Employee, Advance(watermark, records.Select(r => r.LastModified)), cancellationToken);
-        return (changed, hired, left);
+        await store.SaveWatermarkAsync(entity, Advance(watermark, modified), cancellationToken);
+        return (changed, hired, left, conflicts);
     }
 
     private DateTimeOffset? Since(SyncWatermark watermark) => watermark.LastModified - options.Overlap;

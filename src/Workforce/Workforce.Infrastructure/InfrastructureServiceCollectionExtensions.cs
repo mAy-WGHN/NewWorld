@@ -133,6 +133,14 @@ public static class InfrastructureServiceCollectionExtensions
                 http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api"))
             .AddServiceToken(ServiceNames.BcIntegration);
 
+        // Cards and rosters are only read, so the default retries are fine.
+        services.AddHttpClient<Workforce.Core.Employees.IBcCardGateway, TimeEntries.BcCardGateway>(http =>
+                http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api"))
+            .AddServiceToken(ServiceNames.BcIntegration);
+        services.AddHttpClient<Workforce.Core.Rosters.IRosterGateway, TimeEntries.BcRosterGateway>(http =>
+                http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api"))
+            .AddServiceToken(ServiceNames.BcIntegration);
+
         // Stamping writes: no automatic retry, a repeated stamp would be booked twice or refused.
         var timeClock = services.AddHttpClient<Workforce.Core.TimeEntries.ITimeClockGateway, TimeEntries.BcTimeClockGateway>(http =>
         {
@@ -155,12 +163,23 @@ public static class InfrastructureServiceCollectionExtensions
         ownVacation.RemoveAllResilienceHandlers();
 #pragma warning restore EXTEXP0001
 
+        // Approving in BC sends mails, so it is not repeated automatically either.
+        var vacationApprovals = services.AddHttpClient<Workforce.Core.Absences.IVacationApprovalGateway, TimeEntries.BcVacationApprovalGateway>(http =>
+        {
+            http.BaseAddress = new Uri(configuration["BcIntegration:BaseUrl"] ?? "http://bc-integration-api");
+            http.Timeout = TimeSpan.FromSeconds(30);
+        });
+        vacationApprovals.AddServiceToken(ServiceNames.BcIntegration);
+#pragma warning disable EXTEXP0001 // RemoveAllResilienceHandlers is marked experimental
+        vacationApprovals.RemoveAllResilienceHandlers();
+#pragma warning restore EXTEXP0001
+
         // Register the privileges of this API with Access (only if Access is configured).
         if (configuration["Access:BaseUrl"] is { Length: > 0 })
         {
             services.AddCatalogRegistration(
                 configuration, AbsencePrivileges.AppKey,
-                [.. AbsencePrivileges.Catalog.Concat(CertificatePrivileges.Catalog).Concat(Workforce.Core.Employees.EmployeePrivileges.Catalog).Concat(Workforce.Core.Unavailability.UnavailabilityPrivileges.Catalog).Concat(Workforce.Core.WorkingTime.WorkingTimePrivileges.Catalog).Concat(Workforce.Core.TimeEntries.TimeEntryPrivileges.Catalog).Select(p => new CatalogPrivilege(p.Key, p.Scopable, p.Description))]);
+                [.. AbsencePrivileges.Catalog.Concat(CertificatePrivileges.Catalog).Concat(Workforce.Core.Employees.EmployeePrivileges.Catalog).Concat(Workforce.Core.Unavailability.UnavailabilityPrivileges.Catalog).Concat(Workforce.Core.Rosters.RosterPrivileges.Catalog).Concat(Workforce.Core.WorkingTime.WorkingTimePrivileges.Catalog).Concat(Workforce.Core.TimeEntries.TimeEntryPrivileges.Catalog).Select(p => new CatalogPrivilege(p.Key, p.Scopable, p.Description))]);
         }
 
         // Copies and results: subscriptions "workforce" on the topics (purpose: employee/store copies, approvers, BC sync status, erasure).

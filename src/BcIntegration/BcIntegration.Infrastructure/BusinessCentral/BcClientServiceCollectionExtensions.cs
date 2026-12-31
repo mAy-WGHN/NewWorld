@@ -48,6 +48,7 @@ public static class BcClientServiceCollectionExtensions
         services.AddScoped<IBcPayMonthSource>(sp => sp.GetRequiredService<BcClient>());
         services.AddScoped<IBcVacationSource, BcVacationSource>();
         services.AddScoped<IBcVacationDesk>(sp => sp.GetRequiredService<BcClient>());
+        services.AddScoped<IBcVacationApprovals>(sp => sp.GetRequiredService<BcClient>());
         var client = services.AddHttpClient<BcClient>((sp, http) =>
             {
                 var current = sp.GetRequiredService<IOptions<BcClientOptions>>().Value;
@@ -93,7 +94,7 @@ public static class BcClientServiceCollectionExtensions
             client.AddHttpMessageHandler(sp =>
             {
                 var current = sp.GetRequiredService<IOptions<BcClientOptions>>().Value;
-                return new BcSoapTokenHandler(sp.GetRequiredKeyedService<TokenCredential>(SoapCredentialKey), current.Scope, current.SoapBaseUrl);
+                return new BcSoapTokenHandler(sp.GetRequiredKeyedService<TokenCredential>(SoapCredentialKey), current.Scope, current.SoapBaseUrl, current.ExtensionBaseUrl);
             });
         }
 

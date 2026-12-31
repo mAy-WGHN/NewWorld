@@ -18,6 +18,7 @@ const MOVED: Record<string, string> = {
   checklists: 'manage/onboarding',
   'closing-manage': 'manage/closing',
   'store-registers': 'manage/stores',
+  'roster-manage': 'manage/roster',
   'news-write': 'manage/news',
   'quiz-manage': 'manage/quiz',
   'trainings-manage': 'manage/trainings',

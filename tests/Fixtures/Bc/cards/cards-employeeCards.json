@@ -1,0 +1,149 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/employeeCards"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "@odata.etag": "W/\"1\"",
+          "id": "bbbbbbbb-0000-0000-0000-000000000042",
+          "no": "10042",
+          "firstName": "Erika",
+          "lastName": "Mustermann",
+          "jobTitle": "Verkauf",
+          "status": "Aktiv",
+          "active": true,
+          "retailStaffId": "K42",
+          "gender": "Weiblich",
+          "phoneNo": "",
+          "mobilePhoneNo": "0170 1",
+          "eMail": "erika@example.org",
+          "businessEmail": "e.mustermann@example.org",
+          "workRegion": "",
+          "workArrangementCode": "VOLLZEIT",
+          "workLocation": "HO",
+          "workRole": "VERKAUF",
+          "address": "Hauptstraße 1",
+          "address2": "Hinterhaus",
+          "postCode": "12345",
+          "city": "Musterstadt",
+          "employmentDate": "2024-01-01",
+          "exitDate": "0001-01-01",
+          "birthday": "1990-02-28",
+          "minijob": false,
+          "allowWebTimeEntry": true,
+          "supervisorNo": "10043",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "@odata.etag": "W/\"1\"",
+          "id": "bbbbbbbb-0000-0000-0000-000000000043",
+          "no": "10043",
+          "firstName": "Max",
+          "lastName": "Filialleiter",
+          "jobTitle": "Verkauf",
+          "status": "Aktiv",
+          "active": true,
+          "retailStaffId": "",
+          "gender": "_x0020_",
+          "phoneNo": "",
+          "mobilePhoneNo": "",
+          "eMail": "",
+          "businessEmail": "",
+          "workRegion": "SUED",
+          "workArrangementCode": "VOLLZEIT",
+          "workLocation": "MUS",
+          "workRole": "LEITUNG",
+          "address": "",
+          "address2": "",
+          "postCode": "",
+          "city": "",
+          "employmentDate": "2024-01-01",
+          "exitDate": "0001-01-01",
+          "birthday": "0001-01-01",
+          "minijob": false,
+          "allowWebTimeEntry": true,
+          "supervisorNo": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "@odata.etag": "W/\"1\"",
+          "id": "bbbbbbbb-0000-0000-0000-000000000060",
+          "no": "10060",
+          "firstName": "Lange",
+          "lastName": "Weg",
+          "jobTitle": "Verkauf",
+          "status": "Aktiv",
+          "active": true,
+          "retailStaffId": "",
+          "gender": "_x0020_",
+          "phoneNo": "",
+          "mobilePhoneNo": "",
+          "eMail": "",
+          "businessEmail": "",
+          "workRegion": "",
+          "workArrangementCode": "VOLLZEIT",
+          "workLocation": "",
+          "workRole": "VERKAUF",
+          "address": "",
+          "address2": "",
+          "postCode": "",
+          "city": "",
+          "employmentDate": "2024-01-01",
+          "exitDate": "2020-02-29",
+          "birthday": "0001-01-01",
+          "minijob": false,
+          "allowWebTimeEntry": true,
+          "supervisorNo": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "@odata.etag": "W/\"1\"",
+          "id": "bbbbbbbb-0000-0000-0000-000000000061",
+          "no": "10061",
+          "firstName": "Alt",
+          "lastName": "Gesperrt",
+          "jobTitle": "Verkauf",
+          "status": "Gesperrt",
+          "active": false,
+          "retailStaffId": "",
+          "gender": "_x0020_",
+          "phoneNo": "",
+          "mobilePhoneNo": "",
+          "eMail": "",
+          "businessEmail": "",
+          "workRegion": "",
+          "workArrangementCode": "VOLLZEIT",
+          "workLocation": "",
+          "workRole": "VERKAUF",
+          "address": "",
+          "address2": "",
+          "postCode": "",
+          "city": "",
+          "employmentDate": "2024-01-01",
+          "exitDate": "0001-01-01",
+          "birthday": "0001-01-01",
+          "minijob": false,
+          "allowWebTimeEntry": true,
+          "supervisorNo": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

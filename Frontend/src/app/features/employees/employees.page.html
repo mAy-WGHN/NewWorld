@@ -209,6 +209,28 @@
       </div>
     </wghn-row-card>
   }
+  @if (bcNotice(); as message) {
+    <wghn-alert class="mt-3" data-testid="bc-notice">{{ message }}</wghn-alert>
+  }
+  @if (bcCard(); as c) {
+    <section class="mt-3 rounded-xl border border-outline-variant bg-surface p-4" aria-labelledby="bc-card-title" data-testid="bc-card">
+      <h2 id="bc-card-title" class="m-0 text-base font-medium">{{ c.firstName }} {{ c.lastName }} (Personalnummer {{ c.personnelNumber }})</h2>
+      <p class="mt-0 mb-3 text-[13px] text-on-surface-variant">Aus Business Central, nur zum Ansehen.</p>
+      <div class="grid gap-x-8 gap-y-4 lg:grid-cols-2">
+        @for (s of bcSections(); track s.title) {
+          <div data-testid="bc-section">
+            <h3 class="m-0 mb-1 text-sm font-medium">{{ s.title }}</h3>
+            <dl class="m-0 grid grid-cols-[minmax(8rem,auto)_1fr] gap-x-4 gap-y-1 text-[14px]">
+              @for (r of s.rows; track r.label) {
+                <dt class="text-on-surface-variant">{{ r.label }}</dt>
+                <dd class="m-0 break-words">{{ r.value }}</dd>
+              }
+            </dl>
+          </div>
+        }
+      </div>
+    </section>
+  }
 }
 
 @if (tabs().length === 0) {

@@ -17,6 +17,8 @@ const builtAreas: Record<string, () => Promise<Type<unknown>>> = {
   'employee-card': () => import('./features/employee-card/employee-card.page').then((m) => m.EmployeeCardPage),
   'team-absences': () => import('./features/team-absences/team-absences.page').then((m) => m.TeamAbsencesPage),
   faq: () => import('./features/faq/faq.page').then((m) => m.FaqPage),
+  roster: () => import('./features/roster/roster.page').then((m) => m.RosterPage),
+  'roster-manage': () => import('./features/roster/roster-manage.page').then((m) => m.RosterManagePage),
   'team-sickness': () => import('./features/team-sickness/team-sickness.page').then((m) => m.TeamSicknessPage),
   statistics:() => import('./features/statistics/statistics-hub.page').then((m) => m.StatisticsHubPage),
   employees: () => import('./features/employees/employees.page').then((m) => m.EmployeesPage),

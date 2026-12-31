@@ -21,5 +21,14 @@ public static class BcIntegrationRoles
     /// <summary>Own vacation account and requests, and filing a request. Callers: Workforce.</summary>
     public const string VacationUse = "BcIntegration.Vacation.Use";
 
-    public static readonly IReadOnlyList<string> All = [EmployeeErasureRequest, PinVerify, TimeEntriesRead, VacationRead, TimeClockUse, VacationUse];
+    /// <summary>Vacation requests of all persons and deciding them as supervisor or HR. Workforce checks who may do that; callers: Workforce.</summary>
+    public const string VacationApprove = "BcIntegration.Vacation.Approve";
+
+    /// <summary>Employee and cashier card of a person, private data included. Workforce decides who sees which part; callers: Workforce.</summary>
+    public const string CardsRead = "BcIntegration.Cards.Read";
+
+    /// <summary>Released roster of a store. Workforce checks the reach; callers: Workforce.</summary>
+    public const string RosterRead = "BcIntegration.Roster.Read";
+
+    public static readonly IReadOnlyList<string> All = [EmployeeErasureRequest, PinVerify, TimeEntriesRead, VacationRead, TimeClockUse, VacationUse, VacationApprove, CardsRead, RosterRead];
 }

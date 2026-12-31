@@ -10,7 +10,7 @@ using Shared.Authorization;
 
 namespace Portal.Api.StoreRegisters;
 
-public sealed record StoreRegisterStoreDto(Guid Id, string Number, string Name);
+public sealed record StoreRegisterStoreDto(Guid Id, string Number, string Name, string? Code);
 
 /// <summary><c>Kind</c>: <c>register</c> or <c>keybox</c>.</summary>
 public sealed record StoreRegisterDto(Guid Id, Guid StoreId, string StoreNumber, string StoreName, string Name, string Kind, bool Active);
@@ -51,8 +51,9 @@ public static class StoreRegisterEndpoints
                 }
 
                 var rows = await query.ToListAsync(ct);
+                var codes = await db.StoreCodes.AsNoTracking().Where(c => ids.Contains(c.StoreId)).ToDictionaryAsync(c => c.StoreId, c => c.Code, ct);
                 return Answer.Ok(new StoreRegisterListDto(
-                    [.. stores.Select(s => new StoreRegisterStoreDto(s.StoreId, s.StoreNumber, s.Name))],
+                    [.. stores.Select(s => new StoreRegisterStoreDto(s.StoreId, s.StoreNumber, s.Name, codes.GetValueOrDefault(s.StoreId)))],
                     [.. rows.OrderBy(r => byStore[r.StoreId].StoreNumber, StringComparer.Ordinal).ThenBy(r => r.Kind).ThenBy(r => r.Name, StringComparer.CurrentCultureIgnoreCase).Select(r => ToDto(r, byStore[r.StoreId]))],
                     await Portal.Api.StoreKeys.StoreKeyEndpoints.ForStoresAsync(db, ids, storeId, calendar, ct)));
             })

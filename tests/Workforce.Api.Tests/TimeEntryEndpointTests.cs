@@ -32,10 +32,9 @@ public sealed class TimeEntryEndpointTests(PostgresFixture postgres) : IClassFix
         var api = await WorkforceApi.StartAsync(postgres, s => s.AddScoped<ITimeEntryGateway>(_ => gateway));
         using var scope = api.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkforceDbContext>();
-        db.EmployeeCards.Add(new EmployeeCard
-        {
-            EmployeeId = Erika, PersonnelNumber = "1001", FirstName = "Erika", LastName = "Mustermann", ReceiptName = "Mustermann", HireDate = new DateOnly(2020, 1, 1),
-        });
+        // Erika comes from BC: a copy with a personnel number, no card in Workforce.
+        (await db.People.FindAsync(Erika))!.PersonnelNumber = "1001";
+        (await db.People.FindAsync(Ben))!.PersonnelNumber = null;
         await db.SaveChangesAsync();
         return (api, gateway);
     }
@@ -88,13 +87,32 @@ public sealed class TimeEntryEndpointTests(PostgresFixture postgres) : IClassFix
     }
 
     [Fact]
-    public async Task A_person_without_a_card_or_unknown_to_bc_is_404()
+    public async Task A_person_created_here_is_found_by_the_card_until_bc_knows_them()
+    {
+        var (api, gateway) = await StartAsync();
+        await using var _ = api;
+        using (var scope = api.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WorkforceDbContext>();
+            db.EmployeeCards.Add(new EmployeeCard
+            {
+                EmployeeId = Ben, PersonnelNumber = "1002", FirstName = "Ben", LastName = "Kollege", ReceiptName = "Kollege", HireDate = new DateOnly(2020, 1, 1),
+            });
+            await db.SaveChangesAsync();
+        }
+
+        (await api.GetAsync<TimeEntriesDto>("/api/me/time-entries?month=2026-10", Ben)).Entries.ShouldBe([Line]);
+        gateway.Calls.ShouldBe([("1002", "2026-10")]);
+    }
+
+    [Fact]
+    public async Task A_person_without_a_personnel_number_or_unknown_to_bc_is_404()
     {
         var (api, _) = await StartAsync((_, _) => new TimeEntryResult.UnknownPerson());
         await using var _ = api;
 
         (await api.SendAsync(HttpMethod.Get, "/api/me/time-entries?month=2026-10", Erika)).StatusCode.ShouldBe(HttpStatusCode.NotFound); // BC does not know 1001
-        (await api.SendAsync(HttpMethod.Get, "/api/me/time-entries?month=2026-10", Ben)).StatusCode.ShouldBe(HttpStatusCode.NotFound); // Ben has no card
+        (await api.SendAsync(HttpMethod.Get, "/api/me/time-entries?month=2026-10", Ben)).StatusCode.ShouldBe(HttpStatusCode.NotFound); // Ben has no personnel number
     }
 
     [Fact]

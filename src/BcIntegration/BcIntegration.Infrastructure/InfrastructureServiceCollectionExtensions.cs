@@ -1,5 +1,6 @@
 using BcIntegration.Core.MasterData;
 using BcIntegration.Core.Messaging;
+using BcIntegration.Core.Roster;
 using BcIntegration.Core.Workforce;
 using BcIntegration.Infrastructure.BusinessCentral;
 using BcIntegration.Infrastructure.MasterData;
@@ -54,9 +55,19 @@ public static class InfrastructureServiceCollectionExtensions
 
         // Master data (MasterData/).
         services.Configure<MasterDataSyncOptions>(configuration.GetSection(MasterDataSyncOptions.ConfigurationSection));
+        services.AddScoped<IBcRecordStore, EfBcRecordStore>();
+        services.AddScoped<IBcRecordSource>(sp => sp.GetRequiredService<BcClient>());
+        services.AddScoped<IBcRosterSource>(sp => sp.GetRequiredService<BcClient>());
+        services.AddScoped<BcCardReader>();
+        services.AddScoped<BcRosterReader>();
         services.AddScoped(sp => new MasterDataSynchronizer(
             sp.GetRequiredService<IBcMasterDataSource>(), sp.GetRequiredService<IMasterDataStore>(), sp.GetRequiredService<IEventPublisher>(),
-            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<MasterDataSyncOptions>>().Value));
+            sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<MasterDataSyncOptions>>().Value,
+            sp.GetRequiredService<IOptions<BcClientOptions>>().Value.EmployeesFromCards
+                ? new BcCardSynchronizer(
+                    sp.GetRequiredService<IBcRecordSource>(), sp.GetRequiredService<IBcRecordStore>(), sp.GetRequiredService<IMasterDataStore>(),
+                    sp.GetRequiredService<TimeProvider>(), sp.GetRequiredService<IOptions<MasterDataSyncOptions>>().Value)
+                : null));
         services.AddScoped<EmployeeErasure>();
         if (configuration[$"{BcClientOptions.ConfigurationSection}:BaseUrl"] is { Length: > 0 })
         {

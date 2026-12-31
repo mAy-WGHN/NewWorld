@@ -1,0 +1,41 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/cashierStores"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "77777777-0000-0000-0000-000000000001",
+          "staffId": "K42",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "77777777-0000-0000-0000-000000000002",
+          "staffId": "10060",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "permissionGrp": "",
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

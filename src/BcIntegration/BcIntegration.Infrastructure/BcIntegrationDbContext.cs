@@ -15,6 +15,7 @@ public sealed class BcIntegrationDbContext(DbContextOptions<BcIntegrationDbConte
     public DbSet<EmployeeStateRecord> EmployeeStates => Set<EmployeeStateRecord>();
     public DbSet<ErasedEmployee> ErasedEmployees => Set<ErasedEmployee>();
     public DbSet<StoreStateRecord> StoreStates => Set<StoreStateRecord>();
+    public DbSet<BcRecordRow> BcRecords => Set<BcRecordRow>();
     public DbSet<SyncWatermarkRecord> SyncWatermarks => Set<SyncWatermarkRecord>();
     public DbSet<AbsenceSyncStateRecord> AbsenceSyncStates => Set<AbsenceSyncStateRecord>();
     public DbSet<SyncErrorRecord> SyncErrors => Set<SyncErrorRecord>();
@@ -51,6 +52,16 @@ public sealed class BcIntegrationDbContext(DbContextOptions<BcIntegrationDbConte
             b.HasIndex(s => s.StoreNumber);
             b.Property(s => s.StoreNumber).HasMaxLength(20);
             b.Property(s => s.OpeningHoursJson).HasColumnType("jsonb");
+        });
+        modelBuilder.Entity<BcRecordRow>(b =>
+        {
+            b.ToTable("bc_records");
+            b.HasKey(r => new { r.Kind, r.BcSystemId });
+            b.HasIndex(r => r.PersonnelNumber);
+            b.Property(r => r.Kind).HasMaxLength(30);
+            b.Property(r => r.Key).HasMaxLength(50);
+            b.Property(r => r.PersonnelNumber).HasMaxLength(20);
+            b.Property(r => r.Data).HasColumnType("jsonb");
         });
         modelBuilder.Entity<SyncWatermarkRecord>(b =>
         {

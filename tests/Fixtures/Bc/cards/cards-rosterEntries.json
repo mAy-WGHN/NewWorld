@@ -1,0 +1,185 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/rosterEntries"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "88888888-0000-0000-0000-000000000001",
+          "employeeNo": "10042",
+          "employeeName": "Erika Mustermann",
+          "scheduleDate": "2027-01-04",
+          "workLocation": "MUS",
+          "workRole": "VERKAUF",
+          "noOfHours": 8,
+          "fromTime": "08:00:00",
+          "toTime": "16:30:00",
+          "afterMidnight": false,
+          "entryType": "Im Plan",
+          "inSchedule": true,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000002",
+          "employeeNo": "10043",
+          "employeeName": "Max Filialleiter",
+          "scheduleDate": "2027-01-04",
+          "workLocation": "MUS",
+          "workRole": "LEITUNG",
+          "noOfHours": 8,
+          "fromTime": "18:00:00",
+          "toTime": "02:00:00",
+          "afterMidnight": true,
+          "entryType": "Im Plan",
+          "inSchedule": true,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000003",
+          "employeeNo": "10042",
+          "employeeName": "Erika Mustermann",
+          "scheduleDate": "2027-01-05",
+          "workLocation": "MUS",
+          "workRole": "VERKAUF",
+          "noOfHours": 8,
+          "fromTime": "08:00:00",
+          "toTime": "16:30:00",
+          "afterMidnight": false,
+          "entryType": "Im Plan",
+          "inSchedule": true,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": false,
+          "scheduleStatus": "Entwurf",
+          "confirmed": false,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000004",
+          "employeeNo": "10042",
+          "employeeName": "Erika Mustermann",
+          "scheduleDate": "2027-01-06",
+          "workLocation": "MUS",
+          "workRole": "VERKAUF",
+          "noOfHours": 8,
+          "fromTime": "08:00:00",
+          "toTime": "16:30:00",
+          "afterMidnight": false,
+          "entryType": "Im Plan",
+          "inSchedule": true,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": true,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000005",
+          "employeeNo": "10043",
+          "employeeName": "Max Filialleiter",
+          "scheduleDate": "2027-01-05",
+          "workLocation": "MUS",
+          "workRole": "",
+          "noOfHours": 8,
+          "fromTime": "00:00:00",
+          "toTime": "00:00:00",
+          "afterMidnight": false,
+          "entryType": "Nicht verfügbar",
+          "inSchedule": false,
+          "unavailable": true,
+          "unavailabilityType": "KRANK",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000006",
+          "employeeNo": "10043",
+          "employeeName": "Max Filialleiter",
+          "scheduleDate": "2027-01-05",
+          "workLocation": "MUS",
+          "workRole": "",
+          "noOfHours": 8,
+          "fromTime": "00:00:00",
+          "toTime": "00:00:00",
+          "afterMidnight": false,
+          "entryType": "Nicht verfügbar",
+          "inSchedule": false,
+          "unavailable": true,
+          "unavailabilityType": "URLAUB",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000007",
+          "employeeNo": "10042",
+          "employeeName": "Erika Mustermann",
+          "scheduleDate": "2027-01-07",
+          "workLocation": "MUS",
+          "workRole": "VERKAUF",
+          "noOfHours": 8,
+          "fromTime": "08:00:00",
+          "toTime": "16:30:00",
+          "afterMidnight": false,
+          "entryType": "Anfrage",
+          "inSchedule": false,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "88888888-0000-0000-0000-000000000008",
+          "employeeNo": "10042",
+          "employeeName": "Erika Mustermann",
+          "scheduleDate": "2027-01-20",
+          "workLocation": "MUS",
+          "workRole": "VERKAUF",
+          "noOfHours": 8,
+          "fromTime": "08:00:00",
+          "toTime": "16:30:00",
+          "afterMidnight": false,
+          "entryType": "Im Plan",
+          "inSchedule": true,
+          "unavailable": false,
+          "unavailabilityType": "",
+          "testEntry": false,
+          "scheduleStatus": "Bestätigt",
+          "confirmed": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

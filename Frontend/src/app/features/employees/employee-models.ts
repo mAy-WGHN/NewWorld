@@ -1,4 +1,4 @@
-import { GENERIC_ERROR, errorMessage } from '../absences/absence-models';
+import { GENERIC_ERROR, errorMessage, formatDate } from '../absences/absence-models';
 
 /** A change request as HR sees it (`GET /api/employee-change-requests`). Old values are not given, only the new ones. */
 export interface ChangeFields {
@@ -252,3 +252,95 @@ export function employeeErrorMessage(title: string | undefined): string {
 export const isGuid = (value: string): boolean => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim());
 
 export const cardStateLabel = (state: string): string => (state === 'PendingBc' ? 'Wartet auf Übernahme durch Business Central' : state === 'Synced' ? 'In Business Central angelegt' : state);
+
+export interface BcCodeName {
+  code: string;
+  name: string | null;
+}
+
+/** Employee and cashier card from Business Central, only to look at. */
+export interface BcCard {
+  personnelNumber: string;
+  firstName: string;
+  lastName: string;
+  active: boolean;
+  jobTitle: string | null;
+  businessEmail: string | null;
+  workArrangement: string | null;
+  workRole: BcCodeName | null;
+  region: BcCodeName | null;
+  mainWorkLocation: BcCodeName | null;
+  otherWorkLocations: BcCodeName[];
+  entryDate: string | null;
+  exitDate: string | null;
+  miniJob: boolean;
+  webTimeEntryAllowed: boolean;
+  supervisorNumber: string | null;
+  supervisorName: string | null;
+  private: {
+    gender: string | null;
+    birthDate: string | null;
+    street: string | null;
+    postalCode: string | null;
+    city: string | null;
+    phone: string | null;
+    mobilePhone: string | null;
+    email: string | null;
+  } | null;
+  cashier: { staffId: string; receiptName: string | null; permissionGroup: string | null; blocked: boolean; stores: { storeNumber: string; name: string | null; permissionGroup: string | null }[] } | null;
+}
+
+export interface BcCardSection {
+  title: string;
+  rows: { label: string; value: string }[];
+}
+
+/** The card as labelled lines; what BC does not know is left out. */
+export function bcCardSections(card: BcCard): BcCardSection[] {
+  const named = (value: BcCodeName | null): string | null => (value ? (value.name ? `${value.name} (${value.code})` : value.code) : null);
+  const section = (title: string, rows: [string, string | null][]): BcCardSection => ({
+    title,
+    rows: rows.filter((r): r is [string, string] => !!r[1]).map(([label, value]) => ({ label, value })),
+  });
+  const p = card.private;
+  const c = card.cashier;
+  return [
+    section('Arbeit', [
+      ['Status', card.active ? 'Aktiv' : 'Gesperrt'],
+      ['Position', card.jobTitle],
+      ['Rolle im Dienstplan', named(card.workRole)],
+      ['Region', named(card.region)],
+      ['Hauptarbeitsort', named(card.mainWorkLocation)],
+      ['Weitere Arbeitsorte', card.otherWorkLocations.map(named).join(', ')],
+      ['Arbeitsverhältnis', [card.workArrangement, card.miniJob ? 'Minijob' : null].filter(Boolean).join(', ')],
+      ['Eintritt', card.entryDate && formatDate(card.entryDate)],
+      ['Austritt', card.exitDate && formatDate(card.exitDate)],
+      ['Vorgesetzte Person', card.supervisorName ?? card.supervisorNumber],
+      ['Geschäftliche E-Mail', card.businessEmail],
+      ['Zeiterfassung im Web', card.webTimeEntryAllowed ? 'erlaubt' : 'nicht erlaubt'],
+    ]),
+    ...(p
+      ? [
+          section('Private Angaben', [
+            ['Geschlecht', p.gender],
+            ['Geburtsdatum', p.birthDate && formatDate(p.birthDate)],
+            ['Adresse', [p.street, [p.postalCode, p.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')],
+            ['Telefon', p.phone],
+            ['Mobil', p.mobilePhone],
+            ['E-Mail', p.email],
+          ]),
+        ]
+      : []),
+    ...(c
+      ? [
+          section('Kassiererkarte', [
+            ['Kassierernummer', c.staffId],
+            ['Status', c.blocked ? 'Gesperrt' : 'Aktiv'],
+            ['Name auf dem Kassenbon', c.receiptName],
+            ['Berechtigungsgruppe', c.permissionGroup],
+            ['Filialen', c.stores.map((s) => (s.name ? `${s.name} (${s.storeNumber})` : s.storeNumber)).join(', ')],
+          ]),
+        ]
+      : []),
+  ].filter((s) => s.rows.length > 0);
+}

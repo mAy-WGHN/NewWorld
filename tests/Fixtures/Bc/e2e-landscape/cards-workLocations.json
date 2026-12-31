@@ -1,0 +1,49 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/workLocations"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "BodyAsJson": {
+      "value": [
+        {
+          "id": "22222222-0000-0000-0000-000000000001",
+          "code": "MUS",
+          "workRegion": "SUED",
+          "description": "Musterstadt",
+          "closingDate": "0001-01-01",
+          "storeNo": "F017",
+          "storeName": "Filiale Musterstadt",
+          "status": "Aktiv",
+          "active": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        },
+        {
+          "id": "22222222-0000-0000-0000-000000000002",
+          "code": "HO",
+          "workRegion": "",
+          "description": "Head Office",
+          "closingDate": "0001-01-01",
+          "storeNo": "",
+          "storeName": "",
+          "status": "Aktiv",
+          "active": true,
+          "lastModifiedDateTime": "2026-10-01T08:00:00Z"
+        }
+      ]
+    }
+  }
+}

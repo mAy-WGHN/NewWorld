@@ -106,6 +106,7 @@ app.MapLogbookReminderEndpoints();
 app.MapLogbookEvaluationEndpoints();
 app.MapCashRegisterEndpoints();
 app.MapStoreRegisterEndpoints();
+app.MapStoreCodeEndpoints();
 app.MapStoreKeyEndpoints();
 app.MapChangeCountEndpoints();
 app.MapLotteryStockEndpoints();

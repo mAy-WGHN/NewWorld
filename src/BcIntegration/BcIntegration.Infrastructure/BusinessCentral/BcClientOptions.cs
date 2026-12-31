@@ -32,17 +32,41 @@ public sealed class BcClientOptions
     /// <summary>LSC stores. TODO(BC-Modell): no standard API; custom API page path required.</summary>
     public string StoresPath { get; set; } = "";
 
+    /// <summary>
+    /// Reads number and name of all stores from the SOAP codeunit <c>GetStores</c> of LS Central (no custom API page needed). With
+    /// <see cref="StoresPath"/> set as well, both sources are used: local development keeps its fake store next to the real ones.
+    /// </summary>
+    public bool StoresFromCodeunit { get; set; }
+
+    /// <summary>
+    /// Own API root for the pages of the extension "WGHN Inventur API"; empty: <see cref="BaseUrl"/>. Local development uses it to read the
+    /// stamps from the real BC while the master data stay a local fake. Requests below it use the <see cref="SoapCredential"/>, if set.
+    /// </summary>
+    public Uri? ExtensionBaseUrl { get; set; }
+
+    /// <summary>BC company ID below <see cref="ExtensionBaseUrl"/>; empty: <see cref="CompanyId"/>.</summary>
+    public string? ExtensionCompanyId { get; set; }
+
     /// <summary>Staff employees of the extension "WGHN Inventur API" (page 50403): maps the personnel number to the number its stamps are booked under.</summary>
     public string StaffEmployeesPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/staffEmployees";
 
     /// <summary>Raw time stamps of the extension "WGHN Inventur API" (page 50402).</summary>
     public string TimeEntriesPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/timeEntries";
 
-    /// <summary>Vacation accounts of the extension "WGHN Inventur API" (page 50404): per person and vacation year, with taken, pending and remaining days as BC calculates them.</summary>
+    /// <summary>Vacation accounts of the extension "WGHN Inventur API" (planned page, not part of the extension yet): per person and vacation year, with taken, pending and remaining days as BC calculates them.</summary>
     public string VacationAccountsPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/vacationAccounts";
 
-    /// <summary>Absence entries with approval status of the extension "WGHN Inventur API" (page 50405).</summary>
+    /// <summary>Absence entries with approval status of the extension "WGHN Inventur API" (planned page, not part of the extension yet).</summary>
     public string VacationRequestsPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/vacationRequests";
+
+    /// <summary>
+    /// Employees come from the cards of the extension "WGHN Inventur API" (from version 1.4.0.0) instead of <see cref="EmployeesPath"/>; cashier cards,
+    /// regions, work locations, roles and shifts are kept as well. Off by default: without the version in BC the master data comparison fails.
+    /// </summary>
+    public bool EmployeesFromCards { get; set; }
+
+    /// <summary>Root of the master data and roster pages of the extension; the name of the entity set follows.</summary>
+    public string ExtensionPagesPath { get; set; } = "wghn/inventory/v1.0/companies({companyId})/";
 
     /// <summary>Employee absences with external ID. TODO(BC-Modell): custom API page path required.</summary>
     public string AbsencesPath { get; set; } = "";

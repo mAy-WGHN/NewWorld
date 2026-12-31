@@ -9,6 +9,15 @@ Stand 2026-12-07. Welche Kassen eine Filiale hat, liefert BC nicht. Das Head Off
 - Tabelle `portal.cash_registers` (`kind` = `Register`/`KeyBox`, `is_active`); Endpunkte `GET/POST /api/store-registers`, `PUT /api/store-registers/{id}`; Recht `storeregister:manage` (je Filiale begrenzbar; Personalabteilung und Bezirksleitung in `docs/rollen.json`).
 - Anlegen, Umbenennen und Deaktivieren stehen in der Historie des Kassenregisters.
 
+## Filialkürzel (2026-12-31)
+
+BC führt eine Filiale an zwei Stellen: als Filiale mit Nummer und Name („95 HeadOffice“) und als Arbeitsort mit Kürzel („HO“, an Mitarbeitenden und Stempelungen). Welche Nummer zu welchem Kürzel gehört, liefert keine angebundene Schnittstelle. Deshalb wird es einmal zum Release unter **Verwalten > Filialen > Filialkürzel** eingetragen (Liste aller Filialen, gemeinsam gespeichert).
+
+- Tabelle `portal.store_codes` (Filiale, Kürzel; eindeutig, Großbuchstaben, höchstens 20 Zeichen); kein automatischer Vorschlag, keine Nachricht, Klasse 1.
+- `PUT /api/store-codes` (`storeregister:manage`, alle Filialen in Reichweite, sonst `403`; alles oder nichts; vergebenes Kürzel `409`; leeres Kürzel entfernt es), `GET /api/store-codes` für jede angemeldete Person.
+- Genutzt von „Meine Zeiterfassung“ (Name der Filiale statt Kürzel). Ein nicht gepflegtes Kürzel wird so angezeigt, wie BC es liefert.
+- Nummer und Name der Filialen kommen aus der BC-Codeunit `GetStores` (`Bc:StoresFromCodeunit=true`, lokal `BcLive:Stores`). Adresse, Öffnungszeiten und „geschlossen“ liest sie noch nicht (`TODO(BC-Modell)`); ohne Adresse fehlt die Stadt für den Augsburger Feiertag.
+
 ## Wer nutzt sie
 
 | Thema | Bezug |

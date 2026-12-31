@@ -41,6 +41,10 @@ Ein Buchungskonto je Person; der Saldo wird aus den Buchungen berechnet (Plus bi
 - **Buchungen** (`workingtime:book`): Anfangsbestand, Monatsabschluss, Freizeitausgleich, Auszahlung, Auszahlung bei Austritt (ganzes Guthaben, HR-Aktion, Erinnerung am Tag nach dem Austritt über das Thema `workingtime.payout`), Korrekturen. Lesen: die Person (`workingtime:read-own`) und `workingtime:read`.
 - Die Stunden kommen von Hand, bis es eine Zeiterfassung gibt.
 
+## Karte aus Business Central (Entscheidung 77)
+
+Für alle, die in BC geführt werden, zeigt „Mitarbeitende > Karte ansehen“ zusätzlich die Karte aus BC, nur zum Ansehen: Arbeit (Position, Region, Arbeitsorte, Vorgesetzte Person, Eintritt, Austritt …), Kassiererkarte und, nur mit `employee:read-private` oder für die Person selbst, die privaten Angaben. BC Integration holt die Karten einmal ab und bewahrt sie vollständig auf (Tabelle `bc_records`); geänderte Karten kommen mit jedem Abgleich, einmal am Tag wird alles neu gelesen. Workforce speichert nichts davon. Kennwort, Lohn- und Umsatzfelder liefert die Erweiterung nicht.
+
 ## Schritte und Offenes
 
 | Schritt | Inhalt | Stand |

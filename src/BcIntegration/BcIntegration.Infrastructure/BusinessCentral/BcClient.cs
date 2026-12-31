@@ -41,6 +41,17 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
 
     public async Task<IReadOnlyList<BcStore>> GetStoresModifiedSinceAsync(DateTimeOffset? since, CancellationToken cancellationToken)
     {
+        if (_options.StoresFromCodeunit)
+        {
+            var fromCodeunit = await GetStoresFromCodeunitAsync(cancellationToken);
+            return string.IsNullOrWhiteSpace(_options.StoresPath) ? fromCodeunit : [.. await GetStoresFromPageAsync(since, cancellationToken), .. fromCodeunit];
+        }
+
+        return await GetStoresFromPageAsync(since, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<BcStore>> GetStoresFromPageAsync(DateTimeOffset? since, CancellationToken cancellationToken)
+    {
         var stores = await GetAllAsync<BcStoreDto>(Path(_options.StoresPath, "StoresPath"), since, BcPriority.Normal, cancellationToken);
         return stores.Select(s => new BcStore(
             s.Id, s.Number, s.Name,
@@ -57,7 +68,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
     internal async Task<IReadOnlyList<BcTimeEntry>?> GetTimeEntriesAsync(string personnelNumber, DateOnly from, DateOnly to, CancellationToken cancellationToken)
     {
         var employees = await GetAllFilteredAsync<BcStaffEmployeeDto>(
-            Path(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
+            ExtensionPath(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
         var employee = employees.FirstOrDefault(e => string.Equals(e.No, personnelNumber, StringComparison.OrdinalIgnoreCase));
         if (employee is null)
         {
@@ -66,7 +77,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
 
         var stampId = Blank(employee.TimeEntryId) ?? employee.No;
         var filter = $"employeeNo eq {ODataString(stampId)} and entryDate ge {from:yyyy-MM-dd} and entryDate le {to:yyyy-MM-dd}";
-        var entries = await GetAllFilteredAsync<BcTimeEntryDto>(Path(_options.TimeEntriesPath, "TimeEntriesPath"), filter, BcPriority.Normal, cancellationToken);
+        var entries = await GetAllFilteredAsync<BcTimeEntryDto>(ExtensionPath(_options.TimeEntriesPath, "TimeEntriesPath"), filter, BcPriority.Normal, cancellationToken);
         return entries
             .Where(e => !e.TestEntry)
             .OrderBy(e => e.EntryDate).ThenBy(e => e.EntryTime)
@@ -76,7 +87,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
                 return new BcTimeEntry(
                     e.WorkLocation, e.EntryDate, e.EntryTime,
                     hasExit ? e.ExitDate : null, hasExit ? e.ExitTime : null,
-                    e.NoOfHours, e.TravelTime, e.AutoClosed, e.EntryStatus ?? "Original");
+                    e.NoOfHours, e.TravelTime, e.AutoClosed, StampSource(e.EntryStatus));
             })
             .ToList();
     }
@@ -91,7 +102,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
         }
 
         var accounts = await GetAllFilteredAsync<BcVacationAccountDto>(
-            Path(_options.VacationAccountsPath, "VacationAccountsPath"), $"employeeNo eq {ODataString(employee.No)}", BcPriority.Normal, cancellationToken);
+            ExtensionPath(_options.VacationAccountsPath, "VacationAccountsPath"), $"employeeNo eq {ODataString(employee.No)}", BcPriority.Normal, cancellationToken);
         return accounts
             .OrderBy(a => a.ValidFrom)
             .Select(a => new BcVacationAccount(a.ValidFrom, a.ValidTo, a.VacationDays, a.CarriedForward, a.Correction, a.Taken, a.Pending, a.Remaining))
@@ -108,7 +119,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
         }
 
         var filter = $"employeeNo eq {ODataString(employee.No)} and dateFrom le {to:yyyy-MM-dd} and dateTo ge {from:yyyy-MM-dd}";
-        var requests = await GetAllFilteredAsync<BcVacationRequestDto>(Path(_options.VacationRequestsPath, "VacationRequestsPath"), filter, BcPriority.Normal, cancellationToken);
+        var requests = await GetAllFilteredAsync<BcVacationRequestDto>(ExtensionPath(_options.VacationRequestsPath, "VacationRequestsPath"), filter, BcPriority.Normal, cancellationToken);
         return requests
             .OrderBy(r => r.DateFrom).ThenBy(r => r.DateTo)
             .Select(r => new BcVacationRequest(
@@ -120,7 +131,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
     private async Task<BcStaffEmployeeDto?> FindStaffEmployeeAsync(string personnelNumber, CancellationToken cancellationToken)
     {
         var employees = await GetAllFilteredAsync<BcStaffEmployeeDto>(
-            Path(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
+            ExtensionPath(_options.StaffEmployeesPath, "StaffEmployeesPath"), $"no eq {ODataString(personnelNumber)}", BcPriority.Normal, cancellationToken);
         return employees.FirstOrDefault(e => string.Equals(e.No, personnelNumber, StringComparison.OrdinalIgnoreCase));
     }
 
@@ -230,7 +241,7 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
             priority, cancellationToken);
 
     private Task<List<T>> GetAllFilteredAsync<T>(string path, string filter, BcPriority priority, CancellationToken cancellationToken) =>
-        FollowAsync<T>(new Uri($"{path}?$filter={Uri.EscapeDataString(filter)}", UriKind.Relative), priority, cancellationToken);
+        FollowAsync<T>(new Uri($"{path}?$filter={Uri.EscapeDataString(filter)}", UriKind.RelativeOrAbsolute), priority, cancellationToken);
 
     /// <summary>OData string literal: single quotes doubled, so a value can never leave the literal.</summary>
     private static string ODataString(string value) => $"'{value.Replace("'", "''", StringComparison.Ordinal)}'";
@@ -340,6 +351,23 @@ public sealed partial class BcClient(HttpClient http, IOptions<BcClientOptions> 
         string.IsNullOrWhiteSpace(template)
             ? throw new BcTechnicalFailureException($"BcNotConfigured:{setting}")
             : template.Replace("{companyId}", _options.CompanyId, StringComparison.Ordinal);
+
+    /// <summary>Path of a page of our extension, absolute if the extension has its own root.</summary>
+    private string ExtensionPath(string template, string setting)
+    {
+        var companyId = Blank(_options.ExtensionCompanyId);
+        var path = Path(companyId is null ? template : template.Replace("{companyId}", companyId, StringComparison.Ordinal), setting);
+        return _options.ExtensionBaseUrl?.AbsoluteUri is { } root ? (root.EndsWith('/') ? root : root + "/") + path : path;
+    }
+
+    /// <summary>BC sends the option by its German caption (seen in production) or by its name, depending on the language of the session.</summary>
+    private static string StampSource(string? status) => Blank(status) switch
+    {
+        null or "Stempelung" => "Original",
+        "Bearbeitet" => "Modified",
+        "Manuell" => "New",
+        { } name => name,
+    };
 
     private static string? Blank(string? value) => string.IsNullOrWhiteSpace(value) ? null : value;
 

@@ -1,0 +1,34 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/timeEntries"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ],
+    "Params": [
+      {
+        "Name": "$filter",
+        "Matchers": [
+          {
+            "Name": "ExactMatcher",
+            "Pattern": "employeeNo eq '10044' and entryDate ge 2026-11-01 and entryDate le 2026-11-30"
+          }
+        ]
+      }
+    ]
+  },
+  "Priority": 1,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-11-02\",\"entryTime\":\"08:59:53.11\",\"exitDate\":\"2026-11-02\",\"exitTime\":\"12:19:55.667\",\"noOfHours\":3.34,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Stempelung\",\"testEntry\":false},{\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-11-03\",\"entryTime\":\"09:58:51.247\",\"exitDate\":\"2026-11-03\",\"exitTime\":\"14:21:14.74\",\"noOfHours\":4.38,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Bearbeitet\",\"testEntry\":false},{\"workLocation\":\"F017\",\"sequence\":1,\"employeeNo\":\"x\",\"entryDate\":\"2026-11-04\",\"entryTime\":\"09:00:00\",\"exitDate\":\"2026-11-04\",\"exitTime\":\"10:00:00\",\"noOfHours\":1,\"travelTime\":false,\"autoClosed\":false,\"entryStatus\":\"Manuell\",\"testEntry\":false}]}"
+  }
+}

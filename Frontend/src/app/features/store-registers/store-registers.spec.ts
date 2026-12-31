@@ -83,7 +83,7 @@ describe('StoreRegisterApi', () => {
 });
 
 describe('StoreRegistersPage', () => {
-  let api: Record<'list' | 'create' | 'update', ReturnType<typeof vi.fn>>;
+  let api: Record<'list' | 'create' | 'update' | 'saveCodes', ReturnType<typeof vi.fn>>;
   let keyApi: Record<'create' | 'update' | 'assign' | 'people', ReturnType<typeof vi.fn>>;
   let fixture: ComponentFixture<StoreRegistersPage>;
   let root: HTMLElement;
@@ -119,6 +119,7 @@ describe('StoreRegistersPage', () => {
       list: vi.fn().mockResolvedValue(listOf([entry({ id: 'e2', name: 'Kasse 2' }), entry({ id: 'e1' }), entry({ id: 'k1', name: 'Schlüsselbehälter', kind: 'keybox' })])),
       create: vi.fn().mockResolvedValue(entry({})),
       update: vi.fn().mockResolvedValue(entry({})),
+      saveCodes: vi.fn().mockResolvedValue(undefined),
     };
     keyApi = {
       create: vi.fn().mockResolvedValue(keyOf({})),
@@ -137,6 +138,28 @@ describe('StoreRegistersPage', () => {
     expect(all('[data-testid="entry-name"]').map((x) => x.textContent!.trim())).toEqual(['Schlüsselbehälter', 'Kasse 1', 'Kasse 2']);
     expect(all('[data-testid="entry-kind"]').map((x) => x.textContent!.trim())).toEqual(['Schlüsselbehälter', 'Kasse', 'Kasse']);
     expect(all('[data-testid="entry-status"]')[0].textContent).toContain('Aktiv');
+  });
+
+  it('saves only the changed short codes, in upper case', async () => {
+    api.list.mockResolvedValue(listOf([], [{ id: 's1', number: '95', name: 'HeadOffice' }, { id: 's2', number: '17', name: 'Musterstadt', code: 'MUS' }] as StoreRegisterList['stores']));
+    await create();
+    expect(q('[data-testid="codes-count"]')!.textContent).toContain('1 von 2');
+    expect(q<HTMLButtonElement>('[data-testid="codes-save"]')!.disabled).toBe(true);
+
+    await type('[data-testid="code-s1"]', ' ho ');
+    await click(q('[data-testid="codes-save"]'));
+
+    expect(api.saveCodes).toHaveBeenCalledExactlyOnceWith([{ storeId: 's1', code: 'HO' }]);
+    expect(root.textContent).toContain('Die Kürzel sind gespeichert.');
+  });
+
+  it('keeps what was typed when the service refuses the codes', async () => {
+    api.saveCodes.mockRejectedValue(new HttpErrorResponse({ status: 409, error: { success: false, message: 'Das Kürzel „HO“ ist schon vergeben.' } }));
+    await create();
+    await type('[data-testid="code-s1"]', 'HO');
+    await click(q('[data-testid="codes-save"]'));
+    expect(root.textContent).toContain('schon vergeben');
+    expect(q<HTMLInputElement>('[data-testid="code-s1"]')!.value).toBe('HO');
   });
 
   it('waits for a store when there are several and shows only that one', async () => {

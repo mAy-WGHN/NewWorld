@@ -159,6 +159,7 @@ public sealed class EmployeeDataErasureRequestedHandler(
         await db.EntitlementChanges.Where(e => e.CreatedBy == id).ExecuteUpdateAsync(s => s.SetProperty(e => e.CreatedBy, Guid.Empty), cancellationToken);
         await db.VacationRules.Where(v => v.ChangedBy == id).ExecuteUpdateAsync(s => s.SetProperty(v => v.ChangedBy, Guid.Empty), cancellationToken);
         await db.TimeClockPauses.Where(p => p.EmployeeId == id).ExecuteDeleteAsync(cancellationToken);
+        await db.Set<Workforce.Core.Rosters.MixedRosterMember>().Where(m => m.EmployeeId == id).ExecuteDeleteAsync(cancellationToken);
         await db.People.Where(p => p.EmployeeId == id).ExecuteDeleteAsync(cancellationToken);
         await db.MainStoreCopies.Where(m => m.EmployeeId == id).ExecuteDeleteAsync(cancellationToken);
         await db.EmployeeChangeRequests.Where(c => c.EmployeeId == id).ExecuteDeleteAsync(cancellationToken);

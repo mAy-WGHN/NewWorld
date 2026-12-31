@@ -38,6 +38,10 @@ public sealed partial class MasterDataSyncService(
         {
             var result = await services.GetRequiredService<MasterDataSynchronizer>().SyncAsync(cancellationToken);
             LogCompleted(result.StoresChanged, result.EmployeesChanged, result.Hired, result.Left);
+            if (result.Conflicts > 0)
+            {
+                LogConflicts(result.Conflicts);
+            }
         }
         catch (BcTransientFailureException ex)
         {
@@ -51,6 +55,9 @@ public sealed partial class MasterDataSyncService(
 
     [LoggerMessage(Level = LogLevel.Information, Message = "Master data sync: {Stores} stores, {Employees} employees changed, {Hired} hired, {Left} left")]
     private partial void LogCompleted(int stores, int employees, int hired, int left);
+
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Master data sync: {Count} employees skipped, their personnel number belongs to somebody with another name")]
+    private partial void LogConflicts(int count);
 
     [LoggerMessage(Level = LogLevel.Warning, Message = "Master data sync failed ({Kind}): {Reason}")]
     private partial void LogFailed(string kind, string reason);

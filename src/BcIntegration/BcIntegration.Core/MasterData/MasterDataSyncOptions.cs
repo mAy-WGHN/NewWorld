@@ -10,6 +10,9 @@ public sealed class MasterDataSyncOptions
     /// </summary>
     public TimeSpan Interval { get; set; } = TimeSpan.FromMinutes(15);
 
+    /// <summary>How often cards and lists are read completely; in between only changed cards are asked for.</summary>
+    public TimeSpan FullLoadInterval { get; set; } = TimeSpan.FromDays(1);
+
     /// <summary>Re-read window before the watermark, against clock skew and records saved during the last run.</summary>
     public TimeSpan Overlap { get; set; } = TimeSpan.FromMinutes(5);
 }

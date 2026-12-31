@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../core/config';
-import { ChangeRequest, CreatedEmployee, EmployeeCard, EmployeeRequest, EmployeeSummary, ReferenceEntry } from './employee-models';
+import { BcCard, ChangeRequest, CreatedEmployee, EmployeeCard, EmployeeRequest, EmployeeSummary, ReferenceEntry } from './employee-models';
 
 /** The employee card and the change requests, in Workforce. Errors are left to the caller; see `problemTitle`. */
 @Injectable({ providedIn: 'root' })
@@ -41,5 +41,10 @@ export class EmployeesApi {
 
   card(employeeId: string): Promise<EmployeeCard> {
     return firstValueFrom(this.http.get<EmployeeCard>(this.url(`/employees/${employeeId}/card`)));
+  }
+
+  /** Employee and cashier card as Business Central leads them (`private` only with its privilege). */
+  bcCard(employeeId: string): Promise<BcCard> {
+    return firstValueFrom(this.http.get<BcCard>(this.url(`/employees/${employeeId}/bc-card`)));
   }
 }

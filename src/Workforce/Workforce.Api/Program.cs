@@ -60,10 +60,10 @@ app.MapDefaultEndpoints();
 app.MapAbsenceEndpoints();
 app.MapUnavailabilityEndpoints();
 app.MapWorkingTimeEndpoints();
-app.MapTimeEntryEndpoints().MapOwnVacationEndpoints();
+app.MapTimeEntryEndpoints().MapOwnVacationEndpoints().MapVacationApprovalEndpoints();
 app.MapCertificateEndpoints();
 app.MapEmployeeEndpoints();
-app.MapPeopleEndpoints();
+app.MapPeopleEndpoints().MapBcMasterDataEndpoints().MapMixedRosterEndpoints();
 app.MapAuditEndpoints<WorkforceDbContext>("workforce", Workforce.Core.Absences.AbsencePrivileges.AuditRead, Workforce.Core.Absences.AbsencePrivileges.AuditReadValues);
 
 app.Run();

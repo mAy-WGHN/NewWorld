@@ -16,7 +16,7 @@ internal static class PrivilegeCatalogs
     [
         .. AccessPrivileges.Catalog.Select(c => (c.Key, c.Description)),
         .. AbsencePrivileges.Catalog.Concat(CertificatePrivileges.Catalog).Concat(EmployeePrivileges.Catalog)
-            .Concat(UnavailabilityPrivileges.Catalog).Concat(WorkingTimePrivileges.Catalog).Concat(Workforce.Core.TimeEntries.TimeEntryPrivileges.Catalog).Select(c => (c.Key, c.Description)),
+            .Concat(UnavailabilityPrivileges.Catalog).Concat(Workforce.Core.Rosters.RosterPrivileges.Catalog).Concat(WorkingTimePrivileges.Catalog).Concat(Workforce.Core.TimeEntries.TimeEntryPrivileges.Catalog).Select(c => (c.Key, c.Description)),
         .. NotificationPrivileges.Catalog.Select(c => (c.Key, c.Description)),
         .. PortalPrivileges.Catalog.Select(c => (c.Key, c.Description)),
     ];

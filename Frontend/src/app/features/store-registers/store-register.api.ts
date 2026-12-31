@@ -26,6 +26,15 @@ export interface StoreRegisterStore {
   id: string;
   number: string;
   name: string;
+  /** Short code of the store in BC ("HO"), if it is maintained. */
+  code?: string | null;
+}
+
+/** A short code and the store it stands for. */
+export interface StoreCode {
+  code: string;
+  storeNumber: string;
+  storeName: string;
 }
 
 /** What `GET /api/store-registers` answers: the stores the person may maintain and their entries (inactive ones included). */
@@ -37,6 +46,7 @@ export interface StoreRegisterList {
 }
 
 export const MAX_NAME_LENGTH = 100;
+export const MAX_CODE_LENGTH = 20;
 
 export function kindName(kind: StoreRegisterKind): string {
   return kind === 'keybox' ? 'Schlüsselbehälter' : 'Kasse';
@@ -67,6 +77,16 @@ export class StoreRegisterApi {
   list(storeId?: string): Promise<StoreRegisterList> {
     const params = storeId ? new HttpParams().set('storeId', storeId) : undefined;
     return firstValueFrom(this.http.get<Envelope<StoreRegisterList>>(this.url(), { params }).pipe(map((a) => a.data)));
+  }
+
+  /** The short codes of all stores; every signed-in person may read them. */
+  codes(): Promise<StoreCode[]> {
+    return firstValueFrom(this.http.get<Envelope<StoreCode[]>>(this.config.url('portal', '/api/store-codes')).pipe(map((a) => a.data)));
+  }
+
+  /** All or nothing; an empty code removes it. */
+  async saveCodes(items: { storeId: string; code: string }[]): Promise<void> {
+    await firstValueFrom(this.http.put(this.config.url('portal', '/api/store-codes'), { items }));
   }
 
   create(storeId: string, name: string, kind: StoreRegisterKind): Promise<StoreRegister> {

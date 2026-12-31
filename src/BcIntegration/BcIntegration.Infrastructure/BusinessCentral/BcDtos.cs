@@ -51,7 +51,7 @@ internal sealed record BcTimeEntryDto(
     string? EntryStatus,
     bool TestEntry);
 
-/// <summary>Vacation account (extension page 50404 <c>vacationAccounts</c>).</summary>
+/// <summary>Vacation account (planned extension page <c>vacationAccounts</c>).</summary>
 internal sealed record BcVacationAccountDto(
     DateOnly ValidFrom,
     DateOnly ValidTo,
@@ -62,7 +62,7 @@ internal sealed record BcVacationAccountDto(
     decimal Pending,
     decimal Remaining);
 
-/// <summary>Absence entry (extension page 50405 <c>vacationRequests</c>). BC sends 0001-01-01 for empty dates and an empty string for no reason.</summary>
+/// <summary>Absence entry (planned extension page <c>vacationRequests</c>). BC sends 0001-01-01 for empty dates and an empty string for no reason.</summary>
 internal sealed record BcVacationRequestDto(
     string? AbsenceType,
     DateOnly DateFrom,

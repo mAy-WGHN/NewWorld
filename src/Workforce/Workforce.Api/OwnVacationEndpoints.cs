@@ -8,7 +8,7 @@ namespace Workforce.Api;
 
 public sealed record BcVacationBody(DateOnly From, DateOnly To);
 
-/// <summary>"Mein Urlaub": account and requests as BC keeps them, for the signed-in person only. Approving stays in the HR tool.</summary>
+/// <summary>"Mein Urlaub": account and requests as BC keeps them, for the signed-in person only. For approving see <see cref="VacationApprovalEndpoints"/>.</summary>
 public static class OwnVacationEndpoints
 {
     private const int MaxDays = 366;

@@ -2,23 +2,27 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, inject } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { ConfigService } from '../../core/config';
-import { PendingApproval } from './approval-models';
+import { ApprovalStep, VacationApprovals, VacationRequest } from './approval-models';
 
-/** Vacation requests the signed-in person has to decide (Workforce). Errors are left to the caller; see `problemTitle`. */
+/** Vacation requests in BC and deciding them (through Workforce). Errors are left to the caller; see `problemTitle`. */
 @Injectable({ providedIn: 'root' })
 export class ApprovalsApi {
   private readonly http = inject(HttpClient);
   private readonly config = inject(ConfigService);
 
-  pending(): Promise<PendingApproval[]> {
-    return firstValueFrom(this.http.get<PendingApproval[]>(this.config.url('workforce', '/api/approvals/pending')));
+  list(): Promise<VacationApprovals> {
+    return firstValueFrom(this.http.get<VacationApprovals>(this.config.url('workforce', '/api/vacation-approvals')));
   }
 
-  approve(absenceId: string): Promise<unknown> {
-    return firstValueFrom(this.http.post(this.config.url('workforce', `/api/absences/${absenceId}/approve`), null));
-  }
-
-  reject(absenceId: string): Promise<unknown> {
-    return firstValueFrom(this.http.post(this.config.url('workforce', `/api/absences/${absenceId}/reject`), null));
+  /** Without a reason the request is approved. */
+  async decide(request: VacationRequest, step: ApprovalStep, rejectionReason: string | null): Promise<void> {
+    await firstValueFrom(
+      this.http.post(this.config.url('workforce', `/api/vacation-approvals/${request.id}/decision`), {
+        requestedAt: request.requestedAt,
+        step,
+        approve: rejectionReason === null,
+        reason: rejectionReason,
+      }),
+    );
   }
 }

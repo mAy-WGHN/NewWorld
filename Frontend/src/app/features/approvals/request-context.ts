@@ -9,7 +9,7 @@ import {
   cellsFor,
   membersOf,
 } from '../team-absences/team-absences-models';
-import { PendingApproval } from './approval-models';
+import { RequestedAbsence } from './approval-models';
 import { contextWindow, othersAbsent, othersSummary, windowDays } from './request-context-models';
 
 /**
@@ -78,7 +78,7 @@ import { contextWindow, othersAbsent, othersSummary, windowDays } from './reques
 export class RequestContext implements OnInit {
   private readonly api = inject(TeamAbsencesApi);
 
-  readonly request = input.required<PendingApproval>();
+  readonly request = input.required<RequestedAbsence>();
 
   protected readonly rows = signal<StoreUnavailability[]>([]);
   protected readonly loaded = signal(false);

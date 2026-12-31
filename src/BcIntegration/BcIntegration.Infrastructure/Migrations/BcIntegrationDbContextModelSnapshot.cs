@@ -23,6 +23,46 @@ namespace BcIntegration.Infrastructure.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("BcIntegration.Infrastructure.MasterData.BcRecordRow", b =>
+                {
+                    b.Property<string>("Kind")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)")
+                        .HasColumnName("kind");
+
+                    b.Property<Guid>("BcSystemId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("bc_system_id");
+
+                    b.Property<string>("Data")
+                        .IsRequired()
+                        .HasColumnType("jsonb")
+                        .HasColumnName("data");
+
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)")
+                        .HasColumnName("key");
+
+                    b.Property<DateTimeOffset>("LastModified")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("last_modified");
+
+                    b.Property<string>("PersonnelNumber")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("personnel_number");
+
+                    b.HasKey("Kind", "BcSystemId")
+                        .HasName("pk_bc_records");
+
+                    b.HasIndex("PersonnelNumber")
+                        .HasDatabaseName("ix_bc_records_personnel_number");
+
+                    b.ToTable("bc_records", "bc_integration");
+                });
+
             modelBuilder.Entity("BcIntegration.Infrastructure.MasterData.EmployeeStateRecord", b =>
                 {
                     b.Property<Guid>("EmployeeId")

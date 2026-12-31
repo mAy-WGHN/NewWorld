@@ -1,0 +1,23 @@
+{
+  "Request": {
+    "Path": {
+      "Matchers": [
+        {
+          "Name": "ExactMatcher",
+          "Pattern": "/wghn/inventory/v1.0/companies(test-company)/staffEmployees"
+        }
+      ]
+    },
+    "Methods": [
+      "GET"
+    ]
+  },
+  "Priority": 2,
+  "Response": {
+    "StatusCode": 200,
+    "Headers": {
+      "Content-Type": "application/json"
+    },
+    "Body": "{\"value\":[{\"no\":\"10042\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10043\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10044\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10045\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10046\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10051\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10052\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"},{\"no\":\"10099\",\"status\":\"Active\",\"timeEntryId\":\"\",\"workLocation\":\"F017\"}]}"
+  }
+}
